@@ -1,4 +1,12 @@
-import { type AnyItem, type AnyTrack, Timeline, useCreateTimeline } from '@timelined/react';
+import {
+  type AnyItem,
+  type AnyTrack,
+  applyDiffToArray,
+  Timeline,
+  type TimelineInstance,
+  type Transaction,
+  useTimeline,
+} from '@timelined/react';
 import { type ReactNode, useEffect, useState } from 'react';
 
 const sizes = [
@@ -58,27 +66,73 @@ function Stats(): ReactNode {
   );
 }
 
-function StressTimeline({ size }: { size: Size }): ReactNode {
-  const [data] = useState(() => createData(size));
-  const timeline = useCreateTimeline({ defaultItems: data.items, defaultTracks: data.tracks });
+/** Moves `count` random Items by a tenth of a second, in one Transaction. */
+function moveItems(timeline: TimelineInstance, size: Size, count: number): void {
+  const random = randomNumbers(Date.now());
+  timeline.transact(tx => {
+    for (let moved = 0; moved < count; moved++) {
+      const id = `${random(size.tracks)}-${random(size.itemsPerTrack)}`;
+      const item = timeline.getItem(id);
+      if (item) {
+        tx.updateItem(id, { start: item.start + 100 });
+      }
+    }
+  });
+}
+
+/** Buttons that move Items, with the time from the click to the second frame after it. */
+function EditButtons({ size }: { size: Size }): ReactNode {
+  const timeline = useTimeline();
+  const [lastMs, setLastMs] = useState<number | null>(null);
+
+  const onMove = (count: number): void => {
+    // biome-ignore lint/nursery/useReactCompiler: this runs in a click handler, not during a render
+    const started = performance.now();
+    moveItems(timeline, size, count);
+    requestAnimationFrame(() => requestAnimationFrame(() => setLastMs(performance.now() - started)));
+  };
+
   return (
-    <Timeline.Root className="timeline" timeline={timeline} defaultZoom={0.05}>
-      <Timeline.Ruler />
-      <Timeline.Tracks>
-        {({ track }) => (
-          <Timeline.Track>
-            <Timeline.TrackHeader>{track?.id}</Timeline.TrackHeader>
-            <Timeline.Lane />
-          </Timeline.Track>
-        )}
-      </Timeline.Tracks>
-    </Timeline.Root>
+    <div className="toolbar">
+      {[1, 100, 10_000].map(count => (
+        <button key={count} type="button" onClick={() => onMove(count)}>
+          Move {count.toLocaleString('en')} random Items
+        </button>
+      ))}
+      {lastMs === null ? null : <span>The last move took {lastMs.toFixed(0)} ms</span>}
+    </div>
   );
 }
 
-/** A Timeline with many Items, to see how panning, zooming and the page scroll hold up. */
+/** With `controlled`, the Items are state of this component, as in most React apps. */
+function StressTimeline({ size, controlled }: { size: Size; controlled: boolean }): ReactNode {
+  const [data] = useState(() => createData(size));
+  const [items, setItems] = useState(data.items);
+  const onItemsChange = (_next: AnyItem[], transaction: Transaction): void =>
+    setItems(current => applyDiffToArray(current, transaction.items));
+  const itemProps = controlled ? { items, onItemsChange } : { defaultItems: data.items };
+  return (
+    <Timeline.Provider {...itemProps} defaultTracks={data.tracks}>
+      <EditButtons size={size} />
+      <Timeline.Root className="timeline" defaultZoom={0.05}>
+        <Timeline.Ruler />
+        <Timeline.Tracks>
+          {({ track }) => (
+            <Timeline.Track>
+              <Timeline.TrackHeader>{track?.id}</Timeline.TrackHeader>
+              <Timeline.Lane />
+            </Timeline.Track>
+          )}
+        </Timeline.Tracks>
+      </Timeline.Root>
+    </Timeline.Provider>
+  );
+}
+
+/** A Timeline with many Items, to see how panning, zooming, the page scroll and edits hold up. */
 export function Stress(): ReactNode {
   const [size, setSize] = useState<Size>(sizes[0]);
+  const [controlled, setControlled] = useState(false);
   return (
     <main>
       <h1>timelined: stress test</h1>
@@ -91,10 +145,14 @@ export function Stress(): ReactNode {
             {option.label}
           </button>
         ))}
+        <label>
+          <input type="checkbox" checked={controlled} onChange={event => setControlled(event.target.checked)} />
+          Controlled Items
+        </label>
         <Stats />
       </div>
-      {/* The key makes a new Timeline for each size. */}
-      <StressTimeline key={size.label} size={size} />
+      {/* The key makes a new Timeline for each size and mode. */}
+      <StressTimeline key={`${size.label} ${controlled}`} size={size} controlled={controlled} />
     </main>
   );
 }
