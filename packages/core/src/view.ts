@@ -1,6 +1,7 @@
 import type { ViewInput } from './input';
 import { atom, computed, type Readable } from './reactive';
 import type { AnyItem } from './records';
+import type { Tick } from './time-model';
 import type { TimelineInstance } from './timeline';
 
 export interface Viewport {
@@ -22,6 +23,10 @@ export interface ViewOptions {
   onViewportChange?: ((viewport: Viewport) => void) | undefined;
   defaultStart?: number | undefined;
   defaultZoom?: number | undefined;
+  /** The smallest distance between two ticks, in px. 8 without it. */
+  minTickPx?: number | undefined;
+  /** The smallest distance between two major ticks, which have a label, in px. 64 without it. */
+  minLabelPx?: number | undefined;
   /** In px per time unit. Without it the zoom has no lower limit. */
   minZoom?: number | undefined;
   /** In px per time unit. Without it the zoom has no upper limit. */
@@ -42,7 +47,11 @@ export interface View {
     readonly viewport: Readable<Viewport>;
     /** The width of the content area in px. 0 until it is measured. */
     readonly width: Readable<number>;
+    /** The ticks of the visible times, in time order. Empty until the width is measured. */
+    readonly ticks: Readable<readonly Tick[]>;
   };
+  /** The px of a time from the left edge of the Viewport, rounded to a whole px. */
+  timeToPx(time: number): number;
   geometry(item: AnyItem): ItemGeometry;
   /** Multiplies the zoom by `factor`. The time at `anchor`, in px from the left edge, stays where it is. */
   zoomBy(factor: number, anchor?: number): void;
@@ -80,8 +89,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     options.onViewportChange?.(next);
   }
 
-  // Each edge is rounded on its own and the width is the difference, so Items that touch in time share an edge.
-  function edge(time: number): number {
+  function timeToPx(time: number): number {
     const { start, zoom } = viewport.get();
     return Math.round((time - start) * zoom);
   }
@@ -101,11 +109,27 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     }
   }
 
+  // State, so that the ticks follow a change of these options.
+  const tickDistances = atom({ minTickPx: options.minTickPx ?? 8, minLabelPx: options.minLabelPx ?? 64 });
+
+  const ticks = computed((): readonly Tick[] => {
+    const { start, zoom } = viewport.get();
+    const end = start + width.get() / zoom;
+    return end === start
+      ? []
+      : timeline.timeModel.ticks({
+          start,
+          end,
+          zoom,
+          ...tickDistances.get(),
+        });
+  });
+
   const visibleItems = new Map<string | undefined, Readable<readonly string[]>>();
 
   return {
     timeline,
-    state: { viewport, width },
+    state: { viewport, width, ticks },
     visibleItems(trackId) {
       let ids = visibleItems.get(trackId);
       if (!ids) {
@@ -122,9 +146,11 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       }
       return ids;
     },
+    timeToPx,
+    // Each edge is rounded on its own and the width is the difference, so Items that touch in time share an edge.
     geometry(item) {
-      const x = edge(item.start);
-      return { x, width: item.duration === undefined ? 0 : edge(item.start + item.duration) - x };
+      const x = timeToPx(item.start);
+      return { x, width: item.duration === undefined ? 0 : timeToPx(item.start + item.duration) - x };
     },
     zoomBy,
     panBy,
@@ -135,6 +161,12 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     },
     setOptions(next) {
       options = { ...options, ...next };
+      const minTickPx = options.minTickPx ?? 8;
+      const minLabelPx = options.minLabelPx ?? 64;
+      const distances = tickDistances.get();
+      if (distances.minTickPx !== minTickPx || distances.minLabelPx !== minLabelPx) {
+        tickDistances.set({ minTickPx, minLabelPx });
+      }
       const { start, zoom } = viewport.get();
       // An owner may pass a new object with the same values in every render.
       if (options.viewport && (options.viewport.start !== start || options.viewport.zoom !== zoom)) {

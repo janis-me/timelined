@@ -1,5 +1,6 @@
 import { atom, batch, computed, type Readable } from './reactive';
 import type { AnyItem, AnyTrack, Selection, TrackRow } from './records';
+import { milliseconds, type TimeModel } from './time-model';
 import { createDraft, type Draft, type DraftResult, type Transaction, type TransactionWriter } from './transaction';
 
 /** The argument of each Command, by name. `undefined` means the Command takes none. */
@@ -30,6 +31,8 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
   defaultTracks?: readonly AnyTrack[] | undefined;
   onTracksChange?(tracks: AnyTrack[], transaction: Transaction<TItem>): void;
   defaultSelection?: Selection | undefined;
+  /** The unit of every time. `milliseconds()` without it. Read once, when the Timeline is created. */
+  timeModel?: TimeModel | undefined;
   /** Gets an error that a change callback or a listener of an event threw. Without it, the error surfaces as an unhandled rejection. */
   onError?: ((error: unknown) => void) | undefined;
 }
@@ -49,6 +52,7 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
     readonly selection: Readable<Selection>;
   };
   readonly commands: CommandFunctions;
+  readonly timeModel: TimeModel;
   getItem(id: string): TItem | undefined;
   /** Sets the given options and keeps the others. An option set to `undefined` is no longer given. */
   setOptions(options: TimelineOptions<TItem>): void;
@@ -218,6 +222,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         listeners[event].delete(listener);
       };
     },
+    timeModel: options.timeModel ?? milliseconds(),
     commands: {
       select: ({ ids }) => setSelection({ kind: 'item', ids: [...ids] }),
       clearSelection: () => setSelection({ kind: 'item', ids: [] }),
