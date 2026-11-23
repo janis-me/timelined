@@ -1,18 +1,16 @@
 import { Timeline } from '@timelined/react';
 import type { CSSProperties, ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { layout, render } from './fixtures/render';
+import { render } from './fixtures/render';
 
-// 400 px at 0.1 px per ms are 4000 ms. Ticks are 100 ms apart, and every 1000 ms one is major.
-async function renderRuler(ruler: ReactNode, style?: CSSProperties): Promise<HTMLElement> {
-  const container = await render(
-    <Timeline.Root defaultZoom={0.1} style={{ width: 400, ...style }}>
+// 400 px at 0.1 px per ms are 4000 ms, and without overscan only those are rendered. Ticks are 100 ms apart, and every 1000 ms one is major.
+function renderRuler(ruler: ReactNode, style?: CSSProperties): Promise<HTMLElement> {
+  return render(
+    <Timeline.Root defaultZoom={0.1} overscan={0} style={{ width: 400, ...style }}>
       {ruler}
       <Timeline.Tracks />
     </Timeline.Root>,
   );
-  await layout();
-  return container;
 }
 
 function ticks(container: HTMLElement): HTMLElement[] {

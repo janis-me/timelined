@@ -15,13 +15,14 @@ afterEach(async () => {
   }
 });
 
-/** Renders into a fresh container in the page and returns the container. */
+/** Renders into a fresh container in the page, waits for the layout, and returns the container. */
 export async function render(node: ReactNode): Promise<HTMLElement> {
   const container = document.createElement('div');
   document.body.replaceChildren(container);
   const root = createRoot(container);
   roots.push(root);
   await act(() => root.render(node));
+  await layout();
   return container;
 }
 
@@ -34,8 +35,8 @@ export function itemElements(container: HTMLElement): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>('[data-timelined="item"]')];
 }
 
-/** Waits until the browser has laid out the page and the View has its width, with React's updates applied. */
-export async function layout(): Promise<void> {
+/** Waits until the browser has laid out the page and the View has its width, which Items and ticks need to render. */
+async function layout(): Promise<void> {
   await act(async () => {
     for (let frames = 0; frames < 2; frames++) {
       await new Promise(resolve => {

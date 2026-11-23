@@ -129,6 +129,25 @@ describe('Timeline.Lane', () => {
   });
 });
 
+describe('Timeline.Lane in a Root that is 400 px wide, at 0.1 px per time unit and without overscan', () => {
+  it('renders no element for an Item after the visible times', async () => {
+    const container = await render(
+      <Timeline.Provider
+        defaultItems={[
+          { id: 'visible', start: 0, duration: 1000 },
+          { id: 'later', start: 4001, duration: 1000 },
+        ]}
+      >
+        <Timeline.Root defaultZoom={0.1} overscan={0} style={{ width: 400 }}>
+          <Timeline.Tracks />
+        </Timeline.Root>
+      </Timeline.Provider>,
+    );
+
+    expect(itemElements(container).map(element => element.textContent)).toEqual(['visible']);
+  });
+});
+
 describe('Timeline.Lane with a component for the type `default`', () => {
   it('renders an Item without a type with that component', async () => {
     const container = await render(
