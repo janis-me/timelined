@@ -2,6 +2,7 @@ import type { View } from '@timelined/core';
 import { type Cleanup, register } from './cleanup';
 import { createFocusFollower } from './focus';
 import { createInputFrame } from './frame';
+import { listenForKeys } from './keys';
 import { type LaneWatcher, watchLanes } from './lanes';
 import { listenForPointer } from './pointer';
 import { createRegistry } from './registry';
@@ -52,6 +53,7 @@ export function createViewDom(view: View): ViewDom {
     const cleanups = [
       listenForPointer(root, view, registry, frame),
       listenForWheel(root, registry, frame),
+      listenForKeys(root, view, registry),
       frame.stop,
       () => {
         watcher.stop();
