@@ -1,7 +1,8 @@
-import { type Clock, createTimeline, frames } from '@timelined/core';
+import { type Clock, createClock, createTimeline, frames } from '@timelined/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 beforeEach(() => {
+  // Also fakes `performance.now`, which the Clock reads.
   vi.useFakeTimers();
 });
 
@@ -76,6 +77,32 @@ describe('the seek Command', () => {
   });
 });
 
+describe('now after a seek', () => {
+  it('is the time of the seek, also when the seconds of that time have no exact number', () => {
+    const timeline = createTimeline();
+
+    timeline.commands.seek({ time: 1001 });
+
+    expect(timeline.now()).toBe(1001);
+  });
+
+  it('is the frame of the seek with the frames TimeModel', () => {
+    const timeline = createTimeline({ timeModel: frames({ fps: 30 }) });
+
+    timeline.commands.seek({ time: 31 });
+
+    expect(timeline.now()).toBe(31);
+  });
+
+  it('is before 0 for a seek to a time before 0', () => {
+    const timeline = createTimeline();
+
+    timeline.commands.seek({ time: -500 });
+
+    expect(timeline.now()).toBe(-500);
+  });
+});
+
 describe('the play and pause Commands', () => {
   it('start the Clock, which the state shows as playing', () => {
     const timeline = createTimeline();
@@ -147,5 +174,39 @@ describe('the time of the state', () => {
     vi.advanceTimersByTime(1000);
 
     expect(timeline.state.time.get()).toBe(250);
+  });
+});
+
+describe('a pause', () => {
+  it('leaves no timer running', () => {
+    const timeline = createTimeline();
+    timeline.commands.play();
+
+    timeline.commands.pause();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('a Timeline with a Clock that is already playing', () => {
+  it('follows it with the time of its state', () => {
+    const clock = createClock();
+    clock.play();
+    const timeline = createTimeline({ clock });
+
+    vi.advanceTimersByTime(250);
+
+    expect(timeline.state.time.get()).toBe(200);
+  });
+});
+
+describe('a Clock that the app starts itself', () => {
+  it('shows as playing in the state of its Timeline', () => {
+    const clock = createClock();
+    const timeline = createTimeline({ clock });
+
+    clock.play();
+
+    expect(timeline.state.playing.get()).toBe(true);
   });
 });
