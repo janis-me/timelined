@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { mountRegistered } from './fixtures/mount';
+import { mount, mountRegistered } from './fixtures/mount';
 
 describe('a native click', () => {
   it('on an Item element selects the Item', async () => {
@@ -22,11 +22,11 @@ describe('a native click', () => {
     expect(timeline.state.selection.get()).toEqual({ kind: 'item', ids: ['a'] });
   });
 
-  it('on the root outside every Item clears the Selection', async () => {
-    const { timeline, root } = mountRegistered();
+  it('on a lane outside every Item clears the Selection', async () => {
+    const { timeline, lane } = mountRegistered();
     timeline.commands.select({ ids: ['a'] });
 
-    await userEvent.click(root, { position: { x: 300, y: 50 } });
+    await userEvent.click(lane, { position: { x: 350, y: 50 } });
 
     expect(timeline.state.selection.get()).toEqual({ kind: 'item', ids: [] });
   });
@@ -52,26 +52,45 @@ describe('a native click', () => {
   });
 });
 
-describe('a press that moves before it is released', () => {
-  it('by more than 4 px is not a click', async () => {
-    const { timeline, root } = mountRegistered();
+describe('a native click outside every registered lane', () => {
+  it('on an element of the app inside the root changes nothing', async () => {
+    const { timeline, button } = mountRegistered();
     timeline.commands.select({ ids: ['a'] });
 
-    await userEvent.dragAndDrop(root, root, {
-      sourcePosition: { x: 200, y: 50 },
-      targetPosition: { x: 205, y: 50 },
-    });
+    await userEvent.click(button);
 
     expect(timeline.state.selection.get()).toEqual({ kind: 'item', ids: ['a'] });
   });
 
-  it('by 4 px is still a click', async () => {
-    const { timeline, root } = mountRegistered();
+  it('on an Item element whose lane is not registered changes nothing', async () => {
+    const { timeline, dom, root, a } = mount();
+    dom.item('a', a);
+    dom.root(root);
+
+    await userEvent.click(a);
+
+    expect(timeline.state.selection.get()).toEqual({ kind: 'item', ids: [] });
+  });
+
+  it('changes nothing after the cleanup of the lane ran', async () => {
+    const { timeline, dom, lane, a } = mountRegistered();
+    const unregister = dom.trackLane(lane);
+
+    unregister();
+    await userEvent.click(a);
+
+    expect(timeline.state.selection.get()).toEqual({ kind: 'item', ids: [] });
+  });
+});
+
+describe('a press that moves before it is released on the same element', () => {
+  it('is a click, as the browser defines it', async () => {
+    const { timeline, lane } = mountRegistered();
     timeline.commands.select({ ids: ['a'] });
 
-    await userEvent.dragAndDrop(root, root, {
-      sourcePosition: { x: 200, y: 50 },
-      targetPosition: { x: 204, y: 50 },
+    await userEvent.dragAndDrop(lane, lane, {
+      sourcePosition: { x: 320, y: 50 },
+      targetPosition: { x: 380, y: 50 },
     });
 
     expect(timeline.state.selection.get()).toEqual({ kind: 'item', ids: [] });

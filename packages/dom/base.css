@@ -1,0 +1,47 @@
+/* Structure only: positioning and clipping. No colors, borders or fonts. */
+@layer timelined {
+  /*
+   * The width of the header column, the same for every Track. It is fixed and does not follow the headers, so a
+   * header that changes does not move the lanes. `--tl-header-width` sets it, also on an element around the root.
+   * Without a header there is no column, whatever the variable says.
+   */
+  [data-timelined="root"] {
+    --tl-header-column: 0px;
+  }
+
+  [data-timelined="root"]:has([data-timelined="track-header"]) {
+    --tl-header-column: var(--tl-header-width, 150px);
+  }
+
+  /* A Track: the header column has a fixed width, the lane takes the rest. */
+  [data-timelined="track"] {
+    display: grid;
+    grid-template-columns: var(--tl-header-column, 0px) minmax(0, 1fr);
+  }
+
+  [data-timelined="track-header"] {
+    grid-column: 1;
+    overflow: hidden;
+  }
+
+  [data-timelined="track-lane"] {
+    grid-column: 2;
+    position: relative;
+    overflow: hidden;
+    /* Time runs left to right in every locale. */
+    direction: ltr;
+  }
+
+  /* The DOM package moves an Item with `transform`, measured from the left edge of its lane. */
+  [data-timelined="item"] {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    box-sizing: border-box;
+  }
+
+  /* A Point has no width of its own, so its content is centered on its time. */
+  [data-timelined="item"][data-point] {
+    translate: -50%;
+  }
+}
