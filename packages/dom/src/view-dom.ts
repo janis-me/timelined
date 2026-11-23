@@ -41,7 +41,9 @@ export function createViewDom(view: View): ViewDom {
   const { selection } = view.timeline.state;
   const items = new Map<string, { element: HTMLElement }>();
   const itemIds = new WeakMap<Element, string>();
-  const lanes = new WeakSet<Element>();
+  // The value is the registration, so the cleanup of an earlier registration of the same element does nothing.
+  const lanes = new Map<Element, object>();
+  let sizes: ResizeObserver | null = null;
   let activeRoot: { element: HTMLElement; stop: Cleanup } | null = null;
 
   function writeState(element: HTMLElement, id: string): void {
@@ -140,6 +142,20 @@ export function createViewDom(view: View): ViewDom {
     };
     root.addEventListener('wheel', onWheel, { passive: false });
 
+    // Every lane is as wide as the content area, so each of them can report the width.
+    // A lane that is hidden or not in the document has no width and is skipped.
+    sizes = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        const width = entry.contentBoxSize[0]?.inlineSize;
+        if (width) {
+          view.setWidth(width);
+        }
+      }
+    });
+    for (const lane of lanes.keys()) {
+      sizes.observe(lane);
+    }
+
     const writeAll = (write: (element: HTMLElement, id: string) => void) => (): void => {
       for (const [id, { element }] of items) {
         write(element, id);
@@ -156,6 +172,8 @@ export function createViewDom(view: View): ViewDom {
     return () => {
       root.removeEventListener('click', onClick);
       root.removeEventListener('wheel', onWheel);
+      sizes?.disconnect();
+      sizes = null;
       if (frame !== null) {
         cancelAnimationFrame(frame);
       }
@@ -180,9 +198,14 @@ export function createViewDom(view: View): ViewDom {
     },
 
     lane(element) {
-      lanes.add(element);
+      const registration = {};
+      lanes.set(element, registration);
+      sizes?.observe(element);
       return () => {
-        lanes.delete(element);
+        if (lanes.get(element) === registration) {
+          lanes.delete(element);
+          sizes?.unobserve(element);
+        }
       };
     },
 

@@ -83,6 +83,19 @@ describe('a native click outside every registered lane', () => {
   });
 });
 
+describe('a lane that registered twice', () => {
+  it('stays registered after the first cleanup ran', async () => {
+    const { timeline, dom, lane, a } = mountRegistered();
+    const firstCleanup = dom.lane(lane);
+    dom.lane(lane);
+
+    firstCleanup();
+    await userEvent.click(a);
+
+    expect(timeline.state.selection.get()).toEqual({ kind: 'item', ids: ['a'] });
+  });
+});
+
 describe('a press that moves before it is released on the same element', () => {
   it('is a click, as the browser defines it', async () => {
     const { timeline, lane } = mountRegistered();
