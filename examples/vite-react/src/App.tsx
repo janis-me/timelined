@@ -4,10 +4,11 @@ import {
   applyDiffToArray,
   Timeline,
   type Transaction,
+  useCreateView,
   useSelection,
   useTimeline,
-  useView,
-  useViewport,
+  useValue,
+  type View,
 } from '@timelined/react';
 import { type ReactNode, useState } from 'react';
 
@@ -72,10 +73,8 @@ function Toolbar(): ReactNode {
   );
 }
 
-/** Lives inside the Root, because pan and zoom belong to its View. */
-function ViewControls(): ReactNode {
-  const view = useView();
-  const { start, zoom } = useViewport();
+function ViewControls({ view }: { view: View }): ReactNode {
+  const { start, zoom } = useValue(view.state.viewport);
   return (
     <div className="toolbar">
       <button type="button" onClick={() => view.panBy(-100)}>
@@ -116,6 +115,26 @@ function Header({ track, level }: { track: AnyTrack; level: number }): ReactNode
   );
 }
 
+/** Creates the View itself, so that the controls outside the Root can use it. */
+function Editor(): ReactNode {
+  const view = useCreateView(useTimeline(), { minZoom: 0.02, maxZoom: 1 });
+  return (
+    <>
+      <ViewControls view={view} />
+      <Timeline.Root className="timeline" view={view} itemComponents={itemComponents}>
+        <Timeline.Tracks>
+          {({ track, level }) => (
+            <Timeline.Track>
+              {track ? <Header track={track} level={level} /> : null}
+              <Timeline.TrackLane />
+            </Timeline.Track>
+          )}
+        </Timeline.Tracks>
+      </Timeline.Root>
+    </>
+  );
+}
+
 export function App(): ReactNode {
   const [items, setItems] = useState(initialItems);
   // Applies the diff to the latest Items, so two Transactions before the next render both arrive.
@@ -124,20 +143,13 @@ export function App(): ReactNode {
   return (
     <main>
       <h1>timelined</h1>
-      <p>Click an Item to select it. Click the empty part of a lane to clear the Selection.</p>
+      <p>
+        Click an Item to select it. Click the empty part of a lane to clear the Selection. Scroll sideways over a lane
+        to pan, and pinch or hold Ctrl and scroll to zoom.
+      </p>
       <Timeline.Provider items={items} onItemsChange={onItemsChange} defaultTracks={tracks}>
         <Toolbar />
-        <Timeline.Root className="timeline" itemComponents={itemComponents} minZoom={0.02} maxZoom={1}>
-          <ViewControls />
-          <Timeline.Tracks>
-            {({ track, level }) => (
-              <Timeline.Track>
-                {track ? <Header track={track} level={level} /> : null}
-                <Timeline.TrackLane />
-              </Timeline.Track>
-            )}
-          </Timeline.Tracks>
-        </Timeline.Root>
+        <Editor />
       </Timeline.Provider>
       <pre>{items.map(item => `${item.id}: ${item.start}`).join('\n')}</pre>
     </main>
