@@ -42,6 +42,9 @@ body {
 
 [data-timelined="track"] {
   height: 48px;
+  /* The browser skips the layout and the painting of rows that are off screen. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
   border-block-end: 1px solid light-dark(#e4e4e4, #333);
 }
 
