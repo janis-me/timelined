@@ -1,5 +1,24 @@
 /* Structure only: positioning and clipping. No colors, borders or fonts. */
 @layer timelined {
+  /* The Playhead is placed against the Root. */
+  [data-timelined="root"] {
+    position: relative;
+  }
+
+  /* A line over the lanes. The DOM package moves it with `transform`, measured from where the lanes start. */
+  [data-timelined="playhead"] {
+    position: absolute;
+    inset-block: 0;
+    /* The lanes start after the header column, which is on the right in a page that reads right to left. */
+    left: 0;
+    margin-inline-start: var(--tl-header-width, 0px);
+    pointer-events: none;
+  }
+
+  [data-timelined="playhead"][data-hidden] {
+    visibility: hidden;
+  }
+
   /* A row: the header column has a fixed width, the lane takes the rest. */
   [data-timelined="track"] {
     display: grid;

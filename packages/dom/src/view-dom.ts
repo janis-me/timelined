@@ -13,6 +13,13 @@ export interface ViewDom {
    */
   lane(trackId: string | undefined, element: HTMLElement): Cleanup;
   item(id: string, element: HTMLElement): Cleanup;
+  /** The time scale. A click on it moves the Clock to the time under the pointer. */
+  ruler(element: HTMLElement): Cleanup;
+  /**
+   * The line at the current time. It is outside every content element, so its place is measured from the left edge
+   * of the Viewport, and it is marked with `data-hidden` when its time is not visible.
+   */
+  playhead(element: HTMLElement): Cleanup;
   /**
    * An element around positioned elements: the Items of a lane, or the ticks of a Ruler.
    * A pan moves it, so the elements inside it are not written.
@@ -65,6 +72,8 @@ export function createViewDom(view: View): ViewDom {
   // The value is the registration, as for lanes.
   const ticks = new Map<HTMLElement, { time: number }>();
   const contents = new Map<HTMLElement, object>();
+  const rulers = new Map<Element, object>();
+  const playheads = new Map<HTMLElement, object>();
   let sizes: ResizeObserver | null = null;
   let activeRoot: { element: HTMLElement; stop: Cleanup } | null = null;
 
@@ -99,6 +108,18 @@ export function createViewDom(view: View): ViewDom {
     }
   }
 
+  function writePlayheads(): void {
+    if (playheads.size === 0) {
+      return;
+    }
+    const x = view.timeToPx(view.timeline.now());
+    const width = view.state.width.get();
+    for (const element of playheads.keys()) {
+      setStyle(element, 'transform', `translateX(${x}px)`);
+      setAttribute(element, 'data-hidden', x < 0 || x > width ? '' : null);
+    }
+  }
+
   function writeTicks(): void {
     for (const [element, { time }] of ticks) {
       writeTick(element, time);
@@ -112,6 +133,19 @@ export function createViewDom(view: View): ViewDom {
     view.setTrackOnScreen(trackId, bottom >= -margin && top <= window.innerHeight + margin);
     visibility?.observe(element);
     sizes?.observe(element);
+  }
+
+  function rulerOf(root: HTMLElement, node: EventTarget | null): Element | null {
+    for (
+      let element = node instanceof Element ? node : null;
+      element && element !== root;
+      element = element.parentElement
+    ) {
+      if (rulers.has(element)) {
+        return element;
+      }
+    }
+    return null;
   }
 
   function laneOf(root: HTMLElement, node: EventTarget | null): Element | null {
@@ -148,6 +182,14 @@ export function createViewDom(view: View): ViewDom {
 
   function start(root: HTMLElement): Cleanup {
     const onClick = (event: MouseEvent): void => {
+      const ruler = rulerOf(root, event.target);
+      if (ruler) {
+        // A click on a control inside the Ruler is left to the control, as in a lane.
+        if (!(event.target as Element).closest(CONTROLS)) {
+          view.input({ type: 'seek', x: event.clientX - ruler.getBoundingClientRect().left });
+        }
+        return;
+      }
       const target = targetOf(root, event.target);
       if (target) {
         view.input({ type: 'click', target });
@@ -253,6 +295,20 @@ export function createViewDom(view: View): ViewDom {
       watchLane(lane, trackId);
     }
 
+    // While the Clock is playing, the Playhead is written in every frame. The time of the state is too coarse for that.
+    let clockFrame: number | null = null;
+    const followClock = (): void => {
+      if (view.timeline.state.playing.get() && clockFrame === null) {
+        clockFrame = requestAnimationFrame(function step() {
+          writePlayheads();
+          clockFrame = requestAnimationFrame(step);
+        });
+      } else if (!view.timeline.state.playing.get() && clockFrame !== null) {
+        cancelAnimationFrame(clockFrame);
+        clockFrame = null;
+      }
+    };
+
     const writeAll = (write: (element: HTMLElement, id: string) => void) => (): void => {
       for (const [id, { element }] of items) {
         write(element, id);
@@ -264,11 +320,17 @@ export function createViewDom(view: View): ViewDom {
       view.state.layout.subscribe(writeAll(writeGeometry)),
       view.state.layout.subscribe(writeTicks),
       view.state.offset.subscribe(writeOffsets),
+      view.state.viewport.subscribe(writePlayheads),
+      view.state.width.subscribe(writePlayheads),
+      view.timeline.state.time.subscribe(writePlayheads),
+      view.timeline.state.playing.subscribe(followClock),
     ];
     writeAll(writeState)();
     writeAll(writeGeometry)();
     writeTicks();
     writeOffsets();
+    writePlayheads();
+    followClock();
 
     return () => {
       root.removeEventListener('click', onClick);
@@ -283,6 +345,9 @@ export function createViewDom(view: View): ViewDom {
       }
       sizes?.disconnect();
       sizes = null;
+      if (clockFrame !== null) {
+        cancelAnimationFrame(clockFrame);
+      }
       visibility?.disconnect();
       visibility = null;
       // Nothing watches the lanes any more, so none of them may stay without Items.
@@ -345,6 +410,29 @@ export function createViewDom(view: View): ViewDom {
         if (items.get(id) === registration) {
           items.delete(id);
           itemIds.delete(element);
+        }
+      };
+    },
+
+    ruler(element) {
+      const registration = {};
+      rulers.set(element, registration);
+      return () => {
+        if (rulers.get(element) === registration) {
+          rulers.delete(element);
+        }
+      };
+    },
+
+    playhead(element) {
+      const registration = {};
+      playheads.set(element, registration);
+      if (activeRoot) {
+        writePlayheads();
+      }
+      return () => {
+        if (playheads.get(element) === registration) {
+          playheads.delete(element);
         }
       };
     },
