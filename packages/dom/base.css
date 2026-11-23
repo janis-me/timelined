@@ -19,6 +19,22 @@
     direction: ltr;
   }
 
+  /* As wide as the lanes: it starts after the header column. */
+  [data-timelined="ruler"] {
+    position: relative;
+    margin-inline-start: var(--tl-header-width, 0px);
+    overflow: hidden;
+  }
+
+  /* The DOM package moves a tick with `transform`, measured from the left edge of the Ruler. */
+  [data-timelined="tick"] {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    /* On the tick and not on the Ruler, whose margin has to follow the direction of the page. */
+    direction: ltr;
+  }
+
   /* The DOM package moves an Item with `transform`, measured from the left edge of its lane. */
   [data-timelined="item"] {
     position: absolute;
