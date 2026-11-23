@@ -18,7 +18,10 @@ function mountBelow(px: number): Fixture {
   return fixture;
 }
 
-/** An IntersectionObserver reports after layout, so two frames are enough for it to have run. */
+/**
+ * Two frames, for a test that checks that nothing changes: an IntersectionObserver reports after layout. A test that
+ * waits for a change polls for it instead, as a slow machine can report later.
+ */
 async function afterLayout(): Promise<void> {
   for (let frames = 0; frames < 2; frames++) {
     await new Promise(resolve => {
@@ -56,9 +59,8 @@ describe('a lane that is far below the visible part of the page', () => {
     dom.trackLane(undefined, lane);
 
     window.scrollTo(0, FAR);
-    await afterLayout();
 
-    expect(view.visibleItems(undefined).get()).toEqual(['a', 'b']);
+    await expect.poll(() => view.visibleItems(undefined).get()).toEqual(['a', 'b']);
   });
 
   it('has its Items again after its cleanup ran', () => {
@@ -100,9 +102,8 @@ describe('a lane in the visible part of the page', () => {
     dom.trackLane(undefined, lane);
 
     window.scrollTo(0, FAR);
-    await afterLayout();
 
-    expect(view.visibleItems(undefined).get()).toEqual([]);
+    await expect.poll(() => view.visibleItems(undefined).get()).toEqual([]);
   });
 
   it('keeps its Items when the page is scrolled after the cleanup of the root ran', async () => {
@@ -115,5 +116,60 @@ describe('a lane in the visible part of the page', () => {
     await afterLayout();
 
     expect(view.visibleItems(undefined).get()).toEqual(['a', 'b']);
+  });
+});
+
+describe('a lane in a panel that scrolls, 200 px high', () => {
+  /** The fixture inside a panel, with `px` of empty panel above the root. */
+  function mountInPanel(px: number): Fixture & { panel: HTMLElement } {
+    const fixture = mount();
+    const panel = document.createElement('div');
+    panel.style.cssText = 'height: 200px; overflow-y: auto';
+    const spacer = document.createElement('div');
+    spacer.style.height = `${px}px`;
+    const after = document.createElement('div');
+    after.style.height = '2000px';
+    panel.append(spacer, fixture.root, after);
+    document.body.replaceChildren(panel);
+    fixture.view.setWidth(400);
+    return { ...fixture, panel };
+  }
+
+  it('has no visible Items when it is far below the visible part of the panel', () => {
+    const { view, dom, root, lane } = mountInPanel(1000);
+    dom.root(root);
+
+    dom.trackLane(undefined, lane);
+
+    expect(view.visibleItems(undefined).get()).toEqual([]);
+  });
+
+  it('still has no visible Items after the browser reported it', async () => {
+    const { view, dom, root, lane } = mountInPanel(1000);
+    dom.root(root);
+    dom.trackLane(undefined, lane);
+
+    await afterLayout();
+
+    expect(view.visibleItems(undefined).get()).toEqual([]);
+  });
+
+  it('has its Items when it is less than half the height of the panel below its visible part', async () => {
+    // The lane starts 280 px down the panel, which shows 200 px and has a margin of 100 px.
+    const { view, dom, root, lane } = mountInPanel(240);
+    dom.root(root);
+    dom.trackLane(undefined, lane);
+
+    await expect.poll(() => view.visibleItems(undefined).get()).toEqual(['a', 'b']);
+  });
+
+  it('has its Items once the panel is scrolled to it', async () => {
+    const { view, dom, root, lane, panel } = mountInPanel(1000);
+    dom.root(root);
+    dom.trackLane(undefined, lane);
+
+    panel.scrollTop = 1000;
+
+    await expect.poll(() => view.visibleItems(undefined).get()).toEqual(['a', 'b']);
   });
 });

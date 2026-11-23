@@ -35,7 +35,7 @@ export function createViewDom(view: View): ViewDom {
 
   function start(root: HTMLElement): Cleanup {
     const frame = createInputFrame(view);
-    const watcher = watchLanes(view, registry);
+    const watcher = watchLanes(root, view, registry);
     lanes = watcher;
     const cleanups = [
       listenForPointer(root, view, registry, frame),
