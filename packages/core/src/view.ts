@@ -53,11 +53,14 @@ export function createView(timeline: TimelineInstance, options: ViewOptions = {}
     visibleItems(trackId) {
       let ids = visibleItems.get(trackId);
       if (!ids) {
-        ids = computed(() =>
-          [...timeline.state.items.get().values()]
-            .filter(item => item.trackId === trackId)
-            .sort((a, b) => a.start - b.start)
-            .map(item => item.id),
+        // A list with the same ids stays the same array, so what renders it does not render again.
+        ids = computed(
+          () =>
+            [...timeline.state.items.get().values()]
+              .filter(item => item.trackId === trackId)
+              .sort((a, b) => a.start - b.start)
+              .map(item => item.id),
+          (current, next) => current.length === next.length && current.every((id, index) => id === next[index]),
         );
         visibleItems.set(trackId, ids);
       }
