@@ -1,11 +1,11 @@
 import { type AnyItem, type AnyTrack, Timeline, useSelection, useTimeline } from '@timelined/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 const tracks: AnyTrack[] = [{ id: 'video' }, { id: 'audio' }, { id: 'music', parentId: 'audio' }];
 
 const trackNames: Record<string, string> = { video: 'Video', audio: 'Audio', music: 'Music' };
 
-const items: AnyItem[] = [
+const initialItems: AnyItem[] = [
   { id: 'intro', trackId: 'video', start: 0, duration: 1500, label: 'Intro' },
   { id: 'scene', trackId: 'video', start: 1500, duration: 2500, label: 'Scene' },
   { id: 'title', trackId: 'video', start: 4500, label: 'Title', type: 'marker' },
@@ -82,11 +82,12 @@ function Header({ track, level }: { track: AnyTrack; level: number }): ReactNode
 }
 
 export function App(): ReactNode {
+  const [items, setItems] = useState(initialItems);
   return (
     <main>
       <h1>timelined</h1>
       <p>Click an Item to select it. Click the empty part of a lane to clear the Selection.</p>
-      <Timeline.Provider defaultItems={items} defaultTracks={tracks}>
+      <Timeline.Provider items={items} onItemsChange={setItems} defaultTracks={tracks}>
         <Toolbar />
         <Timeline.Root className="timeline" itemComponents={itemComponents}>
           <Timeline.Tracks>
@@ -99,6 +100,7 @@ export function App(): ReactNode {
           </Timeline.Tracks>
         </Timeline.Root>
       </Timeline.Provider>
+      <pre>{items.map(item => `${item.id}: ${item.start}`).join('\n')}</pre>
     </main>
   );
 }
