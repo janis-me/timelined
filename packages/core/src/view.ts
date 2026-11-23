@@ -14,6 +14,10 @@ export interface Viewport {
 export interface ViewOptions {
   defaultStart?: number | undefined;
   defaultZoom?: number | undefined;
+  /** In px per time unit. Without it the zoom has no lower limit. */
+  minZoom?: number | undefined;
+  /** In px per time unit. Without it the zoom has no upper limit. */
+  maxZoom?: number | undefined;
 }
 
 export interface ItemGeometry {
@@ -30,6 +34,10 @@ export interface View {
     readonly viewport: Readable<Viewport>;
   };
   geometry(item: AnyItem): ItemGeometry;
+  /** Multiplies the zoom by `factor`. The time at `anchor`, in px from the left edge, stays where it is. */
+  zoomBy(factor: number, anchor?: number): void;
+  /** Moves the Viewport by `px`. A positive value moves it to later times. */
+  panBy(px: number): void;
   /** The ids of the Items to render for a Track, in time order. `undefined` asks for the Items without a Track. */
   visibleItems(trackId: string | undefined): Readable<readonly string[]>;
   /** The entry for neutral input events. */
@@ -37,7 +45,11 @@ export interface View {
 }
 
 export function createView(timeline: TimelineInstance, options: ViewOptions = {}): View {
-  const viewport = atom<Viewport>({ start: options.defaultStart ?? 0, zoom: options.defaultZoom ?? 0.1 });
+  function limited(zoom: number): number {
+    return Math.min(Math.max(zoom, options.minZoom ?? 0), options.maxZoom ?? Number.POSITIVE_INFINITY);
+  }
+
+  const viewport = atom<Viewport>({ start: options.defaultStart ?? 0, zoom: limited(options.defaultZoom ?? 0.1) });
 
   // Each edge is rounded on its own and the width is the difference, so Items that touch in time share an edge.
   function edge(time: number): number {
@@ -69,6 +81,19 @@ export function createView(timeline: TimelineInstance, options: ViewOptions = {}
     geometry(item) {
       const x = edge(item.start);
       return { x, width: item.duration === undefined ? 0 : edge(item.start + item.duration) - x };
+    },
+    zoomBy(factor, anchor = 0) {
+      const { start, zoom } = viewport.get();
+      const next = limited(zoom * factor);
+      if (next !== zoom) {
+        viewport.set({ start: start + anchor / zoom - anchor / next, zoom: next });
+      }
+    },
+    panBy(px) {
+      const { start, zoom } = viewport.get();
+      if (px !== 0) {
+        viewport.set({ start: start + px / zoom, zoom });
+      }
     },
     input({ target }) {
       if (target.kind === 'item') {
