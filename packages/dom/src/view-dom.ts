@@ -96,6 +96,7 @@ export function createViewDom(view: View): ViewDom {
     const subscriptions = [
       selection.subscribe(writeAll(writeState)),
       view.timeline.state.items.subscribe(writeAll(writeGeometry)),
+      view.state.viewport.subscribe(writeAll(writeGeometry)),
     ];
     writeAll(writeState)();
     writeAll(writeGeometry)();

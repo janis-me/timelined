@@ -53,6 +53,35 @@ describe('the element of an Item that a Transaction changed', () => {
   });
 });
 
+describe('the element of an Item when the Viewport changes', () => {
+  it('moves by the px of a pan', () => {
+    const { view, b } = mountRegistered();
+
+    view.panBy(50);
+
+    expect(b.style.transform).toBe('translateX(150px)');
+  });
+
+  it('gets the position and the width of the new zoom', () => {
+    const { view, b } = mountRegistered();
+
+    view.zoomBy(2);
+
+    expect(b.style.transform).toBe('translateX(400px)');
+    expect(b.style.width).toBe('200px');
+  });
+
+  it('stays where it is after the cleanup of the root ran', () => {
+    const { view, dom, root, b } = mountRegistered();
+    const stop = dom.root(root);
+
+    stop();
+    view.panBy(50);
+
+    expect(b.style.transform).toBe('translateX(200px)');
+  });
+});
+
 describe('the element of a Point', () => {
   it('gets its position and no width', () => {
     const view = createView(createTimeline({ defaultItems: [{ id: 'marker', start: 3000 }] }));
