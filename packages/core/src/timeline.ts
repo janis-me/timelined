@@ -1,5 +1,6 @@
-import { atom, computed, type Readable } from './reactive';
+import { atom, batch, computed, type Readable } from './reactive';
 import type { AnyItem, AnyTrack, Selection, VisibleTrack } from './records';
+import { createDraft, type Draft, type DraftResult, type Transaction, type TransactionWriter } from './transaction';
 
 /** The argument of each Command, by name. `undefined` means the Command takes none. */
 export interface Commands {
@@ -15,6 +16,14 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
   defaultItems?: readonly TItem[];
   defaultTracks?: readonly AnyTrack[];
   defaultSelection?: Selection;
+  /** Gets an error that a listener of an event threw. Without it, the error surfaces as an unhandled rejection. */
+  onError?: (error: unknown) => void;
+}
+
+/** The payload of each event, by name. */
+export interface TimelineEvents<TItem extends AnyItem = AnyItem> {
+  /** After a Transaction committed. */
+  transaction: Transaction<TItem>;
 }
 
 export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
@@ -27,6 +36,16 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
   };
   readonly commands: CommandFunctions;
   getItem(id: string): TItem | undefined;
+  /**
+   * The only way to change Items and Tracks. Returns the committed Transaction, or `null` when nothing changed.
+   * A call inside `write` joins the running Transaction and returns `null`.
+   */
+  transact(write: (tx: TransactionWriter<TItem>) => void): Transaction<TItem> | null;
+  /** Listens to an event. Returns the function that stops listening. */
+  on<TName extends keyof TimelineEvents>(
+    event: TName,
+    listener: (payload: TimelineEvents<TItem>[TName]) => void,
+  ): () => void;
 }
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
@@ -74,8 +93,83 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
+  const listeners: { [TName in keyof TimelineEvents]: Set<(payload: TimelineEvents<TItem>[TName]) => void> } = {
+    transaction: new Set(),
+  };
+  const onError =
+    options.onError ??
+    ((error: unknown) => {
+      void Promise.reject(error);
+    });
+
+  // An event that a listener causes waits until every listener got the current one.
+  const pendingEmits: (() => void)[] = [];
+  let emitting = false;
+
+  function emit<TName extends keyof TimelineEvents>(event: TName, payload: TimelineEvents<TItem>[TName]): void {
+    const current = [...listeners[event]];
+    pendingEmits.push(() => {
+      for (const listener of current) {
+        // One listener that throws must not stop the others.
+        try {
+          listener(payload);
+        } catch (error) {
+          onError(error);
+        }
+      }
+    });
+    if (emitting) {
+      return;
+    }
+    emitting = true;
+    try {
+      for (let next = pendingEmits.shift(); next; next = pendingEmits.shift()) {
+        next();
+      }
+    } finally {
+      emitting = false;
+    }
+  }
+
+  let draft: Draft<TItem> | null = null;
+
   return {
     state: { items, tracks, visibleTracks, selection },
+    transact(write) {
+      if (draft) {
+        write(draft.writer);
+        return null;
+      }
+      let result: DraftResult<TItem> | null;
+      try {
+        draft = createDraft(items.get(), tracks.get());
+        write(draft.writer);
+        result = draft.finish();
+      } finally {
+        draft = null;
+      }
+      if (!result) {
+        return null;
+      }
+      const { items: nextItems, tracks: nextTracks, transaction } = result;
+      batch(() => {
+        items.set(nextItems);
+        tracks.set(nextTracks);
+        const current = selection.get();
+        setSelection({
+          kind: current.kind,
+          ids: current.ids.filter(id => !Object.hasOwn(transaction.items.removed, id)),
+        });
+      });
+      emit('transaction', result.transaction);
+      return result.transaction;
+    },
+    on(event, listener) {
+      listeners[event].add(listener);
+      return () => {
+        listeners[event].delete(listener);
+      };
+    },
     commands: {
       select: ({ ids }) => setSelection({ kind: 'item', ids: [...ids] }),
       clearSelection: () => setSelection({ kind: 'item', ids: [] }),

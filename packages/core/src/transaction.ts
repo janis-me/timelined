@@ -1,0 +1,166 @@
+import { TimelinedError } from './errors';
+import type { AnyItem, AnyTrack } from './records';
+
+/** The changes to one kind of record. A record that ends up as it started is in none of the three. */
+export interface RecordsDiff<TRecord> {
+  added: Record<string, TRecord>;
+  updated: Record<string, [from: TRecord, to: TRecord]>;
+  removed: Record<string, TRecord>;
+}
+
+/** One committed change of the document. */
+export interface Transaction<TItem extends AnyItem = AnyItem> {
+  items: RecordsDiff<TItem>;
+  tracks: RecordsDiff<AnyTrack>;
+}
+
+/** What the function of `transact` writes with. */
+export interface TransactionWriter<TItem extends AnyItem = AnyItem> {
+  addItem(item: TItem): void;
+  updateItem(id: string, patch: Partial<Omit<TItem, 'id'>>): void;
+  removeItem(id: string): void;
+  addTrack(track: AnyTrack): void;
+  updateTrack(id: string, patch: Partial<Omit<AnyTrack, 'id'>>): void;
+  /** Also removes the Items of the Track and every Track below it. */
+  removeTrack(id: string): void;
+}
+
+export interface DraftResult<TItem extends AnyItem> {
+  /** The same map as before when no Item changed. */
+  items: ReadonlyMap<string, TItem>;
+  /** The same map as before when no Track changed. */
+  tracks: ReadonlyMap<string, AnyTrack>;
+  transaction: Transaction<TItem>;
+}
+
+export interface Draft<TItem extends AnyItem> {
+  writer: TransactionWriter<TItem>;
+  /** `null` when nothing changed. */
+  finish(): DraftResult<TItem> | null;
+}
+
+function sameRecord(a: object, b: object): boolean {
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every(key => (a as Record<string, unknown>)[key] === (b as Record<string, unknown>)[key])
+  );
+}
+
+// Without a prototype, so an id such as `__proto__` or `constructor` is a key like any other.
+function byId<TValue>(): Record<string, TValue> {
+  return Object.create(null) as Record<string, TValue>;
+}
+
+/** The changes to one kind of record, collected against `base`. */
+function createRecords<TRecord extends { id: string }>(base: ReadonlyMap<string, TRecord>, name: 'Item' | 'Track') {
+  const next = new Map(base);
+  const touched = new Set<string>();
+
+  return {
+    next,
+    /** The ids that were removed at some point, whether or not they existed before. */
+    removedIds: new Set<string>(),
+    add(record: TRecord): void {
+      if (next.has(record.id)) {
+        throw new TimelinedError('duplicate-id', `The id "${record.id}" is already used by another ${name}.`);
+      }
+      next.set(record.id, record);
+      touched.add(record.id);
+    },
+    update(id: string, patch: Partial<Omit<TRecord, 'id'>>): void {
+      const current = next.get(id);
+      if (!current) {
+        throw new TimelinedError(
+          name === 'Item' ? 'unknown-item' : 'unknown-track',
+          `The ${name} "${id}" does not exist.`,
+        );
+      }
+      next.set(id, { ...current, ...patch });
+      touched.add(id);
+    },
+    remove(id: string): void {
+      if (next.delete(id)) {
+        touched.add(id);
+        this.removedIds.add(id);
+      }
+    },
+    /** The diff against `base`, and the next records: `base` itself when the diff is empty. */
+    result(): { records: ReadonlyMap<string, TRecord>; diff: RecordsDiff<TRecord>; changed: boolean } {
+      const diff: RecordsDiff<TRecord> = { added: byId(), updated: byId(), removed: byId() };
+      let changed = false;
+      for (const id of touched) {
+        const from = base.get(id);
+        const to = next.get(id);
+        if (from && to && sameRecord(from, to)) {
+          // An unchanged record keeps its object, so nothing that holds it updates.
+          next.set(id, from);
+          continue;
+        }
+        if (from && to) {
+          diff.updated[id] = [from, to];
+        } else if (to) {
+          diff.added[id] = to;
+        } else if (from) {
+          diff.removed[id] = from;
+        } else {
+          continue;
+        }
+        changed = true;
+      }
+      return { records: changed ? next : base, diff, changed };
+    },
+  };
+}
+
+export function createDraft<TItem extends AnyItem>(
+  baseItems: ReadonlyMap<string, TItem>,
+  baseTracks: ReadonlyMap<string, AnyTrack>,
+): Draft<TItem> {
+  const items = createRecords(baseItems, 'Item');
+  const tracks = createRecords(baseTracks, 'Track');
+
+  // A record that points at a removed Track is removed too. It runs last, so the writer can move records away first.
+  function cascade(): void {
+    const removed = new Set([...tracks.removedIds].filter(id => !tracks.next.has(id)));
+    for (let found = true; found; ) {
+      found = false;
+      for (const track of tracks.next.values()) {
+        if (track.parentId !== undefined && removed.has(track.parentId)) {
+          tracks.remove(track.id);
+          removed.add(track.id);
+          found = true;
+        }
+      }
+    }
+    for (const item of items.next.values()) {
+      if (item.trackId !== undefined && removed.has(item.trackId)) {
+        items.remove(item.id);
+      }
+    }
+  }
+
+  return {
+    writer: {
+      addItem: record => items.add(record),
+      updateItem: (id, patch) => items.update(id, patch),
+      removeItem: id => items.remove(id),
+      addTrack: record => tracks.add(record),
+      updateTrack: (id, patch) => tracks.update(id, patch),
+      removeTrack: id => tracks.remove(id),
+    },
+
+    finish() {
+      cascade();
+      const nextItems = items.result();
+      const nextTracks = tracks.result();
+      return nextItems.changed || nextTracks.changed
+        ? {
+            items: nextItems.records,
+            tracks: nextTracks.records,
+            transaction: { items: nextItems.diff, tracks: nextTracks.diff },
+          }
+        : null;
+    },
+  };
+}

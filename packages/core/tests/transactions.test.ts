@@ -1,0 +1,344 @@
+import { type AnyItem, createTimeline, createView, TimelinedError, type Transaction } from '@timelined/core';
+import { describe, expect, it, vi } from 'vitest';
+
+const a = { id: 'a', start: 0, duration: 1000 };
+const b = { id: 'b', start: 2000, duration: 1000 };
+const none = { added: {}, updated: {}, removed: {} };
+
+function timelineWithTwoItems() {
+  const timeline = createTimeline<AnyItem>({ defaultItems: [a, b] });
+  const transactions: Transaction[] = [];
+  timeline.on('transaction', transaction => transactions.push(transaction));
+  return { timeline, transactions };
+}
+
+describe('a Transaction', () => {
+  it('adds an Item', () => {
+    const { timeline } = timelineWithTwoItems();
+    const c = { id: 'c', start: 5000 };
+
+    const transaction = timeline.transact(tx => tx.addItem(c));
+
+    expect(timeline.getItem('c')).toBe(c);
+    expect(transaction).toEqual({ items: { added: { c }, updated: {}, removed: {} }, tracks: none });
+  });
+
+  it('updates an Item with a new record and leaves the other records as they are', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    const transaction = timeline.transact(tx => tx.updateItem('a', { start: 500 }));
+
+    expect(timeline.getItem('a')).toEqual({ id: 'a', start: 500, duration: 1000 });
+    expect(timeline.getItem('b')).toBe(b);
+    expect(transaction).toEqual({
+      items: { added: {}, updated: { a: [a, { id: 'a', start: 500, duration: 1000 }] }, removed: {} },
+      tracks: none,
+    });
+  });
+
+  it('removes an Item', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    const transaction = timeline.transact(tx => tx.removeItem('a'));
+
+    expect(timeline.getItem('a')).toBeUndefined();
+    expect(transaction).toEqual({ items: { added: {}, updated: {}, removed: { a } }, tracks: none });
+  });
+
+  it('squashes several changes of one Item into one', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    const transaction = timeline.transact(tx => {
+      tx.updateItem('a', { start: 500 });
+      tx.updateItem('a', { duration: 300 });
+    });
+
+    expect(transaction?.items.updated).toEqual({ a: [a, { id: 'a', start: 500, duration: 300 }] });
+  });
+
+  it('adds an Item with the values of a later update in the same Transaction', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    const transaction = timeline.transact(tx => {
+      tx.addItem({ id: 'c', start: 5000 });
+      tx.updateItem('c', { start: 6000 });
+    });
+
+    expect(transaction?.items).toEqual({ added: { c: { id: 'c', start: 6000 } }, updated: {}, removed: {} });
+  });
+
+  it('removes an Item as it was before an update in the same Transaction', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    const transaction = timeline.transact(tx => {
+      tx.updateItem('a', { start: 500 });
+      tx.removeItem('a');
+    });
+
+    expect(transaction?.items).toEqual({ added: {}, updated: {}, removed: { a } });
+  });
+
+  it('updates an Item that is removed and added again with other values', () => {
+    const { timeline } = timelineWithTwoItems();
+    const replacement = { id: 'a', start: 700 };
+
+    const transaction = timeline.transact(tx => {
+      tx.removeItem('a');
+      tx.addItem(replacement);
+    });
+
+    expect(transaction?.items).toEqual({ added: {}, updated: { a: [a, replacement] }, removed: {} });
+  });
+
+  it('records an Item whose id is the name of an object property', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    const transaction = timeline.transact(tx => tx.addItem({ id: '__proto__', start: 0 }));
+
+    expect(Object.keys(transaction?.items.added ?? {})).toEqual(['__proto__']);
+  });
+
+  it('keeps the Tracks and the visible Tracks as they are when only Items change', () => {
+    const { timeline } = timelineWithTwoItems();
+    const tracks = timeline.state.tracks.get();
+    const visibleTracks = timeline.state.visibleTracks.get();
+
+    timeline.transact(tx => tx.removeItem('a'));
+
+    expect(timeline.state.tracks.get()).toBe(tracks);
+    expect(timeline.state.visibleTracks.get()).toBe(visibleTracks);
+  });
+
+  it('notifies a subscriber of the Items once, however many Items changed', () => {
+    const { timeline } = timelineWithTwoItems();
+    const listener = vi.fn();
+    timeline.state.items.subscribe(listener);
+
+    timeline.transact(tx => {
+      tx.updateItem('a', { start: 500 });
+      tx.removeItem('b');
+    });
+
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('emits the transaction event with what it returns', () => {
+    const { timeline, transactions } = timelineWithTwoItems();
+
+    const transaction = timeline.transact(tx => tx.removeItem('a'));
+
+    expect(transactions).toEqual([transaction]);
+  });
+
+  it('is not emitted to a listener that unsubscribed', () => {
+    const timeline = createTimeline({ defaultItems: [a] });
+    const listener = vi.fn();
+    const unsubscribe = timeline.on('transaction', listener);
+
+    unsubscribe();
+    timeline.transact(tx => tx.removeItem('a'));
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe('a Transaction that changes nothing', () => {
+  it('returns null and emits nothing when an Item is added and removed again', () => {
+    const { timeline, transactions } = timelineWithTwoItems();
+    const before = timeline.state.items.get();
+
+    const transaction = timeline.transact(tx => {
+      tx.addItem({ id: 'c', start: 5000 });
+      tx.removeItem('c');
+    });
+
+    expect(transaction).toBeNull();
+    expect(transactions).toEqual([]);
+    expect(timeline.state.items.get()).toBe(before);
+  });
+
+  it('returns null and keeps the record when an Item is updated to the values it has', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    const transaction = timeline.transact(tx => tx.updateItem('a', { start: 0 }));
+
+    expect(transaction).toBeNull();
+    expect(timeline.getItem('a')).toBe(a);
+  });
+
+  it('returns null when an Item ends up as it started', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    const transaction = timeline.transact(tx => {
+      tx.updateItem('a', { start: 500 });
+      tx.updateItem('a', { start: 0 });
+    });
+
+    expect(transaction).toBeNull();
+    expect(timeline.getItem('a')).toBe(a);
+  });
+
+  it('returns null when an Item that does not exist is removed', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    expect(timeline.transact(tx => tx.removeItem('missing'))).toBeNull();
+  });
+});
+
+describe('a transact call inside another one', () => {
+  it('joins the outer Transaction and returns null itself', () => {
+    const { timeline, transactions } = timelineWithTwoItems();
+    let inner: Transaction | null | undefined;
+
+    const outer = timeline.transact(tx => {
+      tx.removeItem('a');
+      inner = timeline.transact(nested => nested.removeItem('b'));
+    });
+
+    expect(inner).toBeNull();
+    expect(outer?.items.removed).toEqual({ a, b });
+    expect(transactions).toEqual([outer]);
+  });
+});
+
+describe('an error inside a Transaction', () => {
+  it('is thrown to the caller, and nothing changes and nothing is emitted', () => {
+    const { timeline, transactions } = timelineWithTwoItems();
+
+    expect(() =>
+      timeline.transact(tx => {
+        tx.removeItem('a');
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+
+    expect(timeline.getItem('a')).toBe(a);
+    expect(transactions).toEqual([]);
+  });
+
+  it('does not make the next Transaction join the failed one', () => {
+    const { timeline } = timelineWithTwoItems();
+    expect(() =>
+      timeline.transact(() => {
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+
+    const transaction = timeline.transact(tx => tx.removeItem('b'));
+
+    expect(transaction?.items.removed).toEqual({ b });
+  });
+
+  it('has the code duplicate-id when an Item is added with an id that exists', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    const add = () => timeline.transact(tx => tx.addItem({ id: 'a', start: 9000 }));
+
+    expect(add).toThrow(TimelinedError);
+    expect(add).toThrow(expect.objectContaining({ code: 'duplicate-id' }));
+  });
+
+  it('has the code unknown-item when an Item that does not exist is updated', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    const update = () => timeline.transact(tx => tx.updateItem('missing', { start: 1 }));
+
+    expect(update).toThrow(expect.objectContaining({ code: 'unknown-item' }));
+  });
+});
+
+describe('an error in a listener of the transaction event', () => {
+  it('goes to onError, and the other listeners still run', () => {
+    const onError = vi.fn();
+    const timeline = createTimeline({ defaultItems: [a], onError });
+    const error = new Error('listener failed');
+    const second = vi.fn();
+    timeline.on('transaction', () => {
+      throw error;
+    });
+    timeline.on('transaction', second);
+
+    const transaction = timeline.transact(tx => tx.removeItem('a'));
+
+    expect(onError).toHaveBeenCalledExactlyOnceWith(error);
+    expect(second).toHaveBeenCalledExactlyOnceWith(transaction);
+  });
+});
+
+describe('a listener of the transaction event', () => {
+  it('that runs a Transaction itself lets every listener get the first one before the second', () => {
+    const timeline = createTimeline<AnyItem>({ defaultItems: [a, b] });
+    const seen: Transaction[] = [];
+    timeline.on('transaction', () => {
+      timeline.transact(tx => tx.removeItem('b'));
+    });
+    timeline.on('transaction', transaction => seen.push(transaction));
+
+    timeline.transact(tx => tx.removeItem('a'));
+
+    expect(seen.map(transaction => Object.keys(transaction.items.removed))).toEqual([['a'], ['b']]);
+  });
+
+  it('that is added while an event is emitted does not get that event', () => {
+    const timeline = createTimeline<AnyItem>({ defaultItems: [a] });
+    const late = vi.fn();
+    timeline.on('transaction', () => {
+      timeline.on('transaction', late);
+    });
+
+    timeline.transact(tx => tx.removeItem('a'));
+
+    expect(late).not.toHaveBeenCalled();
+  });
+});
+
+describe('after a Transaction', () => {
+  it('an Item that stays keeps its place in the Selection, whatever its id', () => {
+    const timeline = createTimeline<AnyItem>({ defaultItems: [a, { id: 'constructor', start: 0 }] });
+    timeline.commands.select({ ids: ['constructor'] });
+
+    timeline.transact(tx => tx.removeItem('a'));
+
+    expect(timeline.state.selection.get()).toEqual({ kind: 'item', ids: ['constructor'] });
+  });
+
+  it('a subscriber of the Items already sees the Selection without the removed Items', () => {
+    const { timeline } = timelineWithTwoItems();
+    timeline.commands.select({ ids: ['a', 'b'] });
+    const selected: (readonly string[])[] = [];
+    timeline.state.items.subscribe(() => selected.push(timeline.state.selection.get().ids));
+
+    timeline.transact(tx => tx.removeItem('a'));
+
+    expect(selected).toEqual([['b']]);
+  });
+
+  it('a removed Item is no longer in the Selection', () => {
+    const { timeline } = timelineWithTwoItems();
+    timeline.commands.select({ ids: ['a', 'b'] });
+
+    timeline.transact(tx => tx.removeItem('a'));
+
+    expect(timeline.state.selection.get()).toEqual({ kind: 'item', ids: ['b'] });
+  });
+
+  it('the visible Items of a Track follow the change', () => {
+    const timeline = createTimeline({ defaultItems: [a, b] });
+    const visible = createView(timeline).visibleItems(undefined);
+    expect(visible.get()).toEqual(['a', 'b']);
+
+    timeline.transact(tx => tx.updateItem('a', { start: 3000 }));
+
+    expect(visible.get()).toEqual(['b', 'a']);
+  });
+
+  it('the visible Items of a Track keep their list when the same Items are in the same order', () => {
+    const timeline = createTimeline({ defaultItems: [a, b] });
+    const visible = createView(timeline).visibleItems(undefined);
+    const before = visible.get();
+
+    timeline.transact(tx => tx.updateItem('a', { duration: 500 }));
+
+    expect(visible.get()).toBe(before);
+  });
+});
