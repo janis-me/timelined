@@ -1,3 +1,4 @@
+import { checkAboveZero, checkAtMost, checkFinite, checkNotNegative, checkPositive } from './check';
 import { createReported } from './controlled';
 import type { ViewInput } from './input';
 import { atom, computed, type Readable } from './reactive';
@@ -85,7 +86,36 @@ export interface View {
 /** 100 px of a wheel, one notch of most mice, doubles or halves the zoom. */
 const ZOOM_PER_WHEEL_PX = 0.01;
 
+function checkOptions(options: ViewOptions): void {
+  if (options.defaultViewport?.start !== undefined) {
+    checkFinite('The start of defaultViewport', options.defaultViewport.start);
+  }
+  if (options.defaultViewport?.zoom !== undefined) {
+    checkPositive('The zoom of defaultViewport', options.defaultViewport.zoom);
+  }
+  if (options.maxZoom !== undefined) {
+    checkAboveZero('maxZoom', options.maxZoom);
+  }
+  for (const name of ['minZoom', 'minTickPx', 'minLabelPx'] as const) {
+    const value = options[name];
+    if (value !== undefined) {
+      checkPositive(name, value);
+    }
+  }
+  if (options.minZoom !== undefined && options.maxZoom !== undefined) {
+    checkAtMost('minZoom', options.minZoom, 'maxZoom', options.maxZoom);
+  }
+  if (options.overscan !== undefined) {
+    checkNotNegative('overscan', options.overscan);
+  }
+  if (options.viewport) {
+    checkFinite('The start of the viewport', options.viewport.start);
+    checkPositive('The zoom of the viewport', options.viewport.zoom);
+  }
+}
+
 export function createView(timeline: TimelineInstance, initialOptions: ViewOptions = {}): View {
+  checkOptions(initialOptions);
   let options = initialOptions;
 
   function limited(zoom: number): number {
@@ -115,19 +145,24 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   }
 
   function timeToPx(time: number): number {
+    checkFinite('The time of timeToPx', time);
     const { start, zoom } = viewport.get();
     return Math.round((time - start) * zoom);
   }
 
   function zoomBy(factor: number, anchor = 0): void {
+    checkPositive('The factor of a zoom', factor);
+    checkFinite('The anchor of a zoom', anchor);
     const { start, zoom } = reported.get() ?? viewport.get();
     const next = limited(zoom * factor);
+    checkPositive('The zoom after a zoom', next);
     if (next !== zoom) {
       change({ start: start + anchor / zoom - anchor / next, zoom: next });
     }
   }
 
   function panBy(px: number): void {
+    checkFinite('The px of a pan', px);
     const { start, zoom } = reported.get() ?? viewport.get();
     if (px !== 0) {
       change({ start: start + px / zoom, zoom });
@@ -197,12 +232,15 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     zoomBy,
     panBy,
     setWidth(px) {
+      checkNotNegative('The width of a View', px);
       if (px !== width.get()) {
         width.set(px);
       }
     },
     setOptions(next) {
-      options = { ...options, ...next };
+      const merged = { ...options, ...next };
+      checkOptions(merged);
+      options = merged;
       // Passing a Viewport, changed or not, is the answer of the owner to what it was told.
       if ('viewport' in next) {
         reported.clear();

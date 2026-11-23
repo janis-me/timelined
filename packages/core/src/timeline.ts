@@ -1,3 +1,4 @@
+import { checkFinite, checkItem } from './check';
 import type { BaselineCommands, CommandCall, CommandDef, CommandDefs, CommandFunctions } from './commands';
 import { createReported } from './controlled';
 import { createEmitter } from './emitter';
@@ -145,6 +146,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   initialOptions: TimelineOptions<TItem> = {},
 ): TimelineInstance<TItem> {
   let options = initialOptions;
+  (options.items ?? options.defaultItems ?? []).forEach(checkItem);
   const items = atom(byId(options.items ?? options.defaultItems ?? []));
   const tracks = atom(byId(options.tracks ?? options.defaultTracks ?? []));
   const rangeIndex = createRangeIndex<TItem>();
@@ -250,6 +252,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       return transaction;
     },
     setOptions(next) {
+      // Only a new array: an adapter passes the same one again after every render.
+      if (next.items !== options.items) {
+        next.items?.forEach(checkItem);
+      }
       const previous = options;
       options = { ...options, ...next };
       // Passing records, changed or not, is the answer of the owner to what it was told.
@@ -272,7 +278,11 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       });
     },
     on: emitter.on,
-    queryRange: (trackId, start, end) => rangeIndex.query(trackId, start, end),
+    queryRange(trackId, start, end) {
+      checkFinite('The start of queryRange', start);
+      checkFinite('The end of queryRange', end);
+      return rangeIndex.query(trackId, start, end);
+    },
     timeModel: options.timeModel ?? milliseconds(),
     run(call, view = null) {
       // The cast: the registry holds a definition per name, and the call pairs a name with the argument of that name.

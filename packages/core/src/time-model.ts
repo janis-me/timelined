@@ -1,3 +1,4 @@
+import { checkAtMost, checkFinite, checkPositive, checkPositiveInteger } from './check';
 import { TimelinedError } from './errors';
 
 export interface Tick {
@@ -36,6 +37,9 @@ function stepFor(ladder: readonly number[], isEnough: (step: number) => boolean)
   while (!isEnough(step) && Number.isFinite(step)) {
     step *= 10;
   }
+  if (!Number.isFinite(step)) {
+    throw new TimelinedError('invalid-argument', 'The zoom is too small for any distance between two ticks.');
+  }
   return step;
 }
 
@@ -48,6 +52,12 @@ function ticksFromLadder(
   { start, end, zoom, minTickPx, minLabelPx }: TickRequest,
   label: (time: number, majorStep: number) => string,
 ): Tick[] {
+  checkFinite('The start of the ticks', start);
+  checkFinite('The end of the ticks', end);
+  checkAtMost('The start of the ticks', start, 'their end', end);
+  checkPositive('The zoom of the ticks', zoom);
+  checkPositive('minTickPx', minTickPx);
+  checkPositive('minLabelPx', minLabelPx);
   const step = stepFor(ladder, candidate => candidate * zoom >= minTickPx);
   const majorStep = stepFor(ladder, candidate => candidate * zoom >= minLabelPx && candidate % step === 0);
 
@@ -98,6 +108,7 @@ export function milliseconds(): TimeModel {
 
 /** One unit is one frame. Labels are timecodes like `0:01:02:15`. `fps` is a whole number: 30 for 29.97. */
 export function frames({ fps }: { fps: number }): TimeModel {
+  checkPositiveInteger('fps', fps);
   const format = (time: number): string => {
     const absolute = Math.abs(time);
     const seconds = Math.floor(absolute / fps);
