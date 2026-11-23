@@ -28,6 +28,13 @@ function setStyle(element: HTMLElement, name: 'transform' | 'width', value: stri
   }
 }
 
+/**
+ * Native controls. A click on one inside a lane is left to the control.
+ * A custom control (a `div` with a role) is not in the list: its own listener has to stop the event.
+ */
+const CONTROLS =
+  'button, a[href], input, select, textarea, label, summary, [contenteditable]:not([contenteditable="false" i])';
+
 export function createViewDom(view: View): ViewDom {
   const { selection } = view.timeline.state;
   const items = new Map<string, { element: HTMLElement }>();
@@ -52,7 +59,7 @@ export function createViewDom(view: View): ViewDom {
     }
   }
 
-  /** What a node inside a registered lane hit, or `null` for a node outside every lane. */
+  /** What a node inside a registered lane hit, or `null` for a node outside every lane or inside a control. */
   function targetOf(root: HTMLElement, node: EventTarget | null): Target | null {
     let itemId: string | undefined;
     for (
@@ -63,6 +70,10 @@ export function createViewDom(view: View): ViewDom {
       itemId ??= itemIds.get(element);
       if (lanes.has(element)) {
         return itemId === undefined ? { kind: 'empty' } : { kind: 'item', id: itemId };
+      }
+      // An Item element may be a control itself.
+      if (itemId === undefined && element.matches(CONTROLS)) {
+        return null;
       }
     }
     return null;
