@@ -117,3 +117,61 @@ describe('a lane in the visible part of the page', () => {
     expect(view.visibleItems(undefined).get()).toEqual(['a', 'b']);
   });
 });
+
+describe('a lane in a panel that scrolls, 200 px high', () => {
+  /** The fixture inside a panel, with `px` of empty panel above the root. */
+  function mountInPanel(px: number): Fixture & { panel: HTMLElement } {
+    const fixture = mount();
+    const panel = document.createElement('div');
+    panel.style.cssText = 'height: 200px; overflow-y: auto';
+    const spacer = document.createElement('div');
+    spacer.style.height = `${px}px`;
+    const after = document.createElement('div');
+    after.style.height = '2000px';
+    panel.append(spacer, fixture.root, after);
+    document.body.replaceChildren(panel);
+    fixture.view.setWidth(400);
+    return { ...fixture, panel };
+  }
+
+  it('has no visible Items when it is far below the visible part of the panel', () => {
+    const { view, dom, root, lane } = mountInPanel(1000);
+    dom.root(root);
+
+    dom.lane(undefined, lane);
+
+    expect(view.visibleItems(undefined).get()).toEqual([]);
+  });
+
+  it('still has no visible Items after the browser reported it', async () => {
+    const { view, dom, root, lane } = mountInPanel(1000);
+    dom.root(root);
+    dom.lane(undefined, lane);
+
+    await afterLayout();
+
+    expect(view.visibleItems(undefined).get()).toEqual([]);
+  });
+
+  it('has its Items when it is less than half the height of the panel below its visible part', async () => {
+    // The lane starts 280 px down the panel, which shows 200 px and has a margin of 100 px.
+    const { view, dom, root, lane } = mountInPanel(240);
+    dom.root(root);
+    dom.lane(undefined, lane);
+
+    await afterLayout();
+
+    expect(view.visibleItems(undefined).get()).toEqual(['a', 'b']);
+  });
+
+  it('has its Items once the panel is scrolled to it', async () => {
+    const { view, dom, root, lane, panel } = mountInPanel(1000);
+    dom.root(root);
+    dom.lane(undefined, lane);
+
+    panel.scrollTop = 1000;
+    await afterLayout();
+
+    expect(view.visibleItems(undefined).get()).toEqual(['a', 'b']);
+  });
+});

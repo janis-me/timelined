@@ -55,12 +55,22 @@ const CONTROLS =
 
 const LINE_PX = 16;
 
-/** A lane counts as on screen up to this share of the height of the window above and below it. */
+/** A lane counts as on screen up to this share of the height of what scrolls it, above and below the visible part. */
 const ON_SCREEN_MARGIN = 0.5;
 
 const MIDDLE_BUTTON = 1;
 /** The bit of the middle button in `buttons`. */
 const MIDDLE_BUTTON_DOWN = 4;
+
+/** The closest element around `element` that scrolls its content up and down, or null when only the page does. */
+function scrollParentOf(element: Element): Element | null {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    if (/auto|scroll|overlay/.test(getComputedStyle(parent).overflowY)) {
+      return parent === document.documentElement || parent === document.body ? null : parent;
+    }
+  }
+  return null;
+}
 
 export function createViewDom(view: View): ViewDom {
   const { selection } = view.timeline.state;
@@ -126,11 +136,15 @@ export function createViewDom(view: View): ViewDom {
     }
   }
 
-  // Before the observer reports, so that a lane far down the page does not render its Items first.
+  /** The element that scrolls the root, or null when the page does. Set while a root is registered. */
+  let scrollParent: Element | null = null;
+
+  // Before the observer reports, so that a lane far down does not render its Items first.
   function watchLane(element: Element, trackId: string | undefined): void {
     const { top, bottom } = element.getBoundingClientRect();
-    const margin = window.innerHeight * ON_SCREEN_MARGIN;
-    view.setTrackOnScreen(trackId, bottom >= -margin && top <= window.innerHeight + margin);
+    const area = scrollParent?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
+    const margin = (area.bottom - area.top) * ON_SCREEN_MARGIN;
+    view.setTrackOnScreen(trackId, bottom >= area.top - margin && top <= area.bottom + margin);
     visibility?.observe(element);
     sizes?.observe(element);
   }
@@ -280,6 +294,7 @@ export function createViewDom(view: View): ViewDom {
         }
       }
     });
+    scrollParent = scrollParentOf(root);
     visibility = new IntersectionObserver(
       entries => {
         for (const entry of entries) {
@@ -289,7 +304,8 @@ export function createViewDom(view: View): ViewDom {
           }
         }
       },
-      { rootMargin: `${ON_SCREEN_MARGIN * 100}% 0px` },
+      // The margin is counted from the root of the observer, so that has to be what scrolls the lanes.
+      { root: scrollParent, rootMargin: `${ON_SCREEN_MARGIN * 100}% 0px` },
     );
     for (const [lane, { trackId }] of lanes) {
       watchLane(lane, trackId);
