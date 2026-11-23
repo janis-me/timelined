@@ -19,11 +19,8 @@ export function neighbourOf<TItem extends AnyItem>(
     return onTrack[onTrack.indexOf(current) + (direction === 'next' ? 1 : -1)];
   }
   const step = direction === 'down' ? 1 : -1;
-  for (
-    let index = visibleTracks.findIndex(visibleTrack => visibleTrack.trackId === current.trackId) + step;
-    visibleTracks[index];
-    index += step
-  ) {
+  const own = visibleTracks.findIndex(visibleTrack => visibleTrack.trackId === current.trackId);
+  for (let index = own + step; own >= 0 && visibleTracks[index]; index += step) {
     const candidates = itemsOf(visibleTracks[index]?.trackId);
     const atSameTime = candidates.findLast(
       item => item.start <= current.start && item.start + (item.duration ?? 0) >= current.start,

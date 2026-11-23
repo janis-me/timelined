@@ -196,7 +196,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
-  /** The Items of a Track in time order. */
   function itemsOf(trackId: string | undefined): TItem[] {
     return rangeIndex.query(trackId, -Number.MAX_VALUE, Number.MAX_VALUE);
   }
