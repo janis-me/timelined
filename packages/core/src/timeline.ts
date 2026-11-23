@@ -2,10 +2,18 @@ import type { BaselineCommands, CommandCall, CommandDef, CommandDefs, CommandFun
 import { createReported } from './controlled';
 import { createEmitter } from './emitter';
 import { TimelinedError } from './errors';
+import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
 import type { AnyItem, AnyTrack, Selection, VisibleTrack } from './records';
 import { milliseconds, type TimeModel } from './time-model';
-import { createDraft, type Draft, type DraftResult, type Transaction, type TransactionWriter } from './transaction';
+import {
+  createDraft,
+  type Draft,
+  type DraftResult,
+  type RecordsDiff,
+  type Transaction,
+  type TransactionWriter,
+} from './transaction';
 import type { View } from './view';
 
 /**
@@ -20,6 +28,7 @@ import type { View } from './view';
  * `undefined` means the same as a missing option.
  */
 export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
+  /** An Item that did not change should stay the same object from one array to the next: only the others are looked at again. */
   items?: readonly TItem[] | undefined;
   defaultItems?: readonly TItem[] | undefined;
   onItemsChange?(items: TItem[], transaction: Transaction<TItem>): void;
@@ -61,6 +70,8 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
   run(call: CommandCall, view?: View | null): boolean;
   readonly timeModel: TimeModel;
   getItem(id: string): TItem | undefined;
+  /** The Items of a Track that overlap a range of times, in time order. `undefined` asks for the Items without a Track. */
+  queryRange(trackId: string | undefined, start: number, end: number): TItem[];
   /** Sets the given options and keeps the others. An option set to `undefined` is no longer given. */
   setOptions(options: TimelineOptions<TItem>): void;
   /**
@@ -73,6 +84,30 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
     event: TName,
     listener: (payload: TimelineEvents<TItem>[TName]) => void,
   ): () => void;
+}
+
+/** What changed between two sets of records. A record is unchanged when it is the same object. */
+function diffOf<TRecord>(from: ReadonlyMap<string, TRecord>, to: ReadonlyMap<string, TRecord>): RecordsDiff<TRecord> {
+  // Without a prototype, so an id such as `__proto__` is a key like any other.
+  const diff: RecordsDiff<TRecord> = {
+    added: Object.create(null),
+    updated: Object.create(null),
+    removed: Object.create(null),
+  };
+  for (const [id, record] of to) {
+    const before = from.get(id);
+    if (before === undefined) {
+      diff.added[id] = record;
+    } else if (before !== record) {
+      diff.updated[id] = [before, record];
+    }
+  }
+  for (const [id, record] of from) {
+    if (!to.has(id)) {
+      diff.removed[id] = record;
+    }
+  }
+  return diff;
 }
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
@@ -112,6 +147,8 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   let options = initialOptions;
   const items = atom(byId(options.items ?? options.defaultItems ?? []));
   const tracks = atom(byId(options.tracks ?? options.defaultTracks ?? []));
+  const rangeIndex = createRangeIndex<TItem>();
+  rangeIndex.reset(items.get().values());
   const visibleTracks = computed(() => toVisibleTracks(tracks.get()));
   const selection = atom<Selection>(options.defaultSelection ?? { kind: 'item', ids: [] });
 
@@ -194,6 +231,8 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       }
       batch(() => {
         if (itemsChanged && options.items === undefined) {
+          // Before the Items, so that nothing reads the new Items with the old index.
+          rangeIndex.apply(transaction.items, nextItems.values());
           items.set(nextItems);
           pruneSelection();
         }
@@ -222,7 +261,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       }
       batch(() => {
         if (options.items !== undefined && options.items !== previous.items) {
-          items.set(byId(options.items));
+          const nextItems = byId(options.items);
+          rangeIndex.apply(diffOf(items.get(), nextItems), nextItems.values());
+          items.set(nextItems);
           pruneSelection();
         }
         if (options.tracks !== undefined && options.tracks !== previous.tracks) {
@@ -231,6 +272,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       });
     },
     on: emitter.on,
+    queryRange: (trackId, start, end) => rangeIndex.query(trackId, start, end),
     timeModel: options.timeModel ?? milliseconds(),
     run(call, view = null) {
       // The cast: the registry holds a definition per name, and the call pairs a name with the argument of that name.

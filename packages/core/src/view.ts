@@ -178,15 +178,9 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
             if (!range) {
               return [];
             }
-            return [...timeline.state.items.get().values()]
-              .filter(
-                item =>
-                  item.trackId === trackId &&
-                  item.start <= range.end &&
-                  item.start + (item.duration ?? 0) >= range.start,
-              )
-              .sort((a, b) => a.start - b.start)
-              .map(item => item.id);
+            // Read for the dependency: the index holds the same Items, but is not state.
+            timeline.state.items.get();
+            return timeline.queryRange(trackId, range.start, range.end).map(item => item.id);
           },
           (current, next) => current.length === next.length && current.every((id, index) => id === next[index]),
         );
