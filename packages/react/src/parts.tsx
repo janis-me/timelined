@@ -54,11 +54,11 @@ function DefaultItem(): ReactNode {
 }
 
 /** Holds the Items and renders each one. */
-export function Lane(divProps: DivProps): ReactNode {
+export function TrackLane(divProps: DivProps): ReactNode {
   const items = useItems();
   const list = useMemo(() => [...items.values()], [items]);
   return (
-    <div {...divProps} data-timelined="lane">
+    <div {...divProps} data-timelined="track-lane">
       {list.map(item => (
         <ItemContext key={item.id} value={item}>
           <DefaultItem />
@@ -73,7 +73,7 @@ export function Item(divProps: DivProps): ReactNode {
   const item = use(ItemContext);
   const instances = use(ViewContext);
   if (!item || !instances) {
-    throw new Error('<Timeline.Item> must be rendered inside a <Timeline.Lane>.');
+    throw new Error('<Timeline.Item> must be rendered inside a <Timeline.TrackLane>.');
   }
   const { dom } = instances;
   const { id } = item;

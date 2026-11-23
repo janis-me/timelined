@@ -1,16 +1,72 @@
 import type { ViewInput } from './input';
+import { atom, computed, type Readable } from './reactive';
+import type { AnyItem } from './records';
 import type { TimelineInstance } from './timeline';
+
+export interface Viewport {
+  /** The time at the left edge. */
+  start: number;
+  /** Px per time unit. */
+  zoom: number;
+}
+
+/** `undefined` means the same as a missing option. */
+export interface ViewOptions {
+  defaultStart?: number | undefined;
+  defaultZoom?: number | undefined;
+}
+
+export interface ItemGeometry {
+  /** Px from the left edge of the Viewport. */
+  x: number;
+  /** 0 for a Point. */
+  width: number;
+}
 
 /** One window onto a Timeline. */
 export interface View {
   readonly timeline: TimelineInstance;
+  readonly state: {
+    readonly viewport: Readable<Viewport>;
+  };
+  geometry(item: AnyItem): ItemGeometry;
+  /** The ids of the Items to render for a Track, in time order. `undefined` asks for the Items without a Track. */
+  visibleItems(trackId: string | undefined): Readable<readonly string[]>;
   /** The entry for neutral input events. */
   input(event: ViewInput): void;
 }
 
-export function createView(timeline: TimelineInstance): View {
+export function createView(timeline: TimelineInstance, options: ViewOptions = {}): View {
+  const viewport = atom<Viewport>({ start: options.defaultStart ?? 0, zoom: options.defaultZoom ?? 0.1 });
+
+  // Each edge is rounded on its own and the width is the difference, so Items that touch in time share an edge.
+  function edge(time: number): number {
+    const { start, zoom } = viewport.get();
+    return Math.round((time - start) * zoom);
+  }
+
+  const visibleItems = new Map<string | undefined, Readable<readonly string[]>>();
+
   return {
     timeline,
+    state: { viewport },
+    visibleItems(trackId) {
+      let ids = visibleItems.get(trackId);
+      if (!ids) {
+        ids = computed(() =>
+          [...timeline.state.items.get().values()]
+            .filter(item => item.trackId === trackId)
+            .sort((a, b) => a.start - b.start)
+            .map(item => item.id),
+        );
+        visibleItems.set(trackId, ids);
+      }
+      return ids;
+    },
+    geometry(item) {
+      const x = edge(item.start);
+      return { x, width: item.duration === undefined ? 0 : edge(item.start + item.duration) - x };
+    },
     input({ target }) {
       if (target.kind === 'item') {
         timeline.commands.select({ ids: [target.id] });

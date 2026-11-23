@@ -22,7 +22,7 @@ export function App(): ReactNode {
       <Timeline.Provider defaultItems={items}>
         <SelectionStatus />
         <Timeline.Root className="timeline">
-          <Timeline.Lane className="lane" />
+          <Timeline.TrackLane className="lane" />
         </Timeline.Root>
       </Timeline.Provider>
     </main>

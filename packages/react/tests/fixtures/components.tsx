@@ -24,7 +24,7 @@ export function EditorWithOwnTimeline({ items }: { items: AnyItem[] }): ReactNod
   });
   return (
     <Timeline.Root timeline={timeline}>
-      <Timeline.Lane />
+      <Timeline.TrackLane />
     </Timeline.Root>
   );
 }

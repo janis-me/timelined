@@ -9,12 +9,12 @@ const items = [
   { id: 'b', start: 2000, duration: 1000 },
 ];
 
-describe('Timeline.Lane', () => {
+describe('Timeline.TrackLane', () => {
   it('renders one gridcell per Item, with the label or else the id as its content', async () => {
     const container = await render(
       <Timeline.Provider defaultItems={items}>
         <Timeline.Root>
-          <Timeline.Lane />
+          <Timeline.TrackLane />
         </Timeline.Root>
       </Timeline.Provider>,
     );
@@ -30,7 +30,7 @@ describe('a click on an Item element', () => {
     const container = await render(
       <Timeline.Provider defaultItems={items}>
         <Timeline.Root>
-          <Timeline.Lane />
+          <Timeline.TrackLane />
         </Timeline.Root>
       </Timeline.Provider>,
     );
@@ -48,7 +48,7 @@ describe('a click on an Item element', () => {
       <Timeline.Provider defaultItems={items}>
         <SelectedIds />
         <Timeline.Root>
-          <Timeline.Lane />
+          <Timeline.TrackLane />
         </Timeline.Root>
       </Timeline.Provider>,
     );
@@ -64,7 +64,7 @@ describe('a click on an Item element', () => {
         <Timeline.Provider defaultItems={items}>
           <SelectedIds />
           <Timeline.Root>
-            <Timeline.Lane />
+            <Timeline.TrackLane />
           </Timeline.Root>
         </Timeline.Provider>
       </StrictMode>,
@@ -89,7 +89,7 @@ describe('Timeline.Root', () => {
   it('renders a treegrid and passes HTML props to it', async () => {
     const container = await render(
       <Timeline.Root className="editor">
-        <Timeline.Lane />
+        <Timeline.TrackLane />
       </Timeline.Root>,
     );
 

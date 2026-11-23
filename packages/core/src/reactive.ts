@@ -12,6 +12,15 @@ interface Writable<T> extends Readable<T> {
   set(value: T): void;
 }
 
+/** A value derived from the state that `derive` reads. It updates when that state changes. */
+export function computed<T>(derive: () => T): Readable<T> {
+  const inner = createAtom(derive);
+  return {
+    get: () => inner.get(),
+    subscribe: listener => inner.subscribe(listener),
+  };
+}
+
 /** A value that changes through `set`. A function cannot be the value: the library would read it as a derivation. */
 export function atom<T>(initial: T): Writable<T> {
   const inner = createAtom(initial);
