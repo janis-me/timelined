@@ -324,7 +324,9 @@ describe('after a Transaction', () => {
 
   it('the visible Items of a Track follow the change', () => {
     const timeline = createTimeline({ defaultItems: [a, b] });
-    const visible = createView(timeline).visibleItems(undefined);
+    const view = createView(timeline);
+    view.setWidth(1000);
+    const visible = view.visibleItems(undefined);
     expect(visible.get()).toEqual(['a', 'b']);
 
     timeline.transact(tx => tx.updateItem('a', { start: 3000 }));
@@ -334,7 +336,9 @@ describe('after a Transaction', () => {
 
   it('the visible Items of a Track keep their list when the same Items are in the same order', () => {
     const timeline = createTimeline({ defaultItems: [a, b] });
-    const visible = createView(timeline).visibleItems(undefined);
+    const view = createView(timeline);
+    view.setWidth(1000);
+    const visible = view.visibleItems(undefined);
     const before = visible.get();
 
     timeline.transact(tx => tx.updateItem('a', { duration: 500 }));
