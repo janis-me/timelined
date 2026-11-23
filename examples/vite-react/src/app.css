@@ -5,6 +5,13 @@ body {
   color-scheme: light dark;
 }
 
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 1rem;
+}
+
 .timeline {
   --tl-header-width: 120px;
   border: 1px solid light-dark(#c8c8c8, #555);
@@ -19,6 +26,7 @@ body {
 [data-timelined="track-header"] {
   display: flex;
   align-items: center;
+  gap: 0.25rem;
   border-inline-end: 1px solid light-dark(#e4e4e4, #333);
 }
 
