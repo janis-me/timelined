@@ -57,14 +57,14 @@ describe('the ticks of milliseconds()', () => {
     expect(times(ticks)).toEqual([0, 8_640_000_000, 17_280_000_000]);
   });
 
-  it('are returned for a request of 4000 ticks', () => {
-    const ticks = milliseconds().ticks({ start: 1, end: 4000, zoom: 1, minTickPx: 1, minLabelPx: 60 });
+  it('are returned for a request of 10,000 ticks', () => {
+    const ticks = milliseconds().ticks({ start: 1, end: 10_000, zoom: 1, minTickPx: 1, minLabelPx: 60 });
 
-    expect(ticks).toHaveLength(4000);
+    expect(ticks).toHaveLength(10_000);
   });
 
-  it('throw for a request of more than 4000 ticks', () => {
-    const tooMany = { start: 0, end: 4000, zoom: 1, minTickPx: 1, minLabelPx: 60 };
+  it('throw for a request of more than 10,000 ticks', () => {
+    const tooMany = { start: 0, end: 10_000, zoom: 1, minTickPx: 1, minLabelPx: 60 };
 
     expect(() => milliseconds().ticks(tooMany)).toThrow(expect.objectContaining({ code: 'too-many-ticks' }));
   });

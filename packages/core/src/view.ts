@@ -71,7 +71,8 @@ export interface View {
     readonly width: Readable<number>;
     /**
      * The times that Items and ticks are rendered for: the visible times and, on each side, the overscan.
-     * It changes only when the visible times leave it or their length changes, so a pan inside it changes no list.
+     * It changes only when the visible times leave it, or when a zoom in made it more than twice as long as needed,
+     * so a pan or a zoom inside it changes no list.
      * `null` until the width is measured.
      */
     readonly window: Readable<TimeRange | null>;
@@ -102,6 +103,11 @@ const ZOOM_PER_WHEEL_PX = 0.01;
 
 /** Browsers lose precision with very large px values, so the origin moves before an offset grows past this. */
 const MAX_OFFSET_PX = 50_000;
+
+const MAX_VIEW_TICKS = 5000;
+
+/** A window stays in use until it is this many times as long as a new one would be. */
+const MAX_WINDOW_LENGTH = 2;
 
 function checkOptions(options: ViewOptions): void {
   if (options.defaultStart !== undefined) {
@@ -195,7 +201,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   const tickDistances = atom({ minTickPx: options.minTickPx ?? 8, minLabelPx: options.minLabelPx ?? 64 });
 
   // Kept between runs of the computed below, which returns it again while the visible times are inside it.
-  let last: { range: TimeRange; span: number } | null = null;
+  let last: { range: TimeRange; length: number } | null = null;
 
   const renderWindow = computed((): TimeRange | null => {
     const { start, zoom } = viewport.get();
@@ -204,10 +210,16 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       last = null;
       return null;
     }
-    const inside = last && start >= last.range.start && start + span <= last.range.end;
-    if (!(last && inside && last.span === span)) {
-      const slack = span * (options.overscan ?? 1);
-      last = { range: { start: start - slack, end: start + span + slack }, span };
+    const length = span * (1 + 2 * (options.overscan ?? 1));
+    const fits =
+      last &&
+      start >= last.range.start &&
+      start + span <= last.range.end &&
+      // After a zoom in, the window holds far more than is needed, and every Item in it is written on each step.
+      last.length <= length * MAX_WINDOW_LENGTH;
+    if (!(last && fits)) {
+      const slack = (length - span) / 2;
+      last = { range: { start: start - slack, end: start + span + slack }, length };
     }
     return last.range;
   });
@@ -217,7 +229,14 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   const ticks = computed((): readonly Tick[] => {
     const range = renderWindow.get();
-    return range ? timeline.timeModel.ticks({ ...range, zoom: currentZoom.get(), ...tickDistances.get() }) : [];
+    if (!range) {
+      return [];
+    }
+    const zoom = currentZoom.get();
+    const { minTickPx, minLabelPx } = tickDistances.get();
+    // A very wide window gets ticks that are further apart, and not more of them than a page can hold.
+    const spread = ((range.end - range.start) * zoom) / MAX_VIEW_TICKS;
+    return timeline.timeModel.ticks({ ...range, zoom, minTickPx: Math.max(minTickPx, spread), minLabelPx });
   });
 
   const visibleItems = new Map<string | undefined, Readable<readonly string[]>>();

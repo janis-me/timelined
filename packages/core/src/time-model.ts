@@ -27,7 +27,7 @@ export interface TimeModel {
   format(time: number): string;
 }
 
-const MAX_TICKS = 4000;
+const MAX_TICKS = 10_000;
 
 const SECONDS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21_600, 43_200, 86_400];
 

@@ -49,21 +49,58 @@ describe('the window of a View', () => {
     expect(view.state.window.get()).toEqual({ start: -1608, end: 792 });
   });
 
-  it('follows a change of the zoom', () => {
+  it('stays the same object when a zoom keeps the visible times inside it', () => {
     // At twice the zoom the View shows 400 time units.
     const view = measuredView();
+    const before = view.state.window.get();
 
     view.zoomBy(2);
 
-    expect(view.state.window.get()).toEqual({ start: -400, end: 800 });
+    expect(view.state.window.get()).toBe(before);
   });
 
-  it('follows a change of the width', () => {
+  it('moves to the visible times when a zoom takes them out of it', () => {
+    // At a quarter of the zoom the View shows 3200 time units.
     const view = measuredView();
 
-    view.setWidth(200);
+    view.zoomBy(0.25);
 
-    expect(view.state.window.get()).toEqual({ start: -1600, end: 3200 });
+    expect(view.state.window.get()).toEqual({ start: -3200, end: 6400 });
+  });
+
+  it('shrinks to the visible times when it is more than twice as long as it has to be', () => {
+    // At four times the zoom the View shows 200 time units, and a window for them is 600 long.
+    const view = measuredView();
+
+    view.zoomBy(4);
+
+    expect(view.state.window.get()).toEqual({ start: -200, end: 400 });
+  });
+
+  it('shrinks as soon as it is more than twice as long as it has to be', () => {
+    // At 2.5 times the zoom the View shows 320 time units, and a window for them is 960 long.
+    const view = measuredView();
+
+    view.zoomBy(2.5);
+
+    expect(view.state.window.get()).toEqual({ start: -320, end: 640 });
+  });
+
+  it('stays the same object for a zoom around the right edge of the View', () => {
+    const view = measuredView();
+    const before = view.state.window.get();
+
+    view.zoomBy(2, 100);
+
+    expect(view.state.window.get()).toBe(before);
+  });
+
+  it('moves to the visible times when a wider View shows times outside it', () => {
+    const view = measuredView();
+
+    view.setWidth(300);
+
+    expect(view.state.window.get()).toEqual({ start: -2400, end: 4800 });
   });
 
   it('follows a controlled Viewport that the owner passes', () => {
@@ -151,5 +188,17 @@ describe('the ticks of a View', () => {
     view.panBy(100);
 
     expect(view.state.ticks.get()).toBe(before);
+  });
+});
+
+describe('the ticks of a View that is very wide for its tick distance', () => {
+  it('are further apart than the tick distance, so that they stay at most 5000', () => {
+    // The window is 12,000 px wide, which would be 12,001 ticks at 1 px. At most 5000 means at least 2.4 px,
+    // and the next step of the ladder is 5 time units.
+    const view = createView(createTimeline(), { defaultZoom: 1, minTickPx: 1 });
+
+    view.setWidth(4000);
+
+    expect(view.state.ticks.get()).toHaveLength(2401);
   });
 });
