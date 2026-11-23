@@ -1,3 +1,4 @@
+import '@timelined/react/base.css';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach } from 'vitest';
@@ -24,9 +25,9 @@ export async function render(node: ReactNode): Promise<HTMLElement> {
   return container;
 }
 
-/** A real click, with React's updates applied before it returns. */
-export async function click(element: Element): Promise<void> {
-  await act(() => userEvent.click(element));
+/** A real click, in the middle of the element or at a position inside it, with React's updates applied before it returns. */
+export async function click(element: Element, position?: { x: number; y: number }): Promise<void> {
+  await act(() => userEvent.click(element, position ? { position } : {}));
 }
 
 export function itemElements(container: HTMLElement): HTMLElement[] {
