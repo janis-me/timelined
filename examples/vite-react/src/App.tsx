@@ -6,6 +6,8 @@ import {
   type Transaction,
   useSelection,
   useTimeline,
+  useView,
+  useViewport,
 } from '@timelined/react';
 import { type ReactNode, useState } from 'react';
 
@@ -70,6 +72,31 @@ function Toolbar(): ReactNode {
   );
 }
 
+/** Lives inside the Root, because pan and zoom belong to its View. */
+function ViewControls(): ReactNode {
+  const view = useView();
+  const { start, zoom } = useViewport();
+  return (
+    <div className="toolbar">
+      <button type="button" onClick={() => view.panBy(-100)}>
+        Pan left
+      </button>
+      <button type="button" onClick={() => view.panBy(100)}>
+        Pan right
+      </button>
+      <button type="button" onClick={() => view.zoomBy(0.8)}>
+        Zoom out
+      </button>
+      <button type="button" onClick={() => view.zoomBy(1.25)}>
+        Zoom in
+      </button>
+      <span>
+        Start: {Math.round(start)}, zoom: {zoom.toFixed(3)} px per ms
+      </span>
+    </div>
+  );
+}
+
 function Header({ track, level }: { track: AnyTrack; level: number }): ReactNode {
   const timeline = useTimeline();
   const hasChildren = tracks.some(other => other.parentId === track.id);
@@ -100,7 +127,8 @@ export function App(): ReactNode {
       <p>Click an Item to select it. Click the empty part of a lane to clear the Selection.</p>
       <Timeline.Provider items={items} onItemsChange={onItemsChange} defaultTracks={tracks}>
         <Toolbar />
-        <Timeline.Root className="timeline" itemComponents={itemComponents}>
+        <Timeline.Root className="timeline" itemComponents={itemComponents} minZoom={0.02} maxZoom={1}>
+          <ViewControls />
           <Timeline.Tracks>
             {({ track, row }) => (
               <Timeline.Track>
