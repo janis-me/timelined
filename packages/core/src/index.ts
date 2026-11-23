@@ -10,5 +10,5 @@ export { frames, milliseconds } from './time-model';
 export type { TimelineEvents, TimelineInstance, TimelineOptions } from './timeline';
 export { createTimeline } from './timeline';
 export type { RecordsDiff, Transaction, TransactionWriter } from './transaction';
-export type { ItemGeometry, TimeRange, View, ViewOptions, Viewport } from './view';
+export type { ItemGeometry, Layout, TimeRange, View, ViewOptions, Viewport } from './view';
 export { createView } from './view';
