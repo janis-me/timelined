@@ -1,8 +1,9 @@
-import { createTimeline, createView, type TimelineInstance } from '@timelined/core';
+import { createTimeline, createView, type TimelineInstance, type View } from '@timelined/core';
 import { createViewDom, type ViewDom } from '@timelined/dom';
 
 export interface Fixture {
   timeline: TimelineInstance;
+  view: View;
   dom: ViewDom;
   root: HTMLElement;
   /** Outside the lane, as an app's own control would be. */
@@ -27,7 +28,8 @@ export function mount(): Fixture {
       { id: 'b', start: 2000, duration: 1000 },
     ],
   });
-  const dom = createViewDom(createView(timeline));
+  const view = createView(timeline);
+  const dom = createViewDom(view);
   const root = box('root', 'width: 400px');
   const button = document.createElement('button');
   button.textContent = 'Mute';
@@ -37,7 +39,7 @@ export function mount(): Fixture {
   lane.append(a, b);
   root.append(button, lane);
   document.body.replaceChildren(root);
-  return { timeline, dom, root, button, lane, a, b };
+  return { timeline, view, dom, root, button, lane, a, b };
 }
 
 /** The fixture with the root, the lane and both Items registered. */
