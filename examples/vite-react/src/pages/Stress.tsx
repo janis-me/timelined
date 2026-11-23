@@ -126,10 +126,7 @@ export function Stress(): ReactNode {
   const [inPanel, setInPanel] = useState(false);
   return (
     <main>
-      <h1>timelined: stress test</h1>
-      <p>
-        <a href="#example">Back to the example</a>
-      </p>
+      <h1>Stress test</h1>
       <div className="toolbar">
         {sizes.map(option => (
           <button key={option.label} type="button" disabled={option === size} onClick={() => setSize(option)}>

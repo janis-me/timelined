@@ -141,14 +141,12 @@ function Editor(): ReactNode {
   );
 }
 
-export function App(): ReactNode {
+/** Controlled Items, Tracks in a tree, a custom Item component, and controls outside the Root. */
+export function Basics(): ReactNode {
   const [items, setItems] = useState(initialItems);
   return (
     <main>
-      <h1>timelined</h1>
-      <p>
-        <a href="#stress">Stress test with many Items</a>
-      </p>
+      <h1>Basics</h1>
       <p>
         Click an Item to select it. Click the empty part of a lane to clear the Selection. Scroll sideways over a lane
         or drag with the middle button to pan, and pinch or hold Ctrl and scroll to zoom. Click or drag on the ruler to
