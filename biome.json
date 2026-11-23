@@ -146,6 +146,26 @@
       }
     },
     {
+      "includes": ["packages/*/tests/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/src/**", "**/src"],
+                    "message": "Integration tests import the package by its name (for example @timelined/core), never a path inside src. Unit tests of internals live in src/**/__tests__/."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["**/vitest.config.ts"],
       "linter": {
         "rules": {

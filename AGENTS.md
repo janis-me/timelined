@@ -17,12 +17,12 @@ Packages defined in `pnpm-workspace.yaml`.
 - CI: `.github/workflows/ci.yml` on pull requests and `main`, two parallel jobs: lint (Biome, knip) and TypeScript (build, typecheck, tests). Shared setup in `.github/actions/setup`; actions pinned by commit SHA
 - TypeScript 7, strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `erasableSyntaxOnly`). Published packages also set `isolatedDeclarations`, so every export needs an explicit type
 - Biome for lint + format + import sort (root `biome.json`: `recommended` plus strict extras, no warnings; a `biome-ignore` always says why)
-- Vitest for tests. The root `vitest.config.ts` makes one project per package that has a `tests/` folder, named after the package
+- Vitest for tests. The root `vitest.config.ts` makes every folder in `packages/` a project, named after the package. It finds every `*.test.ts`: unit tests in `src/**/__tests__/` and integration tests in `tests/`
 - tsdown builds published packages to `dist/`. In the workspace a package's `exports` point at `src/`, so nothing needs a build to be used or tested; `publishConfig.exports` points at `dist/`
 
 ## Commands
 
-- `pnpm test` - all tests in watch mode. `pnpm test --run` once (what CI runs), `pnpm test --project @timelined/core`, or a file filter
+- `pnpm test` - all tests in watch mode. `pnpm test --run` once (what CI runs), `pnpm test --project @timelined/core`, or a path filter (`pnpm test --run packages/core/tests` for integration tests only, `packages/core/src` for unit tests only)
 - `pnpm typecheck` - tsc for the root config files and every package
 - `pnpm lint` - every linter, warnings fail: `lint:ts` (Biome, `biome ci --error-on-warnings`) and knip. `pnpm lint:fix` applies Biome's fixes (knip's are left to `pnpm knip:fix`, they delete files)
 - `pnpm format` / `pnpm check` / `pnpm check:ci` - Biome alone (`:write` variants fix)
@@ -37,7 +37,11 @@ Packages defined in `pnpm-workspace.yaml`.
 - **ESM only** (`"type": "module"`)
 - **Classes**: TS `private` / `protected` / `public`, always explicit (Biome `useConsistentMemberAccessibility`), no `#` fields
 - **No `console.*`** in package code except `error`, `warn` and `info`
-- **Tests**: in the package's `tests/` folder (`src/foo.ts` -> `tests/foo.test.ts`), fixtures in `tests/fixtures/`. Dependencies are passed in through factories, not replaced with `vi.mock`, where avoidable
+- **Tests first**: no code without a failing test for it. Write a test when you touch its feature, not in bulk ahead of time
+- **Unit tests** test one module directly, internals included. They live next to it in `__tests__/`, are named after the source file (`src/time/scale.ts` -> `src/time/__tests__/scale.test.ts`) and import it by relative path
+- **Integration tests** test behavior through the public entry. They live in the package's `tests/` folder, are named after a behavior (`tests/transactions.test.ts`) and import only package names (`@timelined/core`), never a path inside `src` (Biome `noRestrictedImports` enforces it). Fixtures and builders in `tests/fixtures/`
+- **End-to-end tests** (browser) come later, in `e2e/` as `*.spec.ts`
+- **Test style**: one behavior per test, literal expected values, no snapshots, no retries. Spies (`vi.fn`) are fine; `vi.mock` needs a comment that says why passing the dependency in does not work
 - **Words**: use the terms of the glossary in names, comments and test names
 
 ## Do not touch

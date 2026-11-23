@@ -7,7 +7,7 @@ describe('the core test environment', () => {
   });
 
   it('loads the package entry', async () => {
-    const core = await import('../src/index');
+    const core = await import('@timelined/core');
 
     expect(core).toBeTypeOf('object');
   });
