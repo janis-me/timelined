@@ -1,7 +1,13 @@
 import { Timeline } from '@timelined/react';
 import { describe, expect, it } from 'vitest';
-import { ZoomControl } from './fixtures/components';
-import { click, render } from './fixtures/render';
+import {
+  ControlledViewportRoot,
+  RootWithLaterLimit,
+  RootWithOwnView,
+  RootWithSwappedView,
+  ZoomControl,
+} from './fixtures/components';
+import { click, itemElements, render } from './fixtures/render';
 
 describe('useViewport', () => {
   it('gives the Viewport of the Root around it', async () => {
@@ -44,5 +50,64 @@ describe('the zoom limits of Timeline.Root', () => {
     await click(container.querySelector('button') as HTMLElement);
 
     expect(container.querySelector('output')?.textContent).toBe('0.75');
+  });
+});
+
+describe('Timeline.Root with a View in its view prop', () => {
+  it('renders the Items of the Timeline of that View, at its zoom', async () => {
+    const container = await render(<RootWithOwnView items={[{ id: 'a', start: 2000, duration: 1000 }]} />);
+
+    expect(itemElements(container)[0]?.style.transform).toBe('translateX(100px)');
+  });
+
+  it('follows a change that a component outside the Root makes to the View', async () => {
+    const container = await render(<RootWithOwnView items={[{ id: 'a', start: 2000, duration: 1000 }]} />);
+
+    await click(container.querySelector('button') as HTMLElement);
+
+    expect(itemElements(container)[0]?.style.transform).toBe('translateX(200px)');
+  });
+});
+
+describe('a controlled Viewport on Timeline.Root', () => {
+  it('changes when the owner passes the reported Viewport back', async () => {
+    const container = await render(<ControlledViewportRoot accept />);
+
+    await click(container.querySelector('button') as HTMLElement);
+
+    expect(container.querySelector('output')?.textContent).toBe('1');
+  });
+
+  it('stays as it is when the owner does not pass the reported Viewport back', async () => {
+    const container = await render(<ControlledViewportRoot accept={false} />);
+
+    await click(container.querySelector('button') as HTMLElement);
+
+    expect(container.querySelector('output')?.textContent).toBe('0.5');
+  });
+});
+
+function button(container: HTMLElement, label: string): HTMLElement {
+  return [...container.querySelectorAll('button')].find(element => element.textContent === label) as HTMLElement;
+}
+
+describe('a zoom limit that Timeline.Root gets in a later render', () => {
+  it('stops the zoom of its View', async () => {
+    const container = await render(<RootWithLaterLimit />);
+    await click(button(container, 'Limit'));
+
+    await click(button(container, 'Zoom in'));
+
+    expect(container.querySelector('output')?.textContent).toBe('0.75');
+  });
+});
+
+describe('Timeline.Root with another View in its view prop than before', () => {
+  it('throws', async () => {
+    const container = await render(<RootWithSwappedView />);
+
+    await expect(click(button(container, 'Swap'))).rejects.toThrow(
+      '<Timeline.Root> got another View: its view prop has to stay the same.',
+    );
   });
 });

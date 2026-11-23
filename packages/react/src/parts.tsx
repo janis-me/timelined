@@ -6,6 +6,7 @@ import {
   type TimelineInstance,
   type TimelineOptions,
   type TrackRow,
+  type View,
   type ViewOptions,
 } from '@timelined/core';
 import { createViewDom } from '@timelined/dom';
@@ -55,35 +56,53 @@ export function Provider({ children, timeline: external, ...options }: ProviderP
 export interface RootProps extends DivProps, ViewOptions {
   /** Instead of a `Provider` above. Without either, the Root creates its own Timeline. */
   timeline?: TimelineInstance;
+  /** A View from `useCreateView`. The Root then uses the Timeline of that View and ignores its own View options. */
+  view?: View;
   /** The component for each Item type. An Item without a type has the type `default`. */
   itemComponents?: Record<string, ItemComponent>;
 }
 
 const noItemComponents: Record<string, ItemComponent> = {};
 
-/** One View. The View options are read once. */
+/** One View. `defaultStart` and `defaultZoom` are read once. */
 export function Root({
   timeline: external,
+  view: externalView,
   itemComponents = noItemComponents,
   defaultStart,
   defaultZoom,
   minZoom,
   maxZoom,
+  viewport,
+  onViewportChange,
   children,
   ...divProps
 }: RootProps): ReactNode {
   const provided = use(TimelineContext);
-  const [own] = useState(() => (external || provided ? null : createTimeline()));
-  const timeline = external ?? provided ?? own;
+  const [own] = useState(() => (externalView || external || provided ? null : createTimeline()));
+  const timeline = externalView?.timeline ?? external ?? provided ?? own;
   if (!timeline) {
     throw new Error('<Timeline.Root> lost its Timeline: the timeline prop or the Provider was removed.');
   }
 
   const [instances] = useState(() => {
-    const view = createView(timeline, { defaultStart, defaultZoom, minZoom, maxZoom });
-    return { view, dom: createViewDom(view) };
+    const view =
+      externalView ?? createView(timeline, { defaultStart, defaultZoom, minZoom, maxZoom, viewport, onViewportChange });
+    return { view, ownsView: !externalView, dom: createViewDom(view) };
   });
-  const context = useMemo(() => ({ ...instances, itemComponents }), [instances, itemComponents]);
+  if (externalView ? externalView !== instances.view : !instances.ownsView) {
+    throw new Error('<Timeline.Root> got another View: its view prop has to stay the same.');
+  }
+  // After every render, so the View has the controlled Viewport, the callback and the limits of this render.
+  useLayoutEffect(() => {
+    if (instances.ownsView) {
+      instances.view.setOptions({ minZoom, maxZoom, viewport, onViewportChange });
+    }
+  });
+  const context = useMemo(
+    () => ({ view: instances.view, dom: instances.dom, itemComponents }),
+    [instances, itemComponents],
+  );
   const ref = useCallback((element: HTMLDivElement) => instances.dom.root(element), [instances]);
 
   return (

@@ -4,6 +4,7 @@ export * from '@timelined/dom';
 export type { ItemComponent } from './context';
 export {
   useCreateTimeline,
+  useCreateView,
   useItems,
   useSelection,
   useTimeline,
