@@ -140,6 +140,9 @@ export function App(): ReactNode {
     <main>
       <h1>timelined</h1>
       <p>
+        <a href="#stress">Stress test with many Items</a>
+      </p>
+      <p>
         Click an Item to select it. Click the empty part of a lane to clear the Selection. Scroll sideways over a lane
         or drag with the middle button to pan, and pinch or hold Ctrl and scroll to zoom.
       </p>
