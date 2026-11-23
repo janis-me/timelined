@@ -35,11 +35,13 @@ export function createViewDom(view: View): ViewDom {
   const lanes = new WeakSet<Element>();
   let activeRoot: { element: HTMLElement; stop: Cleanup } | null = null;
 
-  function writeItem(element: HTMLElement, id: string): void {
+  function writeState(element: HTMLElement, id: string): void {
     const selected = selection.get().ids.includes(id);
     setAttribute(element, 'data-selected', selected ? '' : null);
     setAttribute(element, 'aria-selected', String(selected));
+  }
 
+  function writeGeometry(element: HTMLElement, id: string): void {
     const item = view.timeline.getItem(id);
     if (item) {
       const { x, width } = view.geometry(item);
@@ -75,17 +77,23 @@ export function createViewDom(view: View): ViewDom {
     };
     root.addEventListener('click', onClick);
 
-    const writeAll = (): void => {
+    const writeAll = (write: (element: HTMLElement, id: string) => void) => (): void => {
       for (const [id, { element }] of items) {
-        writeItem(element, id);
+        write(element, id);
       }
     };
-    const subscription = selection.subscribe(writeAll);
-    writeAll();
+    const subscriptions = [
+      selection.subscribe(writeAll(writeState)),
+      view.timeline.state.items.subscribe(writeAll(writeGeometry)),
+    ];
+    writeAll(writeState)();
+    writeAll(writeGeometry)();
 
     return () => {
       root.removeEventListener('click', onClick);
-      subscription.unsubscribe();
+      for (const subscription of subscriptions) {
+        subscription.unsubscribe();
+      }
     };
   }
 
@@ -120,7 +128,8 @@ export function createViewDom(view: View): ViewDom {
       items.set(id, registration);
       itemIds.set(element, id);
       if (activeRoot) {
-        writeItem(element, id);
+        writeState(element, id);
+        writeGeometry(element, id);
       }
       return () => {
         if (items.get(id) === registration) {

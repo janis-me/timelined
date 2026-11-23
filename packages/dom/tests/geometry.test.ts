@@ -25,6 +25,34 @@ describe('the element of a Span', () => {
   });
 });
 
+describe('the element of an Item that a Transaction changed', () => {
+  it('moves to the new start', () => {
+    const { timeline, b } = mountRegistered();
+
+    timeline.transact(tx => tx.updateItem('b', { start: 3000 }));
+
+    expect(b.style.transform).toBe('translateX(300px)');
+  });
+
+  it('gets the width of the new duration', () => {
+    const { timeline, b } = mountRegistered();
+
+    timeline.transact(tx => tx.updateItem('b', { duration: 500 }));
+
+    expect(b.style.width).toBe('50px');
+  });
+
+  it('stays where it is after the cleanup of the root ran', () => {
+    const { timeline, dom, root, b } = mountRegistered();
+    const stop = dom.root(root);
+
+    stop();
+    timeline.transact(tx => tx.updateItem('b', { start: 3000 }));
+
+    expect(b.style.transform).toBe('translateX(200px)');
+  });
+});
+
 describe('the element of a Point', () => {
   it('gets its position and no width', () => {
     const view = createView(createTimeline({ defaultItems: [{ id: 'marker', start: 3000 }] }));
