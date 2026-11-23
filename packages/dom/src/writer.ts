@@ -1,5 +1,6 @@
 import type { View } from '@timelined/core';
 import type { Cleanup } from './cleanup';
+import { writeWhilePlaying } from './playing';
 import type { Registry } from './registry';
 
 function setAttribute(element: HTMLElement, name: string, value: string | null): void {
@@ -24,6 +25,7 @@ export interface Writer {
   item(id: string, element: HTMLElement): void;
   tick(time: number, element: HTMLElement): void;
   content(element: HTMLElement): void;
+  playheads(): void;
   /** Writes every registered element now, and again when what it shows changes. */
   start(): Cleanup;
 }
@@ -67,6 +69,17 @@ export function createWriter(view: View, registry: Registry): Writer {
     }
   };
 
+  const writePlayheads = (): void => {
+    if (registry.playheads.size === 0) {
+      return;
+    }
+    const x = view.timeToPx(timeline.now());
+    const width = view.state.width.get();
+    for (const element of registry.playheads.keys()) {
+      setStyle(element, 'transform', `translateX(${x}px)`);
+      setAttribute(element, 'data-hidden', x < 0 || x > width ? '' : null);
+    }
+  };
   const writeOffsets = (): void => {
     for (const element of registry.contents.keys()) {
       writeOffset(element);
@@ -80,6 +93,7 @@ export function createWriter(view: View, registry: Registry): Writer {
     },
     tick: writeTick,
     content: writeOffset,
+    playheads: writePlayheads,
     start() {
       const subscriptions = [
         timeline.state.selection.subscribe(forItems(writeState)),
@@ -87,11 +101,16 @@ export function createWriter(view: View, registry: Registry): Writer {
         view.state.layout.subscribe(forItems(writeGeometry)),
         view.state.layout.subscribe(writeTicks),
         view.state.offset.subscribe(writeOffsets),
+        view.state.viewport.subscribe(writePlayheads),
+        view.state.width.subscribe(writePlayheads),
+        timeline.state.time.subscribe(writePlayheads),
+        writeWhilePlaying(timeline, writePlayheads),
       ];
       forItems(writeState)();
       forItems(writeGeometry)();
       writeTicks();
       writeOffsets();
+      writePlayheads();
       return () => {
         for (const unsubscribe of subscriptions) {
           unsubscribe();

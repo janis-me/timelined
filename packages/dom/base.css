@@ -7,10 +7,26 @@
    */
   [data-timelined="root"] {
     --tl-header-column: 0px;
+    /* The Playhead is placed against the Root. */
+    position: relative;
   }
 
   [data-timelined="root"]:has([data-timelined="track-header"]) {
     --tl-header-column: var(--tl-header-width, 150px);
+  }
+
+  /* A line over the lanes. The DOM package moves it with `transform`, measured from where the lanes start. */
+  [data-timelined="playhead"] {
+    position: absolute;
+    inset-block: 0;
+    /* The lanes start after the header column, which is on the right in a page that reads right to left. */
+    left: 0;
+    margin-inline-start: var(--tl-header-column, 0px);
+    pointer-events: none;
+  }
+
+  [data-timelined="playhead"][data-hidden] {
+    visibility: hidden;
   }
 
   /* A Track: the header column has a fixed width, the lane takes the rest. */
