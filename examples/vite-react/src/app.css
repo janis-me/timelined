@@ -1,0 +1,30 @@
+/* Styles of the example only. */
+body {
+  margin: 2rem;
+  font-family: system-ui, sans-serif;
+  color-scheme: light dark;
+}
+
+.timeline {
+  padding: 2rem 1rem;
+  border: 1px solid light-dark(#c8c8c8, #555);
+  border-radius: 8px;
+}
+
+.lane {
+  display: flex;
+  gap: 4px;
+}
+
+[data-timelined="item"] {
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  background: light-dark(#e3e8f0, #2c3442);
+  cursor: default;
+  user-select: none;
+}
+
+[data-timelined="item"][data-selected] {
+  background: light-dark(#2f6fed, #4c8dff);
+  color: white;
+}

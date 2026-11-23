@@ -1,0 +1,47 @@
+{
+  "name": "@timelined/react",
+  "version": "0.0.0",
+  "description": "The React adapter of timelined: Parts and hooks. Re-exports the core and the DOM package.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@timelined/core": "workspace:*",
+    "@timelined/dom": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "catalog:react"
+  },
+  "devDependencies": {
+    "@timelined/typescript-config": "workspace:*",
+    "@types/react": "catalog:react",
+    "@types/react-dom": "catalog:react",
+    "@vitest/browser-playwright": "catalog:testing",
+    "playwright": "catalog:testing",
+    "react": "catalog:react",
+    "react-dom": "catalog:react",
+    "tsdown": "catalog:tooling",
+    "typescript": "catalog:typescript",
+    "vitest": "catalog:testing"
+  }
+}

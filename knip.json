@@ -4,6 +4,12 @@
     "packages/core": {
       "project": ["src/**/*.ts", "tests/**/*.ts"]
     },
+    "packages/dom": {
+      "project": ["src/**/*.ts", "tests/**/*.ts"]
+    },
+    "packages/react": {
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"]
+    },
     "packages/tsconfig": {
       "entry": [],
       "project": []

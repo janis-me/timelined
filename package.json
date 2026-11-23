@@ -3,7 +3,8 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "pnpm -r --if-present build",
+    "build": "pnpm --filter='./packages/**' --if-present build",
+    "examples": "pnpm --filter='./examples/**' dev",
     "lint": "pnpm lint:ts && knip",
     "lint:ts": "biome ci --error-on-warnings .",
     "lint:fix": "biome check --write .",

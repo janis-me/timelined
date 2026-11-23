@@ -1,0 +1,39 @@
+{
+  "name": "@timelined/dom",
+  "version": "0.0.0",
+  "description": "The DOM layer of timelined: turns native input into neutral input events for the core and writes the core's state to registered elements.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@timelined/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@timelined/typescript-config": "workspace:*",
+    "@vitest/browser-playwright": "catalog:testing",
+    "playwright": "catalog:testing",
+    "tsdown": "catalog:tooling",
+    "typescript": "catalog:typescript",
+    "vitest": "catalog:testing"
+  }
+}

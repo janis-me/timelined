@@ -1,12 +1,15 @@
 # timelined
 
-A toolkit for building interactive timelines (video editors, DAWs, animation tools, media players): a framework-free core, a DOM package and thin framework adapters. pnpm monorepo. Early skeleton: only the core package exists, and nothing is implemented yet.
+A toolkit for building interactive timelines (video editors, DAWs, animation tools, media players): a framework-free core, a DOM package and thin framework adapters. pnpm monorepo.
 
 ## Workspace
 
 Packages defined in `pnpm-workspace.yaml`.
 
-- `packages/core` - `@timelined/core`: Timeline, View, TimeModels, Commands, Transactions. No DOM code: it compiles without the DOM type library (`lib: ES2023`, `types: []`), so a DOM use fails the type check. `private` until the first release
+- `packages/core` - `@timelined/core`: Timeline, View, Commands. No DOM code: it compiles without the DOM type library (`lib: ES2023`, `types: []`), so a DOM use fails the type check. `private` until the first release
+- `packages/dom` - `@timelined/dom`: turns native input into neutral input events for the core's View and writes state to registered elements. Never creates, moves or removes an element. `private` until the first release
+- `packages/react` - `@timelined/react`: Parts (`Timeline.Root`, ...) and hooks. Re-exports core and dom. React 19 is a peer dependency. `private` until the first release
+- `examples/vite-react` - `example-vite-react`: a Vite app that uses `@timelined/react` from the workspace source, for trying things by hand. Not built by `pnpm build`, not published
 - `packages/tsconfig` - `@timelined/typescript-config`: shared TS configs. `base.json` (no DOM), `dom.json` (adds the DOM library, for packages that touch elements), `node.json` (config files)
 - `notes/` - not tracked, only on the maintainer's machine: the design documents (`notes/docs/`), the glossary (`notes/GLOSSARY.md`) and a frozen spike (`notes/spike/`). When it exists, `notes/docs/architecture.md` is the reference for contracts and behavior, and `notes/GLOSSARY.md` is the vocabulary. Do not copy code from the spike
 
@@ -17,7 +20,9 @@ Packages defined in `pnpm-workspace.yaml`.
 - CI: `.github/workflows/ci.yml` on pull requests and `main`, two parallel jobs: lint (Biome, knip) and TypeScript (build, typecheck, tests). Shared setup in `.github/actions/setup`; actions pinned by commit SHA
 - TypeScript 7, strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `erasableSyntaxOnly`). Published packages also set `isolatedDeclarations`, so every export needs an explicit type
 - Biome for lint + format + import sort (root `biome.json`: `recommended` plus strict extras, no warnings; a `biome-ignore` always says why)
-- Vitest for tests. The root `vitest.config.ts` makes every folder in `packages/` a project, named after the package. It finds every `*.test.ts`: unit tests in `src/**/__tests__/` and integration tests in `tests/`
+- Vitest for tests. The root `vitest.config.ts` makes every folder in `packages/` a project, named after the package. It finds every `*.test.ts`: unit tests in `src/**/__tests__/` and integration tests in `tests/`. The core runs in Node. `packages/dom` and `packages/react` have their own `vitest.config.ts` and run in a real browser (Vitest browser mode, Playwright driving the installed Chrome, headless)
+- `@tanstack/store` is the core's only runtime dependency, pinned to an exact version and imported only in `packages/core/src/reactive.ts`
+- Relative imports have no file extension
 - tsdown builds published packages to `dist/`. In the workspace a package's `exports` point at `src/`, so nothing needs a build to be used or tested; `publishConfig.exports` points at `dist/`
 
 ## Commands
@@ -27,7 +32,8 @@ Packages defined in `pnpm-workspace.yaml`.
 - `pnpm lint` - every linter, warnings fail: `lint:ts` (Biome, `biome ci --error-on-warnings`) and knip. `pnpm lint:fix` applies Biome's fixes (knip's are left to `pnpm knip:fix`, they delete files)
 - `pnpm format` / `pnpm check` / `pnpm check:ci` - Biome alone (`:write` variants fix)
 - `pnpm knip` - unused files, exports and dependencies (config: root `knip.json`)
-- `pnpm build` - build all packages
+- `pnpm build` - build all packages (not the examples)
+- `pnpm examples` - start the dev server of every example. Library changes reload without a build
 
 ## Conventions
 
@@ -58,6 +64,6 @@ Packages defined in `pnpm-workspace.yaml`.
 
 ## Agent setup
 
-- `AGENTS.md` (root + per package) is the single source of rules. `CLAUDE.md` only imports it
+- `AGENTS.md` in the root is the single source of rules. `CLAUDE.md` only imports it
 - Skills live in `.agents/skills/<name>/SKILL.md` (Agent Skills standard). `.claude/skills` is a symlink to it
 - Zed reads the first match of `.rules`, `.cursorrules`, ..., `AGENTS.md`, `CLAUDE.md` in the project root. Do not add `.rules`, it would shadow `AGENTS.md`

@@ -25,6 +25,9 @@
     "build": "tsdown",
     "typecheck": "tsc --noEmit"
   },
+  "dependencies": {
+    "@tanstack/store": "catalog:runtime"
+  },
   "devDependencies": {
     "@timelined/typescript-config": "workspace:*",
     "tsdown": "catalog:tooling",

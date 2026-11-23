@@ -1,5 +1,6 @@
 packages:
   - packages/*
+  - examples/*
 
 catalogMode: strict
 strictPeerDependencies: true
@@ -11,11 +12,22 @@ catalogs:
     "@biomejs/biome": ^2.6.8
     knip: ^6.47.0
     tsdown: ^0.23.7
+    vite: ^8.3.8
   misc:
     "@types/node": ^26.6.6
   testing:
     vitest: ^5.1.1
     "@vitest/coverage-v8": ^5.1.1
+    "@vitest/browser-playwright": ^5.1.1
+    playwright: ^1.65.1
+  # Pinned to an exact version: not 1.0 yet, and imported in one file of the core.
+  runtime:
+    "@tanstack/store": 0.11.2
+  react:
+    react: ^19.3.1
+    react-dom: ^19.3.1
+    "@types/react": ^19.3.0
+    "@types/react-dom": ^19.3.0
 
 # Package skills go to `.agents/skills` only (`.claude/skills` links to it), whatever agent runs pnpm.
 skills:
