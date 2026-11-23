@@ -27,7 +27,9 @@ function Home(): ReactNode {
   return (
     <main>
       <h1>timelined</h1>
-      <p>Examples of what the toolkit can be used for. Each page is one file in `src/pages`.</p>
+      <p>
+        Examples of what the toolkit can be used for. Each page is one file in <code>src/pages</code>.
+      </p>
       <ul className="pages">
         {pages.map(page => (
           <li key={page.hash}>
@@ -45,7 +47,7 @@ export function Page(): ReactNode {
   const current = pages.find(page => page.hash === hash);
   return (
     <>
-      <nav className="nav">
+      <nav className="nav" aria-label="Examples">
         <a href="#home">timelined</a>
         {pages.map(page => (
           <a key={page.hash} href={page.hash} aria-current={page === current ? 'page' : undefined}>

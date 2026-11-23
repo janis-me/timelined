@@ -18,19 +18,28 @@ const chapters: AnyItem[] = [
   { id: 'goodbye', start: 108_000, duration: 9000, label: 'Goodbye' },
 ];
 
-/** A click on a chapter jumps to its start. */
+/**
+ * A button inside the Item jumps to the start of the chapter. A click on a native control inside an Item
+ * is left to the control, so it does not select the chapter, and the button works with the keyboard.
+ */
 function Chapter({ item }: { item: AnyItem }): ReactNode {
   const timeline = useTimeline();
   return (
-    <Timeline.Item className="chapter" onClick={() => timeline.commands.seek({ time: item.start })}>
-      {item.label}
+    <Timeline.Item className="chapter">
+      <button type="button" onClick={() => timeline.commands.seek({ time: item.start })}>
+        {item.label}
+      </button>
     </Timeline.Item>
   );
 }
 
 const itemComponents = { default: Chapter };
 
-/** Keeps the playhead in view: when it leaves the visible times, the View pans so that it is near the left edge. */
+/**
+ * Keeps the playhead in view: when it is before the visible times or in their last tenth, the View pans so that
+ * it is a tenth of the width from the left edge. It looks ten times a second, when the time of the state changes,
+ * so a pan by hand that moves the playhead out of view is undone at the next look.
+ */
 function useFollowPlayhead(view: View): void {
   const time = useTime();
   useEffect(() => {
@@ -47,7 +56,8 @@ function Controls({ view }: { view: View }): ReactNode {
   const playing = usePlaying();
   const time = useTime();
   useFollowPlayhead(view);
-  const [chapter] = timeline.queryRange(undefined, time, time).slice(-1);
+  // The chapters do not overlap, and the result is in time order, so at a boundary the last one is the chapter that starts.
+  const chapter = timeline.queryRange(undefined, time, time).at(-1);
   return (
     <div className="toolbar">
       <button type="button" onClick={() => timeline.commands.togglePlay()}>
@@ -68,7 +78,7 @@ export function Player(): ReactNode {
       <h1>Player</h1>
       <p>
         Chapters of a recording of two minutes. Click a chapter or the ruler to jump there. While it plays, the view
-        moves on when the playhead reaches the right edge.
+        moves on when the playhead comes close to the right edge.
       </p>
       <Timeline.Provider timeline={timeline}>
         <Controls view={view} />

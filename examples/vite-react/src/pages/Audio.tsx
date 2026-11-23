@@ -18,10 +18,21 @@ const regions: Region[] = [
   { id: 'sting', trackId: 'music', start: 13_500, duration: 2500, label: 'Sting', seed: 42 },
 ];
 
+/** An Item component gets the loose Item type, so the field of the app is checked before it is read. */
+function isRegion(item: AnyItem): item is Region {
+  return 'seed' in item;
+}
+
 const POINTS = 240;
+
+const paths = new Map<number, string>();
 
 /** The outline of a waveform in a box of 240 by 100, mirrored around the middle. The same seed gives the same shape. */
 function waveformPath(seed: number): string {
+  const known = paths.get(seed);
+  if (known) {
+    return known;
+  }
   let state = seed;
   const levels = Array.from({ length: POINTS }, (_, index) => {
     state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
@@ -32,7 +43,10 @@ function waveformPath(seed: number): string {
   });
   const top = levels.map((level, index) => `${index},${(50 - level).toFixed(1)}`);
   const bottom = levels.map((level, index) => `${index},${(50 + level).toFixed(1)}`).reverse();
-  return `M${top.join(' L')} L${bottom.join(' L')} Z`;
+  const path = `M${top.join(' L')} L${bottom.join(' L')} Z`;
+  // Kept, because a region renders again whenever the Items change.
+  paths.set(seed, path);
+  return path;
 }
 
 /** The waveform fills the Item and stretches with it, because the drawing keeps no aspect ratio. */
@@ -40,9 +54,9 @@ function RegionItem({ item }: { item: AnyItem }): ReactNode {
   return (
     <Timeline.Item className="region">
       <svg viewBox={`0 0 ${POINTS - 1} 100`} preserveAspectRatio="none" aria-hidden="true">
-        <path d={waveformPath((item as Region).seed)} />
+        <path d={waveformPath(isRegion(item) ? item.seed : 0)} />
       </svg>
-      <span>{item.label}</span>
+      <span className="region-label">{item.label}</span>
     </Timeline.Item>
   );
 }
