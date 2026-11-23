@@ -7,7 +7,7 @@ A toolkit for building interactive timelines (video editors, DAWs, animation too
 Packages defined in `pnpm-workspace.yaml`.
 
 - `packages/core` - `@timelined/core`: Timeline, View, Commands. No DOM code: it compiles without the DOM type library (`lib: ES2023`, `types: []`), so a DOM use fails the type check. `private` until the first release
-- `packages/dom` - `@timelined/dom`: turns native input into neutral input events for the core's View and writes state to registered elements. Never creates, moves or removes an element. `private` until the first release
+- `packages/dom` - `@timelined/dom`: turns native input into neutral input events for the core's View and writes state to registered elements. Never creates, reparents or removes an element: it only writes attributes and styles (`transform`, `width`) to elements that an adapter registered. Owns `base.css` (structure only, in `@layer timelined`), which `@timelined/react/base.css` re-exports. `private` until the first release
 - `packages/react` - `@timelined/react`: Parts (`Timeline.Root`, ...) and hooks. Re-exports core and dom. React 19 is a peer dependency. `private` until the first release
 - `examples/vite-react` - `example-vite-react`: a Vite app that uses `@timelined/react` from the workspace source, for trying things by hand. Not built by `pnpm build`, not published
 - `packages/tsconfig` - `@timelined/typescript-config`: shared TS configs. `base.json` (no DOM), `dom.json` (adds the DOM library, for packages that touch elements), `node.json` (config files)
