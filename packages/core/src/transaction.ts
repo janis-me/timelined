@@ -1,3 +1,4 @@
+import { checkItem } from './check';
 import { TimelinedError } from './errors';
 import type { AnyItem, AnyTrack } from './records';
 
@@ -142,8 +143,18 @@ export function createDraft<TItem extends AnyItem>(
 
   return {
     writer: {
-      addItem: record => items.add(record),
-      updateItem: (id, patch) => items.update(id, patch),
+      addItem: record => {
+        checkItem(record);
+        items.add(record);
+      },
+      updateItem: (id, patch) => {
+        const current = items.next.get(id);
+        // Before the update, so a writer that catches the error does not commit the invalid Item.
+        if (current) {
+          checkItem({ ...current, ...patch });
+        }
+        items.update(id, patch);
+      },
       removeItem: id => items.remove(id),
       addTrack: record => tracks.add(record),
       updateTrack: (id, patch) => tracks.update(id, patch),

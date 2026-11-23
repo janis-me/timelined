@@ -1,3 +1,4 @@
+import { checkAboveZero, checkAtMost, checkFinite, checkNotNegative, checkPositive } from './check';
 import type { ViewInput } from './input';
 import { atom, computed, type Readable } from './reactive';
 import type { AnyItem } from './records';
@@ -82,7 +83,33 @@ export interface View {
 /** 100 px of a wheel, one notch of most mice, doubles or halves the zoom. */
 const ZOOM_PER_WHEEL_PX = 0.01;
 
+function checkOptions(options: ViewOptions): void {
+  if (options.defaultStart !== undefined) {
+    checkFinite('defaultStart', options.defaultStart);
+  }
+  if (options.maxZoom !== undefined) {
+    checkAboveZero('maxZoom', options.maxZoom);
+  }
+  for (const name of ['defaultZoom', 'minZoom', 'minTickPx', 'minLabelPx'] as const) {
+    const value = options[name];
+    if (value !== undefined) {
+      checkPositive(name, value);
+    }
+  }
+  if (options.minZoom !== undefined && options.maxZoom !== undefined) {
+    checkAtMost('minZoom', options.minZoom, 'maxZoom', options.maxZoom);
+  }
+  if (options.overscan !== undefined) {
+    checkNotNegative('overscan', options.overscan);
+  }
+  if (options.viewport) {
+    checkFinite('The start of the viewport', options.viewport.start);
+    checkPositive('The zoom of the viewport', options.viewport.zoom);
+  }
+}
+
 export function createView(timeline: TimelineInstance, initialOptions: ViewOptions = {}): View {
+  checkOptions(initialOptions);
   let options = initialOptions;
 
   function limited(zoom: number): number {
@@ -103,19 +130,24 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   }
 
   function timeToPx(time: number): number {
+    checkFinite('The time of timeToPx', time);
     const { start, zoom } = viewport.get();
     return Math.round((time - start) * zoom);
   }
 
   function zoomBy(factor: number, anchor = 0): void {
+    checkPositive('The factor of a zoom', factor);
+    checkFinite('The anchor of a zoom', anchor);
     const { start, zoom } = viewport.get();
     const next = limited(zoom * factor);
+    checkPositive('The zoom after a zoom', next);
     if (next !== zoom) {
       change({ start: start + anchor / zoom - anchor / next, zoom: next });
     }
   }
 
   function panBy(px: number): void {
+    checkFinite('The px of a pan', px);
     const { start, zoom } = viewport.get();
     if (px !== 0) {
       change({ start: start + px / zoom, zoom });
@@ -185,12 +217,15 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     zoomBy,
     panBy,
     setWidth(px) {
+      checkNotNegative('The width of a View', px);
       if (px !== width.get()) {
         width.set(px);
       }
     },
     setOptions(next) {
-      options = { ...options, ...next };
+      const merged = { ...options, ...next };
+      checkOptions(merged);
+      options = merged;
       const minTickPx = options.minTickPx ?? 8;
       const minLabelPx = options.minLabelPx ?? 64;
       const distances = tickDistances.get();
