@@ -1,4 +1,4 @@
-import type { Selection, Target, View } from '@timelined/core';
+import type { Target, View } from '@timelined/core';
 
 export type Cleanup = () => void;
 
@@ -6,11 +6,10 @@ export type Cleanup = () => void;
 export interface ViewDom {
   /** Receives input and starts everything. Until it registers, nothing listens and nothing is written. */
   root(element: HTMLElement): Cleanup;
+  /** Holds the Items of one Track. Only input inside a lane reaches the Timeline. */
+  lane(element: HTMLElement): Cleanup;
   item(id: string, element: HTMLElement): Cleanup;
 }
-
-/** A press that moves further than this before it is released is not a click. */
-const CLICK_DISTANCE_PX = 4;
 
 function setAttribute(element: HTMLElement, name: string, value: string | null): void {
   if (element.getAttribute(name) === value) {
@@ -23,60 +22,68 @@ function setAttribute(element: HTMLElement, name: string, value: string | null):
   }
 }
 
-function writeItem(element: HTMLElement, id: string, selection: Selection): void {
-  const selected = selection.ids.includes(id);
-  setAttribute(element, 'data-selected', selected ? '' : null);
-  setAttribute(element, 'aria-selected', String(selected));
+function setStyle(element: HTMLElement, name: 'transform' | 'width', value: string): void {
+  if (element.style[name] !== value) {
+    element.style[name] = value;
+  }
 }
 
 export function createViewDom(view: View): ViewDom {
   const { selection } = view.timeline.state;
   const items = new Map<string, { element: HTMLElement }>();
   const itemIds = new WeakMap<Element, string>();
+  const lanes = new WeakSet<Element>();
   let activeRoot: { element: HTMLElement; stop: Cleanup } | null = null;
 
-  function targetOf(root: HTMLElement, node: EventTarget | null): Target {
+  function writeItem(element: HTMLElement, id: string): void {
+    const selected = selection.get().ids.includes(id);
+    setAttribute(element, 'data-selected', selected ? '' : null);
+    setAttribute(element, 'aria-selected', String(selected));
+
+    const item = view.timeline.getItem(id);
+    if (item) {
+      const { x, width } = view.geometry(item);
+      setStyle(element, 'transform', `translateX(${x}px)`);
+      if (item.duration !== undefined) {
+        setStyle(element, 'width', `${width}px`);
+      }
+    }
+  }
+
+  /** What a node inside a registered lane hit, or `null` for a node outside every lane. */
+  function targetOf(root: HTMLElement, node: EventTarget | null): Target | null {
+    let itemId: string | undefined;
     for (
       let element = node instanceof Element ? node : null;
       element && element !== root;
       element = element.parentElement
     ) {
-      const id = itemIds.get(element);
-      if (id !== undefined) {
-        return { kind: 'item', id };
+      itemId ??= itemIds.get(element);
+      if (lanes.has(element)) {
+        return itemId === undefined ? { kind: 'empty' } : { kind: 'item', id: itemId };
       }
     }
-    return { kind: 'empty' };
+    return null;
   }
 
   function start(root: HTMLElement): Cleanup {
-    // Where the pointer went down. The browser also fires `click` after a press that moved, so the distance decides.
-    let press: { x: number; y: number } | null = null;
-    const onPointerDown = (event: PointerEvent): void => {
-      press = { x: event.clientX, y: event.clientY };
-    };
     const onClick = (event: MouseEvent): void => {
-      const moved = press ? Math.hypot(event.clientX - press.x, event.clientY - press.y) : 0;
-      press = null;
-      // `detail` is 0 for a click that no pointer made: a key, a script or assistive technology.
-      if (event.detail !== 0 && moved > CLICK_DISTANCE_PX) {
-        return;
+      const target = targetOf(root, event.target);
+      if (target) {
+        view.input({ type: 'click', target });
       }
-      view.input({ type: 'click', target: targetOf(root, event.target) });
     };
-    root.addEventListener('pointerdown', onPointerDown);
     root.addEventListener('click', onClick);
 
-    const writeAll = (current: Selection): void => {
+    const writeAll = (): void => {
       for (const [id, { element }] of items) {
-        writeItem(element, id, current);
+        writeItem(element, id);
       }
     };
     const subscription = selection.subscribe(writeAll);
-    writeAll(selection.get());
+    writeAll();
 
     return () => {
-      root.removeEventListener('pointerdown', onPointerDown);
       root.removeEventListener('click', onClick);
       subscription.unsubscribe();
     };
@@ -96,6 +103,13 @@ export function createViewDom(view: View): ViewDom {
       };
     },
 
+    lane(element) {
+      lanes.add(element);
+      return () => {
+        lanes.delete(element);
+      };
+    },
+
     item(id, element) {
       const replaced = items.get(id);
       if (replaced && replaced.element !== element) {
@@ -106,7 +120,7 @@ export function createViewDom(view: View): ViewDom {
       items.set(id, registration);
       itemIds.set(element, id);
       if (activeRoot) {
-        writeItem(element, id, selection.get());
+        writeItem(element, id);
       }
       return () => {
         if (items.get(id) === registration) {

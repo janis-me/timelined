@@ -136,6 +136,9 @@
           "style": {
             "noProcessEnv": "off"
           },
+          "security": {
+            "noSecrets": "off"
+          },
           "suspicious": {
             "noConsole": "off",
             "noExplicitAny": "off",
