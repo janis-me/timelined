@@ -38,7 +38,7 @@ function Toolbar(): ReactNode {
   const playing = usePlaying();
 
   const addClip = (): void => {
-    const id = `clip-${Date.now()}`;
+    const id = crypto.randomUUID();
     timeline.transact(tx => tx.addItem({ id, trackId: 'video', start: 5000, duration: 1000, label: 'New' }));
     timeline.commands.select({ ids: [id] });
   };
@@ -53,7 +53,11 @@ function Toolbar(): ReactNode {
     });
   };
   const removeSelected = (): void => {
-    timeline.transact(tx => ids.forEach(tx.removeItem));
+    timeline.transact(tx => {
+      for (const id of ids) {
+        tx.removeItem(id);
+      }
+    });
   };
 
   return (

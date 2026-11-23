@@ -50,8 +50,9 @@ function Transport({ view }: { view: View }): ReactNode {
   const { ids } = useSelection();
 
   const addTitle = (): void => {
-    const id = `title-${Date.now()}`;
-    const start = Math.round(timeline.now());
+    const id = crypto.randomUUID();
+    // The frame that is showing: the Clock is between two frames while it plays.
+    const start = Math.floor(timeline.now());
     timeline.transact(tx => tx.addItem({ id, trackId: 'titles', start, duration: 60, label: 'Title', type: 'title' }));
     timeline.commands.select({ ids: [id] });
   };
@@ -60,8 +61,16 @@ function Transport({ view }: { view: View }): ReactNode {
       for (const id of ids) {
         const item = timeline.getItem(id);
         if (item) {
-          tx.updateItem(id, { start: item.start + by });
+          tx.updateItem(id, { start: Math.max(0, item.start + by) });
         }
+      }
+    });
+  };
+
+  const removeSelected = (): void => {
+    timeline.transact(tx => {
+      for (const id of ids) {
+        tx.removeItem(id);
       }
     });
   };
@@ -84,11 +93,7 @@ function Transport({ view }: { view: View }): ReactNode {
       <button type="button" disabled={ids.length === 0} onClick={() => nudge(1)}>
         One frame later
       </button>
-      <button
-        type="button"
-        disabled={ids.length === 0}
-        onClick={() => timeline.transact(tx => ids.forEach(tx.removeItem))}
-      >
+      <button type="button" disabled={ids.length === 0} onClick={removeSelected}>
         Remove
       </button>
       <button type="button" onClick={() => view.zoomBy(0.8)}>
