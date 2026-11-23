@@ -9,6 +9,8 @@ export interface Fixture {
   /** Outside the lane, as an app's own control would be. */
   button: HTMLElement;
   lane: HTMLElement;
+  /** Inside the lane, around the Items. */
+  content: HTMLElement;
   a: HTMLElement;
   b: HTMLElement;
 }
@@ -20,7 +22,7 @@ function box(part: string, style: string): HTMLElement {
   return element;
 }
 
-/** A root with a button and, below it, a lane of 400 by 100 px that holds two Item elements. Nothing is registered. */
+/** A root with a button and, below it, a lane of 400 by 100 px whose content element holds two Item elements. Nothing is registered. */
 export function mount(): Fixture {
   const timeline = createTimeline({
     defaultItems: [
@@ -36,18 +38,21 @@ export function mount(): Fixture {
   const lane = box('lane', 'position: relative; width: 400px; height: 100px');
   const a = box('item', 'position: absolute; left: 0; height: 20px');
   const b = box('item', 'position: absolute; left: 0; height: 20px');
-  lane.append(a, b);
+  const content = box('lane-content', 'position: absolute; inset: 0');
+  content.append(a, b);
+  lane.append(content);
   root.append(button, lane);
   document.body.replaceChildren(root);
-  return { timeline, view, dom, root, button, lane, a, b };
+  return { timeline, view, dom, root, button, lane, content, a, b };
 }
 
-/** The fixture with the root, the lane and both Items registered. */
+/** The fixture with the root, the lane, its content element and both Items registered. */
 export function mountRegistered(): Fixture {
   const fixture = mount();
   fixture.dom.item('a', fixture.a);
   fixture.dom.item('b', fixture.b);
   fixture.dom.lane(fixture.lane);
+  fixture.dom.content(fixture.content);
   fixture.dom.root(fixture.root);
   return fixture;
 }

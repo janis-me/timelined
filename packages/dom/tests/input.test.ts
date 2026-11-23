@@ -31,6 +31,15 @@ describe('a native click', () => {
     expect(timeline.state.selection.get()).toEqual({ kind: 'item', ids: [] });
   });
 
+  it('on the content element of a lane clears the Selection', () => {
+    const { timeline, content } = mountRegistered();
+    timeline.commands.select({ ids: ['a'] });
+
+    content.click();
+
+    expect(timeline.state.selection.get()).toEqual({ kind: 'item', ids: [] });
+  });
+
   it('without pointer events, as assistive technology sends it, selects the Item', () => {
     const { timeline, a } = mountRegistered();
 

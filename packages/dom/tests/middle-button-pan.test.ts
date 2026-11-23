@@ -23,27 +23,26 @@ function nextFrame(): Promise<void> {
   });
 }
 
-// Item b is at 200 px.
 describe('a drag with the middle button that starts in a lane', () => {
   it('pans against the direction of the drag, so the content follows the pointer', async () => {
-    const { lane, b } = mountRegistered();
+    const { lane, content } = mountRegistered();
 
     pointer('pointerdown', lane, 100);
     pointer('pointermove', lane, 60);
     await nextFrame();
 
-    expect(b.style.transform).toBe('translateX(160px)');
+    expect(content.style.transform).toBe('translateX(-40px)');
   });
 
   it('pans by the sum of the moves of one frame', async () => {
-    const { lane, b } = mountRegistered();
+    const { lane, content } = mountRegistered();
 
     pointer('pointerdown', lane, 100);
     pointer('pointermove', lane, 90);
     pointer('pointermove', lane, 60);
     await nextFrame();
 
-    expect(b.style.transform).toBe('translateX(160px)');
+    expect(content.style.transform).toBe('translateX(-40px)');
   });
 
   it('captures the pointer, so the moves reach the root when the pointer leaves it', () => {
@@ -56,57 +55,57 @@ describe('a drag with the middle button that starts in a lane', () => {
   });
 
   it('ends when the button is released', async () => {
-    const { lane, b } = mountRegistered();
+    const { lane, content } = mountRegistered();
 
     pointer('pointerdown', lane, 100);
     pointer('pointerup', lane, 100, { button: 1, buttons: 0 });
     pointer('pointermove', lane, 60);
     await nextFrame();
 
-    expect(b.style.transform).toBe('translateX(200px)');
+    expect(content.style.transform).toBe('translateX(0px)');
   });
 
   it('ends when the browser cancels the pointer', async () => {
-    const { lane, b } = mountRegistered();
+    const { lane, content } = mountRegistered();
 
     pointer('pointerdown', lane, 100);
     pointer('pointercancel', lane, 100, { buttons: 0 });
     pointer('pointermove', lane, 60);
     await nextFrame();
 
-    expect(b.style.transform).toBe('translateX(200px)');
+    expect(content.style.transform).toBe('translateX(0px)');
   });
 
   it('ends when the root loses the capture of the pointer', async () => {
-    const { lane, b } = mountRegistered();
+    const { lane, content } = mountRegistered();
 
     pointer('pointerdown', lane, 100);
     pointer('lostpointercapture', lane, 100);
     pointer('pointermove', lane, 60);
     await nextFrame();
 
-    expect(b.style.transform).toBe('translateX(200px)');
+    expect(content.style.transform).toBe('translateX(0px)');
   });
 
   it('ends with a move that has the middle button up, when the release was missed', async () => {
-    const { lane, b } = mountRegistered();
+    const { lane, content } = mountRegistered();
 
     pointer('pointerdown', lane, 100);
     pointer('pointermove', lane, 60, { buttons: 0 });
     pointer('pointermove', lane, 20);
     await nextFrame();
 
-    expect(b.style.transform).toBe('translateX(200px)');
+    expect(content.style.transform).toBe('translateX(0px)');
   });
 
   it('ignores the moves of another pointer', async () => {
-    const { lane, b } = mountRegistered();
+    const { lane, content } = mountRegistered();
 
     pointer('pointerdown', lane, 100);
     pointer('pointermove', lane, 60, { pointerId: 2, pointerType: 'touch', buttons: 1 });
     await nextFrame();
 
-    expect(b.style.transform).toBe('translateX(200px)');
+    expect(content.style.transform).toBe('translateX(0px)');
   });
 
   it('cancels the press, so the browser does not start its own scrolling', () => {
@@ -118,25 +117,25 @@ describe('a drag with the middle button that starts in a lane', () => {
 
 describe('a drag with the primary button in a lane', () => {
   it('does not pan', async () => {
-    const { lane, b } = mountRegistered();
+    const { lane, content } = mountRegistered();
 
     pointer('pointerdown', lane, 100, { button: 0, buttons: 1 });
     pointer('pointermove', lane, 60, { buttons: 1 });
     await nextFrame();
 
-    expect(b.style.transform).toBe('translateX(200px)');
+    expect(content.style.transform).toBe('translateX(0px)');
   });
 });
 
 describe('a drag with the middle button that starts outside every lane', () => {
   it('does not pan', async () => {
-    const { button, b } = mountRegistered();
+    const { button, content } = mountRegistered();
 
     pointer('pointerdown', button, 10);
     pointer('pointermove', button, 0);
     await nextFrame();
 
-    expect(b.style.transform).toBe('translateX(200px)');
+    expect(content.style.transform).toBe('translateX(0px)');
   });
 });
 

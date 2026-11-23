@@ -6,9 +6,14 @@ export type Cleanup = () => void;
 export interface ViewDom {
   /** Receives input and starts everything. Until it registers, nothing listens and nothing is written. */
   root(element: HTMLElement): Cleanup;
-  /** Holds the Items of one Track. Only input inside a lane reaches the Timeline. */
+  /** Holds the Items of one Track, inside a content element. Only input inside a lane reaches the Timeline. */
   lane(element: HTMLElement): Cleanup;
   item(id: string, element: HTMLElement): Cleanup;
+  /**
+   * An element around positioned elements: the Items of a lane, or the ticks of a Ruler.
+   * A pan moves it, so the elements inside it are not written.
+   */
+  content(element: HTMLElement): Cleanup;
   /** An element of the Ruler that marks a time. */
   tick(time: number, element: HTMLElement): Cleanup;
 }
@@ -51,6 +56,7 @@ export function createViewDom(view: View): ViewDom {
   const lanes = new Map<Element, object>();
   // The value is the registration, as for lanes.
   const ticks = new Map<HTMLElement, { time: number }>();
+  const contents = new Map<HTMLElement, object>();
   let sizes: ResizeObserver | null = null;
   let activeRoot: { element: HTMLElement; stop: Cleanup } | null = null;
 
@@ -72,7 +78,17 @@ export function createViewDom(view: View): ViewDom {
   }
 
   function writeTick(element: HTMLElement, time: number): void {
-    setStyle(element, 'transform', `translateX(${view.timeToPx(time)}px)`);
+    setStyle(element, 'transform', `translateX(${view.timeToLayoutPx(time)}px)`);
+  }
+
+  function writeOffset(element: HTMLElement): void {
+    setStyle(element, 'transform', `translateX(${view.state.offset.get()}px)`);
+  }
+
+  function writeOffsets(): void {
+    for (const element of contents.keys()) {
+      writeOffset(element);
+    }
   }
 
   function writeTicks(): void {
@@ -217,12 +233,14 @@ export function createViewDom(view: View): ViewDom {
     const subscriptions = [
       selection.subscribe(writeAll(writeState)),
       view.timeline.state.items.subscribe(writeAll(writeGeometry)),
-      view.state.viewport.subscribe(writeAll(writeGeometry)),
-      view.state.viewport.subscribe(writeTicks),
+      view.state.layout.subscribe(writeAll(writeGeometry)),
+      view.state.layout.subscribe(writeTicks),
+      view.state.offset.subscribe(writeOffsets),
     ];
     writeAll(writeState)();
     writeAll(writeGeometry)();
     writeTicks();
+    writeOffsets();
 
     return () => {
       root.removeEventListener('click', onClick);
@@ -289,6 +307,19 @@ export function createViewDom(view: View): ViewDom {
         if (items.get(id) === registration) {
           items.delete(id);
           itemIds.delete(element);
+        }
+      };
+    },
+
+    content(element) {
+      const registration = {};
+      contents.set(element, registration);
+      if (activeRoot) {
+        writeOffset(element);
+      }
+      return () => {
+        if (contents.get(element) === registration) {
+          contents.delete(element);
         }
       };
     },

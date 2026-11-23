@@ -26,7 +26,7 @@
     overflow: hidden;
   }
 
-  /* The DOM package moves a tick with `transform`, measured from the left edge of the Ruler. */
+  /* The DOM package moves a tick with `transform`, measured from the left edge of the content element of the Ruler. */
   [data-timelined="tick"] {
     position: absolute;
     inset-block: 0;
@@ -35,7 +35,14 @@
     direction: ltr;
   }
 
-  /* The DOM package moves an Item with `transform`, measured from the left edge of its lane. */
+  /* The DOM package moves these on a pan, with everything inside them. */
+  [data-timelined="lane-content"],
+  [data-timelined="ruler-content"] {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* The DOM package moves an Item with `transform`, measured from the left edge of the content element of its lane. */
   [data-timelined="item"] {
     position: absolute;
     inset-block: 0;
