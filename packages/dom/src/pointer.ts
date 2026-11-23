@@ -1,7 +1,7 @@
 import type { View } from '@timelined/core';
 import { type Cleanup, listen } from './cleanup';
 import type { InputFrame } from './frame';
-import { type Registry, targetOf } from './registry';
+import { hitOf, type Registry, xOf } from './registry';
 
 const MIDDLE_BUTTON = 1;
 /** The bit of the middle button in `buttons`. */
@@ -28,13 +28,13 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
 
   const listeners = [
     listen(root, 'click', event => {
-      const target = targetOf(registry, root, event.target);
-      if (target) {
-        view.input({ type: 'click', target });
+      const hit = hitOf(registry, root, event.target);
+      if (hit) {
+        view.input({ type: 'click', target: hit.target, x: xOf(hit, event) });
       }
     }),
     listen(root, 'pointerdown', event => {
-      if (drag || event.button !== MIDDLE_BUTTON || !targetOf(registry, root, event.target)) {
+      if (drag || event.button !== MIDDLE_BUTTON || !hitOf(registry, root, event.target)) {
         return;
       }
       // Some browsers start to scroll the page with the middle button.
