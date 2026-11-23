@@ -96,3 +96,12 @@ export function useViewport(view?: View): Viewport {
 export function useTicks(): readonly Tick[] {
   return useValue(useView().state.ticks);
 }
+
+/** The current time, updated ten times a second while playing. `useTimeline().now()` is exact. */
+export function useTime(): number {
+  return useValue(useTimeline().state.time);
+}
+
+export function usePlaying(): boolean {
+  return useValue(useTimeline().state.playing);
+}
