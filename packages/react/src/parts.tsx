@@ -190,27 +190,30 @@ function DefaultItem({ item }: { item: AnyItem }): ReactNode {
   return <Item>{item.label ?? item.id}</Item>;
 }
 
-/** Holds the Items of its row and renders each one. */
+/** Holds the Items of its row and renders each one, inside an element that a pan moves. */
 export function Lane(divProps: Omit<DivProps, 'children'>): ReactNode {
   const { view, dom, itemComponents } = useViewContext('Lane');
   const row = useRow('Lane');
   const items = useItems();
   const ids = useValue(view.visibleItems(row.trackId));
   const ref = useCallback((element: HTMLDivElement) => dom.lane(element), [dom]);
+  const contentRef = useCallback((element: HTMLDivElement) => dom.content(element), [dom]);
   return (
     <div {...divProps} data-timelined="lane" ref={ref}>
-      {ids.map(id => {
-        const item = items.get(id);
-        if (!item) {
-          return null;
-        }
-        const Component = itemComponents[item.type ?? 'default'] ?? DefaultItem;
-        return (
-          <ItemContext key={id} value={item}>
-            <Component item={item} />
-          </ItemContext>
-        );
-      })}
+      <div data-timelined="lane-content" ref={contentRef}>
+        {ids.map(id => {
+          const item = items.get(id);
+          if (!item) {
+            return null;
+          }
+          const Component = itemComponents[item.type ?? 'default'] ?? DefaultItem;
+          return (
+            <ItemContext key={id} value={item}>
+              <Component item={item} />
+            </ItemContext>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -237,14 +240,18 @@ export interface RulerProps extends Omit<DivProps, 'children'> {
 
 /** The time scale. Hidden from assistive technology, which gets times from the Items. */
 export function Ruler({ children, ...divProps }: RulerProps): ReactNode {
+  const { dom } = useViewContext('Ruler');
   const ticks = useTicks();
+  const contentRef = useCallback((element: HTMLDivElement) => dom.content(element), [dom]);
   return (
     <div aria-hidden="true" {...divProps} data-timelined="ruler">
-      {ticks.map(tick => (
-        <TickContext key={tick.time} value={tick}>
-          {children ? children(tick) : <Tick />}
-        </TickContext>
-      ))}
+      <div data-timelined="ruler-content" ref={contentRef}>
+        {ticks.map(tick => (
+          <TickContext key={tick.time} value={tick}>
+            {children ? children(tick) : <Tick />}
+          </TickContext>
+        ))}
+      </div>
     </div>
   );
 }

@@ -9,6 +9,10 @@ import {
 } from './fixtures/components';
 import { click, itemElements, render } from './fixtures/render';
 
+function button(container: HTMLElement, label: string): HTMLElement {
+  return [...container.querySelectorAll('button')].find(element => element.textContent === label) as HTMLElement;
+}
+
 describe('useViewport', () => {
   it('gives the Viewport of the Root around it', async () => {
     const container = await render(
@@ -63,7 +67,7 @@ describe('Timeline.Root with a View in its view prop', () => {
   it('follows a change that a component outside the Root makes to the View', async () => {
     const container = await render(<RootWithOwnView items={[{ id: 'a', start: 2000, duration: 1000 }]} />);
 
-    await click(container.querySelector('button') as HTMLElement);
+    await click(button(container, 'Zoom in'));
 
     expect(itemElements(container)[0]?.style.transform).toBe('translateX(200px)');
   });
@@ -87,10 +91,6 @@ describe('a controlled Viewport on Timeline.Root', () => {
   });
 });
 
-function button(container: HTMLElement, label: string): HTMLElement {
-  return [...container.querySelectorAll('button')].find(element => element.textContent === label) as HTMLElement;
-}
-
 describe('a zoom limit that Timeline.Root gets in a later render', () => {
   it('stops the zoom of its View', async () => {
     const container = await render(<RootWithLaterLimit />);
@@ -109,5 +109,57 @@ describe('Timeline.Root with another View in its view prop than before', () => {
     await expect(click(button(container, 'Swap'))).rejects.toThrow(
       '<Timeline.Root> got another View: its view prop has to stay the same.',
     );
+  });
+});
+
+describe('a pan', () => {
+  const items = [{ id: 'a', start: 2000, duration: 1000 }];
+
+  function part(container: HTMLElement, name: string): HTMLElement {
+    return container.querySelector(`[data-timelined="${name}"]`) as HTMLElement;
+  }
+
+  it('moves the content element of a lane', async () => {
+    const container = await render(<RootWithOwnView items={items} />);
+
+    await click(button(container, 'Pan'));
+
+    expect(part(container, 'lane-content').style.transform).toBe('translateX(-50px)');
+  });
+
+  it('moves the content element of the Ruler', async () => {
+    const container = await render(<RootWithOwnView items={items} />);
+
+    await click(button(container, 'Pan'));
+
+    expect(part(container, 'ruler-content').style.transform).toBe('translateX(-50px)');
+  });
+
+  it('leaves the Item elements where they are', async () => {
+    const container = await render(<RootWithOwnView items={items} />);
+
+    await click(button(container, 'Pan'));
+
+    expect(itemElements(container)[0]?.style.transform).toBe('translateX(100px)');
+  });
+});
+
+describe('the content element of a lane with base.css', () => {
+  it('fills the lane, so an Item is as high as the lane', async () => {
+    const container = await render(
+      <Timeline.Provider defaultItems={[{ id: 'a', start: 0, duration: 1000 }]}>
+        <Timeline.Root style={{ width: 400 }}>
+          <Timeline.Tracks>
+            {() => (
+              <Timeline.Track>
+                <Timeline.Lane style={{ height: 40 }} />
+              </Timeline.Track>
+            )}
+          </Timeline.Tracks>
+        </Timeline.Root>
+      </Timeline.Provider>,
+    );
+
+    expect(itemElements(container)[0]?.getBoundingClientRect().height).toBe(40);
   });
 });
