@@ -141,3 +141,9 @@ body {
 .timeline.no-headers {
   --tl-header-width: 0px;
 }
+
+/* As in an editor, where the Timeline scrolls inside its own area and not with the page. */
+.panel {
+  height: 60vh;
+  overflow-y: auto;
+}
