@@ -4,6 +4,7 @@ import {
   createView,
   type Readable,
   type Selection,
+  type Tick,
   type TimelineInstance,
   type TimelineOptions,
   type View,
@@ -68,4 +69,8 @@ export function useView(): View {
 
 export function useViewport(): Viewport {
   return useValue(useView().state.viewport);
+}
+
+export function useTicks(): readonly Tick[] {
+  return useValue(useView().state.ticks);
 }

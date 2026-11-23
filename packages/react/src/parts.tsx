@@ -3,6 +3,7 @@ import {
   type AnyTrack,
   createTimeline,
   createView,
+  type Tick as TickData,
   type TimelineInstance,
   type TimelineOptions,
   type TrackRow,
@@ -21,8 +22,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { type ItemComponent, ItemContext, RowContext, TimelineContext, ViewContext } from './context';
-import { useItems, useTimeline, useValue } from './hooks';
+import { type ItemComponent, ItemContext, RowContext, TickContext, TimelineContext, ViewContext } from './context';
+import { useItems, useTicks, useTimeline, useValue } from './hooks';
 
 type DivProps = Omit<ComponentProps<'div'>, 'ref'>;
 
@@ -210,4 +211,41 @@ export function Item(divProps: DivProps): ReactNode {
   // biome-ignore lint/a11y/useSemanticElements: an Item is positioned in time, which a table cell cannot be
   // biome-ignore lint/a11y/useFocusableInteractive: the tabindex is not a prop of this Part, the DOM package owns it
   return <div role="gridcell" {...divProps} data-timelined="item" data-point={point} ref={ref} />;
+}
+
+export interface RulerProps extends Omit<DivProps, 'children'> {
+  /** Has to render a `Tick`, which is what positions itself at the time of the tick. */
+  children?: (tick: TickData) => ReactNode;
+}
+
+/** The time scale. Hidden from assistive technology, which gets times from the Items. */
+export function Ruler({ children, ...divProps }: RulerProps): ReactNode {
+  const ticks = useTicks();
+  return (
+    <div aria-hidden="true" {...divProps} data-timelined="ruler">
+      {ticks.map(tick => (
+        <TickContext key={tick.time} value={tick}>
+          {children ? children(tick) : <Tick />}
+        </TickContext>
+      ))}
+    </div>
+  );
+}
+
+/** The element of one tick. Without children it shows the label of a major tick. */
+export function Tick({ children, ...divProps }: DivProps): ReactNode {
+  const { dom } = useViewContext('Tick');
+  const tick = use(TickContext);
+  if (!tick) {
+    throw new Error('<Timeline.Tick> must be rendered inside a <Timeline.Ruler>.');
+  }
+  const { time } = tick;
+  const ref = useCallback((element: HTMLDivElement) => dom.tick(time, element), [dom, time]);
+  // `null` as children shows nothing, also for a major tick.
+  const content = children === undefined ? tick.label : children;
+  return (
+    <div {...divProps} data-timelined="tick" data-level={tick.level} ref={ref}>
+      {content}
+    </div>
+  );
 }
