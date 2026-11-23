@@ -9,6 +9,8 @@ export interface ViewDom {
   /** Holds the Items of one Track. Only input inside a lane reaches the Timeline. */
   lane(element: HTMLElement): Cleanup;
   item(id: string, element: HTMLElement): Cleanup;
+  /** An element of the Ruler that marks a time. */
+  tick(time: number, element: HTMLElement): Cleanup;
 }
 
 function setAttribute(element: HTMLElement, name: string, value: string | null): void {
@@ -43,6 +45,8 @@ export function createViewDom(view: View): ViewDom {
   const itemIds = new WeakMap<Element, string>();
   // The value is the registration, so the cleanup of an earlier registration of the same element does nothing.
   const lanes = new Map<Element, object>();
+  // The value is the registration, as for lanes.
+  const ticks = new Map<HTMLElement, { time: number }>();
   let sizes: ResizeObserver | null = null;
   let activeRoot: { element: HTMLElement; stop: Cleanup } | null = null;
 
@@ -60,6 +64,16 @@ export function createViewDom(view: View): ViewDom {
       if (item.duration !== undefined) {
         setStyle(element, 'width', `${width}px`);
       }
+    }
+  }
+
+  function writeTick(element: HTMLElement, time: number): void {
+    setStyle(element, 'transform', `translateX(${view.timeToPx(time)}px)`);
+  }
+
+  function writeTicks(): void {
+    for (const [element, { time }] of ticks) {
+      writeTick(element, time);
     }
   }
 
@@ -165,9 +179,11 @@ export function createViewDom(view: View): ViewDom {
       selection.subscribe(writeAll(writeState)),
       view.timeline.state.items.subscribe(writeAll(writeGeometry)),
       view.state.viewport.subscribe(writeAll(writeGeometry)),
+      view.state.viewport.subscribe(writeTicks),
     ];
     writeAll(writeState)();
     writeAll(writeGeometry)();
+    writeTicks();
 
     return () => {
       root.removeEventListener('click', onClick);
@@ -226,6 +242,19 @@ export function createViewDom(view: View): ViewDom {
         if (items.get(id) === registration) {
           items.delete(id);
           itemIds.delete(element);
+        }
+      };
+    },
+
+    tick(time, element) {
+      const registration = { time };
+      ticks.set(element, registration);
+      if (activeRoot) {
+        writeTick(element, time);
+      }
+      return () => {
+        if (ticks.get(element) === registration) {
+          ticks.delete(element);
         }
       };
     },
