@@ -38,13 +38,19 @@ export function laneOf(registry: Registry, root: HTMLElement, node: EventTarget 
   return closestIn(registry.lanes, root, node);
 }
 
+export interface Hit {
+  target: Target;
+  /** The element that the px of a pointer are counted from: its left edge is the left edge of the Viewport. */
+  area: Element;
+}
+
 /** What a node inside a registered lane hit, or `null` for a node outside every lane or inside a control. */
-export function targetOf(registry: Registry, root: HTMLElement, node: EventTarget | null): Target | null {
+export function hitOf(registry: Registry, root: HTMLElement, node: EventTarget | null): Hit | null {
   const lane = laneOf(registry, root, node);
   for (let element = node instanceof Element ? node : null; lane && element && element !== lane; ) {
     const id = registry.itemIds.get(element);
     if (id !== undefined) {
-      return { kind: 'item', id };
+      return { target: { kind: 'item', id }, area: lane };
     }
     // Checked after the Item, because an Item element may be a control itself.
     if (element.matches(CONTROLS)) {
@@ -52,5 +58,10 @@ export function targetOf(registry: Registry, root: HTMLElement, node: EventTarge
     }
     element = element.parentElement;
   }
-  return lane ? { kind: 'empty' } : null;
+  return lane ? { target: { kind: 'empty' }, area: lane } : null;
+}
+
+/** The px of a pointer from the left edge of the area of a hit. */
+export function xOf(hit: Hit, event: MouseEvent): number {
+  return event.clientX - hit.area.getBoundingClientRect().left;
 }
