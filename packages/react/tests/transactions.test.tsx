@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Editor } from './fixtures/components';
+import { ControlledEditor, Editor } from './fixtures/components';
 import { click, itemElements, render } from './fixtures/render';
 
 const items = [
@@ -7,8 +7,12 @@ const items = [
   { id: 'b', start: 2000, duration: 1000 },
 ];
 
+function button(container: HTMLElement, label: string): HTMLElement {
+  return [...container.querySelectorAll('button')].find(element => element.textContent === label) as HTMLElement;
+}
+
 function changeButton(container: HTMLElement): HTMLElement {
-  return [...container.querySelectorAll('button')].find(button => button.textContent === 'Change') as HTMLElement;
+  return button(container, 'Change');
 }
 
 describe('after a Transaction', () => {
@@ -49,5 +53,48 @@ describe('after a Transaction', () => {
     const [after] = itemElements(container);
     expect(after).toBe(before);
     expect(after?.style.transform).toBe('translateX(50px)');
+  });
+});
+
+describe('with controlled Items', () => {
+  it('an Item moves when the owner passes the change back', async () => {
+    const container = await render(
+      <ControlledEditor items={items} accept write={tx => tx.updateItem('a', { start: 500 })} />,
+    );
+
+    await click(changeButton(container));
+
+    expect(itemElements(container)[0]?.style.transform).toBe('translateX(50px)');
+  });
+
+  it('an Item stays where it is when the owner does not pass the change back', async () => {
+    const container = await render(
+      <ControlledEditor items={items} accept={false} write={tx => tx.updateItem('a', { start: 500 })} />,
+    );
+
+    await click(changeButton(container));
+
+    expect(itemElements(container)[0]?.style.transform).toBe('translateX(0px)');
+  });
+
+  it('an added Item has an element when the owner passes the change back', async () => {
+    const container = await render(
+      <ControlledEditor items={items} accept write={tx => tx.addItem({ id: 'c', start: 5000 })} />,
+    );
+
+    await click(changeButton(container));
+
+    expect(itemElements(container).map(element => element.textContent)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('an Item moves without the owner once the Provider no longer gets the items prop', async () => {
+    const container = await render(
+      <ControlledEditor items={items} accept={false} write={tx => tx.updateItem('a', { start: 500 })} />,
+    );
+
+    await click(button(container, 'Release'));
+    await click(changeButton(container));
+
+    expect(itemElements(container)[0]?.style.transform).toBe('translateX(50px)');
   });
 });

@@ -8,7 +8,7 @@ import {
   useSelection,
   useTimeline,
 } from '@timelined/react';
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 
 /** Shows the ids of the Selection as text. */
 function SelectedIds(): ReactNode {
@@ -65,6 +65,35 @@ export function Editor({
       <SelectedIds />
       {write ? <ChangeButton write={write} /> : null}
       <Timeline.Root style={headerWidth}>
+        <RowsWithHeaders />
+      </Timeline.Root>
+    </Timeline.Provider>
+  );
+}
+
+/**
+ * A Timeline whose Items are controlled. The owner passes a change back when `accept` is set.
+ * The button "Release" renders the Provider without its `items` and `onItemsChange` props.
+ */
+export function ControlledEditor({
+  items: initialItems,
+  accept,
+  write,
+}: {
+  items: AnyItem[];
+  accept: boolean;
+  write: (tx: TransactionWriter) => void;
+}): ReactNode {
+  const [items, setItems] = useState(initialItems);
+  const [controlled, setControlled] = useState(true);
+  const control = controlled ? { items, onItemsChange: accept ? setItems : () => undefined } : {};
+  return (
+    <Timeline.Provider {...control}>
+      <button type="button" onClick={() => setControlled(false)}>
+        Release
+      </button>
+      <ChangeButton write={write} />
+      <Timeline.Root>
         <RowsWithHeaders />
       </Timeline.Root>
     </Timeline.Provider>
