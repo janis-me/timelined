@@ -299,12 +299,17 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
         ids = computed(
           () => {
             const range = renderWindow.get();
-            if (!range || offScreen.get().has(trackId)) {
-              return [];
-            }
             // Read for the dependency: the index holds the same Items, but is not state.
-            timeline.state.items.get();
-            return timeline.queryRange(trackId, range.start, range.end).map(item => item.id);
+            const all = timeline.state.items.get();
+            const found =
+              range && !offScreen.get().has(trackId) ? timeline.queryRange(trackId, range.start, range.end) : [];
+            // The Item with the Focus is always there, so that it has an element that the browser can focus.
+            const focused = all.get(timeline.state.focus.get()?.id ?? '');
+            if (focused && focused.trackId === trackId && !found.includes(focused)) {
+              found.push(focused);
+              found.sort((a, b) => a.start - b.start);
+            }
+            return found.map(item => item.id);
           },
           (current, next) => current.length === next.length && current.every((id, index) => id === next[index]),
         );
@@ -372,6 +377,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       } else if (event.target.kind === 'ruler') {
         timeline.commands.seek({ time: pxToTime(event.x) });
       } else if (event.target.kind === 'item') {
+        timeline.commands.focus({ id: event.target.id });
         timeline.commands.select({ ids: [event.target.id] });
       } else {
         timeline.commands.clearSelection();

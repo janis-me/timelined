@@ -6,7 +6,7 @@ export type { TimelinedErrorCode } from './errors';
 export { TimelinedError } from './errors';
 export type { Target, ViewInput } from './input';
 export type { Readable } from './reactive';
-export type { AnyItem, AnyTrack, Selection, VisibleTrack } from './records';
+export type { AnyItem, AnyTrack, Focus, Selection, VisibleTrack } from './records';
 export type { Tick, TickRequest, TimeModel } from './time-model';
 export { frames, milliseconds } from './time-model';
 export type { TimelineEvents, TimelineInstance, TimelineOptions } from './timeline';
