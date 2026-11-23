@@ -75,3 +75,30 @@ describe('a zoom input', () => {
     expect(view.state.viewport.get().start).toBe(400);
   });
 });
+
+describe('a seek input', () => {
+  it('moves the Clock to the time at its px from the left edge of the Viewport', () => {
+    // 100 px at 0.125 px per time unit are 800 time units after the start of 500.
+    const timeline = createTimeline();
+    const view = createView(timeline, { defaultStart: 500, defaultZoom: 0.125 });
+
+    view.input({ type: 'seek', x: 100 });
+
+    expect(timeline.now()).toBe(1300);
+  });
+});
+
+describe('pxToTime', () => {
+  it('gives the time at a px from the left edge of the Viewport, also after a pan', () => {
+    const view = createView(createTimeline(), { defaultZoom: 0.125 });
+    view.panBy(50);
+
+    expect(view.pxToTime(100)).toBe(1200);
+  });
+
+  it('throws for px that are not a number', () => {
+    const view = createView(createTimeline());
+
+    expect(() => view.pxToTime(Number.NaN)).toThrow(expect.objectContaining({ code: 'invalid-argument' }));
+  });
+});

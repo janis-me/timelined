@@ -81,6 +81,8 @@ export interface View {
   };
   /** The px of a time from the left edge of the Viewport: where it is on screen. A whole px, the same one an Item at that time is drawn at. */
   timeToPx(time: number): number;
+  /** The time at a px from the left edge of the Viewport, with fractions. */
+  pxToTime(px: number): number;
   /** The px of a time from the origin of the layout, for an element inside a content element. A pan does not change it. */
   timeToLayoutPx(time: number): number;
   /** The place of an Item inside a content element, in px from the origin of the layout. Use `timeToPx` for a place on screen. */
@@ -183,6 +185,12 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     return Math.round((time - origin) * zoom);
   }
 
+  function pxToTime(px: number): number {
+    checkFinite('The px to convert to a time', px);
+    const { start, zoom } = viewport.get();
+    return start + px / zoom;
+  }
+
   function zoomBy(factor: number, anchor = 0): void {
     checkPositive('The factor of a zoom', factor);
     checkFinite('The anchor of a zoom', anchor);
@@ -272,6 +280,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       return ids;
     },
     timeToPx: time => timeToLayoutPx(time) + offset.get(),
+    pxToTime,
     timeToLayoutPx,
     // Each edge is rounded on its own and the width is the difference, so Items that touch in time share an edge.
     geometry(item) {
@@ -318,6 +327,8 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     input(event) {
       if (event.type === 'pan') {
         panBy(event.px);
+      } else if (event.type === 'seek') {
+        timeline.commands.seek({ time: pxToTime(event.x) });
       } else if (event.type === 'zoom') {
         zoomBy(2 ** (-event.delta * ZOOM_PER_WHEEL_PX), event.x);
       } else if (event.target.kind === 'item') {
