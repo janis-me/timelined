@@ -1,0 +1,114 @@
+import { TimelinedError } from './errors';
+
+export interface Tick {
+  time: number;
+  level: 'major' | 'minor';
+  /** Only on a major tick. */
+  label?: string;
+}
+
+export interface TickRequest {
+  /** The range of times to return ticks for, both ends included. */
+  start: number;
+  end: number;
+  /** Px per time unit. */
+  zoom: number;
+  /** The smallest distance between two ticks, in px. */
+  minTickPx: number;
+  /** The smallest distance between two major ticks, in px. */
+  minLabelPx: number;
+}
+
+/** Defines the unit of the times of a Timeline, and how they show on a Ruler. */
+export interface TimeModel {
+  ticks(request: TickRequest): Tick[];
+  /** `time` is a whole number, as every stored time is. */
+  format(time: number): string;
+}
+
+const MAX_TICKS = 4000;
+
+const SECONDS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21_600, 43_200, 86_400];
+
+/** The smallest step of the ladder that is enough, or else ten times its largest step, as often as needed. */
+function stepFor(ladder: readonly number[], isEnough: (step: number) => boolean): number {
+  let step = ladder.find(isEnough) ?? (ladder.at(-1) as number) * 10;
+  while (!isEnough(step) && Number.isFinite(step)) {
+    step *= 10;
+  }
+  return step;
+}
+
+/**
+ * Ticks from a ladder of allowed steps, in ascending order. A tick is a whole multiple of its step,
+ * so the times do not drift. `label` gets the major step, to leave out what does not change between labels.
+ */
+function ticksFromLadder(
+  ladder: readonly number[],
+  { start, end, zoom, minTickPx, minLabelPx }: TickRequest,
+  label: (time: number, majorStep: number) => string,
+): Tick[] {
+  const step = stepFor(ladder, candidate => candidate * zoom >= minTickPx);
+  const majorStep = stepFor(ladder, candidate => candidate * zoom >= minLabelPx && candidate % step === 0);
+
+  const first = Math.ceil(start / step);
+  const last = Math.floor(end / step);
+  if (last - first >= MAX_TICKS) {
+    throw new TimelinedError(
+      'too-many-ticks',
+      `A request for ${last - first + 1} ticks: more than ${MAX_TICKS} means a wrong range, zoom or distance.`,
+    );
+  }
+
+  const ticks: Tick[] = [];
+  for (let index = first; index <= last; index++) {
+    // Adding 0 turns -0 into 0.
+    const time = index * step + 0;
+    ticks.push(
+      time % majorStep === 0 ? { time, level: 'major', label: label(time, majorStep) } : { time, level: 'minor' },
+    );
+  }
+  return ticks;
+}
+
+function pad(value: number, length = 2): string {
+  return String(value).padStart(length, '0');
+}
+
+/** `m:ss` or, from one hour on, `h:mm:ss`. */
+function clock(seconds: number): string {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds % 60)}` : `${minutes}:${pad(seconds % 60)}`;
+}
+
+/** One unit is one millisecond. Labels are like `0:05.250`. */
+export function milliseconds(): TimeModel {
+  const format = (time: number, withMilliseconds = true): string => {
+    const absolute = Math.abs(time);
+    const text = clock(Math.floor(absolute / 1000));
+    return `${time < 0 ? '-' : ''}${text}${withMilliseconds ? `.${pad(absolute % 1000, 3)}` : ''}`;
+  };
+  const ladder = [1, 2, 5, 10, 20, 50, 100, 200, 500, ...SECONDS.map(seconds => seconds * 1000)];
+  return {
+    ticks: request => ticksFromLadder(ladder, request, (time, majorStep) => format(time, majorStep % 1000 !== 0)),
+    format: time => format(time),
+  };
+}
+
+/** One unit is one frame. Labels are timecodes like `0:01:02:15`. `fps` is a whole number: 30 for 29.97. */
+export function frames({ fps }: { fps: number }): TimeModel {
+  const format = (time: number): string => {
+    const absolute = Math.abs(time);
+    const seconds = Math.floor(absolute / fps);
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor(seconds / 60) % 60;
+    return `${time < 0 ? '-' : ''}${hours}:${pad(minutes)}:${pad(seconds % 60)}:${pad(absolute % fps)}`;
+  };
+  const divisors = Array.from({ length: fps - 1 }, (_, index) => index + 1).filter(step => fps % step === 0);
+  const ladder = [...divisors, ...SECONDS.map(seconds => seconds * fps)];
+  return {
+    ticks: request => ticksFromLadder(ladder, request, format),
+    format,
+  };
+}
