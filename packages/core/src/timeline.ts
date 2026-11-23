@@ -1,4 +1,5 @@
 import { checkAtMost, checkFinite, checkItem } from './check';
+import { type Clock, createClock, followClock } from './clock';
 import type { BaselineCommands, CommandCall, CommandDef, CommandDefs, CommandFunctions } from './commands';
 import { createReported } from './controlled';
 import { createEmitter } from './emitter';
@@ -42,6 +43,8 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
    * Read once, when the Timeline is created.
    */
   commands?: Partial<CommandDefs<TItem>> | undefined;
+  /** The authority on the current time. A Clock that counts real time without it. Read once, when the Timeline is created. */
+  clock?: Clock | undefined;
   /** The unit of every time. `milliseconds()` without it. Read once, when the Timeline is created. */
   timeModel?: TimeModel | undefined;
   /** Gets an error that a change callback or a listener of an event threw. Without it, the error surfaces as an unhandled rejection. */
@@ -61,6 +64,9 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
     /** The Tracks in display order, without the Tracks below a collapsed one. */
     readonly visibleTracks: Readable<readonly VisibleTrack[]>;
     readonly selection: Readable<Selection>;
+    /** The current time, updated ten times a second while playing. For text such as a timecode. `now()` is exact. */
+    readonly time: Readable<number>;
+    readonly playing: Readable<boolean>;
   };
   /** Every Command as a function: `timeline.commands.select({ ids })`. */
   readonly commands: CommandFunctions;
@@ -70,6 +76,8 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
    */
   run(call: CommandCall, view?: View | null): boolean;
   readonly timeModel: TimeModel;
+  /** The exact current time, in the unit of the TimeModel, with fractions. */
+  now(): number;
   getItem(id: string): TItem | undefined;
   /** The Items of a Track that overlap a range of times, in time order. `undefined` asks for the Items without a Track. */
   queryRange(trackId: string | undefined, start: number, end: number): TItem[];
@@ -149,6 +157,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   (options.items ?? options.defaultItems ?? []).forEach(checkItem);
   const items = atom(byId(options.items ?? options.defaultItems ?? []));
   const tracks = atom(byId(options.tracks ?? options.defaultTracks ?? []));
+  const timeModel = options.timeModel ?? milliseconds();
+  const clock = options.clock ?? createClock();
+  const { time, playing, now } = followClock(clock, timeModel);
+
   const rangeIndex = createRangeIndex<TItem>();
   rangeIndex.reset(items.get().values());
   const visibleTracks = computed(() => toVisibleTracks(tracks.get()));
@@ -199,11 +211,20 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         setSelection({ kind: 'item', ids: [] });
       },
     },
+    seek: {
+      run(_, args) {
+        checkFinite('The time of a seek', args.time);
+        clock.seek(timeModel.toSeconds(args.time));
+      },
+    },
+    play: { run: () => clock.play() },
+    pause: { run: () => clock.pause() },
+    togglePlay: { run: () => (clock.playing ? clock.pause() : clock.play()) },
   };
   const defs: Partial<CommandDefs<TItem>> = { ...baseline, ...options.commands };
 
   const timeline: TimelineInstance<TItem> = {
-    state: { items, tracks, visibleTracks, selection },
+    state: { items, tracks, visibleTracks, selection, time, playing },
     transact(write) {
       if (draft) {
         write(draft.writer);
@@ -284,7 +305,8 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       checkAtMost('The start of queryRange', start, 'its end', end);
       return rangeIndex.query(trackId, start, end);
     },
-    timeModel: options.timeModel ?? milliseconds(),
+    timeModel,
+    now,
     run(call, view = null) {
       // The cast: the registry holds a definition per name, and the call pairs a name with the argument of that name.
       const def = defs[call.command] as CommandDef<unknown, TItem> | undefined;
