@@ -72,3 +72,13 @@ body {
 .marker {
   background: light-dark(#ffe9a8, #6b5310);
 }
+
+[data-timelined="playhead"] {
+  width: 2px;
+  translate: -50%;
+  background: light-dark(#e5484d, #ff6369);
+}
+
+[data-timelined="time"] {
+  font-variant-numeric: tabular-nums;
+}

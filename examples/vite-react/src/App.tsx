@@ -5,6 +5,7 @@ import {
   Timeline,
   type Transaction,
   useCreateView,
+  usePlaying,
   useSelection,
   useTimeline,
   useValue,
@@ -34,6 +35,7 @@ const itemComponents = { marker: Marker };
 function Toolbar(): ReactNode {
   const timeline = useTimeline();
   const { ids } = useSelection();
+  const playing = usePlaying();
 
   const addClip = (): void => {
     const id = `clip-${Date.now()}`;
@@ -68,6 +70,10 @@ function Toolbar(): ReactNode {
       <button type="button" disabled={ids.length === 0} onClick={removeSelected}>
         Remove
       </button>
+      <button type="button" onClick={() => timeline.commands.togglePlay()}>
+        {playing ? 'Pause' : 'Play'}
+      </button>
+      <Timeline.Time />
       <span>Selection: {ids.length > 0 ? ids.join(', ') : 'nothing'}</span>
     </div>
   );
@@ -131,6 +137,7 @@ function Editor(): ReactNode {
             </Timeline.Track>
           )}
         </Timeline.Tracks>
+        <Timeline.Playhead />
       </Timeline.Root>
     </>
   );
@@ -149,7 +156,8 @@ export function App(): ReactNode {
       </p>
       <p>
         Click an Item to select it. Click the empty part of a lane to clear the Selection. Scroll sideways over a lane
-        or drag with the middle button to pan, and pinch or hold Ctrl and scroll to zoom.
+        or drag with the middle button to pan, and pinch or hold Ctrl and scroll to zoom. Click the ruler to move the
+        playhead.
       </p>
       <Timeline.Provider items={items} onItemsChange={onItemsChange} defaultTracks={tracks}>
         <Toolbar />
