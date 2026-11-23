@@ -40,6 +40,8 @@ export interface View {
   readonly timeline: TimelineInstance;
   readonly state: {
     readonly viewport: Readable<Viewport>;
+    /** The width of the content area in px. 0 until it is measured. */
+    readonly width: Readable<number>;
   };
   geometry(item: AnyItem): ItemGeometry;
   /** Multiplies the zoom by `factor`. The time at `anchor`, in px from the left edge, stays where it is. */
@@ -48,6 +50,7 @@ export interface View {
   panBy(px: number): void;
   /** The ids of the Items to render for a Track, in time order. `undefined` asks for the Items without a Track. */
   visibleItems(trackId: string | undefined): Readable<readonly string[]>;
+  setWidth(px: number): void;
   /** Sets the given options and keeps the others. An option set to `undefined` is no longer given. */
   setOptions(options: ViewOptions): void;
   /** The entry for neutral input events. */
@@ -67,6 +70,8 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   const viewport = atom<Viewport>(
     options.viewport ?? { start: options.defaultStart ?? 0, zoom: limited(options.defaultZoom ?? 0.1) },
   );
+
+  const width = atom(0);
 
   function change(next: Viewport): void {
     if (options.viewport === undefined) {
@@ -100,7 +105,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   return {
     timeline,
-    state: { viewport },
+    state: { viewport, width },
     visibleItems(trackId) {
       let ids = visibleItems.get(trackId);
       if (!ids) {
@@ -123,6 +128,11 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     },
     zoomBy,
     panBy,
+    setWidth(px) {
+      if (px !== width.get()) {
+        width.set(px);
+      }
+    },
     setOptions(next) {
       options = { ...options, ...next };
       const { start, zoom } = viewport.get();
