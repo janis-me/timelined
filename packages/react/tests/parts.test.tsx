@@ -167,6 +167,22 @@ describe('Timeline.TrackLane far below the visible part of the page', () => {
   });
 });
 
+describe('Timeline.TrackLane with base.css', () => {
+  it('is not scrolled sideways by the browser when an Item to the right of its visible part gets the focus', async () => {
+    const container = await render(
+      <Timeline.Provider defaultItems={[{ id: 'right', start: 6000, duration: 1000 }]}>
+        <Timeline.Root defaultViewport={{ zoom: 0.1 }} style={{ width: 400 }}>
+          <Timeline.Tracks />
+        </Timeline.Root>
+      </Timeline.Provider>,
+    );
+
+    itemElements(container)[0]?.focus();
+
+    expect(container.querySelector('[data-timelined="track-lane"]')?.scrollLeft).toBe(0);
+  });
+});
+
 describe('Timeline.TrackLane with a component for the type `default`', () => {
   it('renders an Item without a type with that component', async () => {
     const container = await render(
