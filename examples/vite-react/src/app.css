@@ -86,7 +86,7 @@ body {
 .nav {
   display: flex;
   gap: 1rem;
-  margin: -1rem 0 1rem;
+  margin-block-end: 1rem;
   padding-block-end: 0.75rem;
   border-block-end: 1px solid light-dark(#e4e4e4, #333);
 }
@@ -108,8 +108,8 @@ body {
   background: light-dark(#d5f0df, #1f4a33);
 }
 
-.chapter {
-  cursor: pointer;
+.chapter button {
+  font: inherit;
 }
 
 .tall [data-timelined="track"] {
@@ -130,7 +130,7 @@ body {
   fill: light-dark(#5b7bb5, #8fb0ea);
 }
 
-.region span {
+.region-label {
   position: relative;
   align-self: flex-start;
   padding: 0.15rem 0.4rem;
