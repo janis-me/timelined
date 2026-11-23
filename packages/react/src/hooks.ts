@@ -1,11 +1,13 @@
 import {
   type AnyItem,
   createTimeline,
+  createView,
   type Readable,
   type Selection,
   type TimelineInstance,
   type TimelineOptions,
   type View,
+  type ViewOptions,
   type Viewport,
 } from '@timelined/core';
 import { use, useCallback, useState, useSyncExternalStore } from 'react';
@@ -40,6 +42,12 @@ export function useCreateTimeline<TItem extends AnyItem = AnyItem>(
 ): TimelineInstance<TItem> {
   const [timeline] = useState(() => createTimeline(options));
   return timeline;
+}
+
+/** A View that lives as long as the component, for `Timeline.Root` and for components outside it. The Timeline and the options are read once. */
+export function useCreateView(timeline: TimelineInstance, options?: ViewOptions): View {
+  const [view] = useState(() => createView(timeline, options));
+  return view;
 }
 
 export function useItems(): ReadonlyMap<string, AnyItem> {

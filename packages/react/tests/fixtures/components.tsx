@@ -5,6 +5,7 @@ import {
   type TimelineInstance,
   type TransactionWriter,
   useCreateTimeline,
+  useCreateView,
   useSelection,
   useTimeline,
   useView,
@@ -140,6 +141,63 @@ export function ZoomControl(): ReactNode {
       <button type="button" onClick={() => view.zoomBy(2)}>
         Zoom in
       </button>
+    </>
+  );
+}
+
+/** A Root that gets its View through the `view` prop. The button "Zoom in" is outside the Root and doubles the zoom. */
+export function RootWithOwnView({ items }: { items: AnyItem[] }): ReactNode {
+  const timeline = useCreateTimeline({ defaultItems: items });
+  const view = useCreateView(timeline, { defaultZoom: 0.05 });
+  return (
+    <>
+      <button type="button" onClick={() => view.zoomBy(2)}>
+        Zoom in
+      </button>
+      <Timeline.Root view={view}>
+        <Timeline.Tracks />
+      </Timeline.Root>
+    </>
+  );
+}
+
+/** A Root whose Viewport is controlled, with a zoom of 0.5. The owner passes a change back when `accept` is set. */
+export function ControlledViewportRoot({ accept }: { accept: boolean }): ReactNode {
+  const [viewport, setViewport] = useState({ start: 0, zoom: 0.5 });
+  return (
+    <Timeline.Root viewport={viewport} onViewportChange={accept ? setViewport : () => undefined}>
+      <ZoomControl />
+    </Timeline.Root>
+  );
+}
+
+/** A Root with the zoom shown. The button "Limit" renders it again with a maximum zoom of 0.75. */
+export function RootWithLaterLimit(): ReactNode {
+  const [maxZoom, setMaxZoom] = useState<number>();
+  return (
+    <>
+      <button type="button" onClick={() => setMaxZoom(0.75)}>
+        Limit
+      </button>
+      <Timeline.Root defaultZoom={0.5} maxZoom={maxZoom}>
+        <ZoomControl />
+      </Timeline.Root>
+    </>
+  );
+}
+
+/** A Root that gets a View through its `view` prop. The button "Swap" renders it again with another View. */
+export function RootWithSwappedView(): ReactNode {
+  const timeline = useCreateTimeline();
+  const first = useCreateView(timeline);
+  const second = useCreateView(timeline);
+  const [swapped, setSwapped] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setSwapped(true)}>
+        Swap
+      </button>
+      <Timeline.Root view={swapped ? second : first} />
     </>
   );
 }
