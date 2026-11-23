@@ -35,6 +35,8 @@ function setStyle(element: HTMLElement, name: 'transform' | 'width', value: stri
 const CONTROLS =
   'button, a[href], input, select, textarea, label, summary, [contenteditable]:not([contenteditable="false" i])';
 
+const LINE_PX = 16;
+
 export function createViewDom(view: View): ViewDom {
   const { selection } = view.timeline.state;
   const items = new Map<string, { element: HTMLElement }>();
@@ -59,24 +61,36 @@ export function createViewDom(view: View): ViewDom {
     }
   }
 
-  /** What a node inside a registered lane hit, or `null` for a node outside every lane or inside a control. */
-  function targetOf(root: HTMLElement, node: EventTarget | null): Target | null {
-    let itemId: string | undefined;
+  function laneOf(root: HTMLElement, node: EventTarget | null): Element | null {
     for (
       let element = node instanceof Element ? node : null;
       element && element !== root;
       element = element.parentElement
     ) {
-      itemId ??= itemIds.get(element);
       if (lanes.has(element)) {
-        return itemId === undefined ? { kind: 'empty' } : { kind: 'item', id: itemId };
-      }
-      // An Item element may be a control itself.
-      if (itemId === undefined && element.matches(CONTROLS)) {
-        return null;
+        return element;
       }
     }
     return null;
+  }
+
+  /** What a node inside a registered lane hit, or `null` for a node outside every lane or inside a control. */
+  function targetOf(root: HTMLElement, node: EventTarget | null): Target | null {
+    const lane = laneOf(root, node);
+    if (!lane) {
+      return null;
+    }
+    for (let element = node as Element; element !== lane; element = element.parentElement as Element) {
+      const id = itemIds.get(element);
+      if (id !== undefined) {
+        return { kind: 'item', id };
+      }
+      // Checked after the Item, because an Item element may be a control itself.
+      if (element.matches(CONTROLS)) {
+        return null;
+      }
+    }
+    return { kind: 'empty' };
   }
 
   function start(root: HTMLElement): Cleanup {
@@ -87,6 +101,44 @@ export function createViewDom(view: View): ViewDom {
       }
     };
     root.addEventListener('click', onClick);
+
+    // Wheel events arrive more often than frames, so they are summed and sent once per frame.
+    let pan = 0;
+    let zoom = { delta: 0, x: 0 };
+    let frame: number | null = null;
+    const flush = (): void => {
+      const input = { pan, zoom };
+      frame = null;
+      pan = 0;
+      zoom = { delta: 0, x: 0 };
+      // The anchor of the zoom is in px, so it is still under the pointer after the pan.
+      if (input.pan !== 0) {
+        view.input({ type: 'pan', px: input.pan });
+      }
+      if (input.zoom.delta !== 0) {
+        view.input({ type: 'zoom', ...input.zoom });
+      }
+    };
+    const onWheel = (event: WheelEvent): void => {
+      const lane = laneOf(root, event.target);
+      if (!lane) {
+        return;
+      }
+      const px = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE_PX : 1;
+      if ((event.ctrlKey || event.metaKey) && event.deltaY !== 0) {
+        zoom = { delta: zoom.delta + event.deltaY * px, x: event.clientX - lane.getBoundingClientRect().left };
+      } else if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+        pan += event.deltaX * px;
+      } else if (event.shiftKey) {
+        // Chrome and Safari on macOS turn a wheel with Shift into a horizontal one themselves. Others keep it vertical.
+        pan += event.deltaY * px;
+      } else {
+        return;
+      }
+      event.preventDefault();
+      frame ??= requestAnimationFrame(flush);
+    };
+    root.addEventListener('wheel', onWheel, { passive: false });
 
     const writeAll = (write: (element: HTMLElement, id: string) => void) => (): void => {
       for (const [id, { element }] of items) {
@@ -103,6 +155,10 @@ export function createViewDom(view: View): ViewDom {
 
     return () => {
       root.removeEventListener('click', onClick);
+      root.removeEventListener('wheel', onWheel);
+      if (frame !== null) {
+        cancelAnimationFrame(frame);
+      }
       for (const subscription of subscriptions) {
         subscription.unsubscribe();
       }
