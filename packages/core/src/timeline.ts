@@ -12,12 +12,26 @@ export type CommandFunctions = {
   [TName in keyof Commands]: Commands[TName] extends undefined ? () => void : (args: Commands[TName]) => void;
 };
 
+/**
+ * Items and Tracks are controlled when `items` or `tracks` is given: a Transaction then changes nothing itself.
+ * It is reported to the change callback, and the owner passes the next value back with `setOptions`.
+ * With only a default value, a Transaction changes the value and the change callback is still called.
+ *
+ * A Transaction is computed from the value the owner last passed. An owner that may get two Transactions
+ * before it passes a value back applies each Transaction's diff to its own value, and does not store the reported one.
+ *
+ * `undefined` means the same as a missing option.
+ */
 export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
-  defaultItems?: readonly TItem[];
-  defaultTracks?: readonly AnyTrack[];
-  defaultSelection?: Selection;
-  /** Gets an error that a listener of an event threw. Without it, the error surfaces as an unhandled rejection. */
-  onError?: (error: unknown) => void;
+  items?: readonly TItem[] | undefined;
+  defaultItems?: readonly TItem[] | undefined;
+  onItemsChange?(items: TItem[], transaction: Transaction<TItem>): void;
+  tracks?: readonly AnyTrack[] | undefined;
+  defaultTracks?: readonly AnyTrack[] | undefined;
+  onTracksChange?(tracks: AnyTrack[], transaction: Transaction<TItem>): void;
+  defaultSelection?: Selection | undefined;
+  /** Gets an error that a change callback or a listener of an event threw. Without it, the error surfaces as an unhandled rejection. */
+  onError?: ((error: unknown) => void) | undefined;
 }
 
 /** The payload of each event, by name. */
@@ -36,6 +50,8 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
   };
   readonly commands: CommandFunctions;
   getItem(id: string): TItem | undefined;
+  /** Sets the given options and keeps the others. An option set to `undefined` is no longer given. */
+  setOptions(options: TimelineOptions<TItem>): void;
   /**
    * The only way to change Items and Tracks. Returns the committed Transaction, or `null` when nothing changed.
    * A call inside `write` joins the running Transaction and returns `null`.
@@ -75,13 +91,16 @@ function toRows(tracks: ReadonlyMap<string, AnyTrack>): TrackRow[] {
   return rows;
 }
 
+function byId<TRecord extends { id: string }>(records: readonly TRecord[]): ReadonlyMap<string, TRecord> {
+  return new Map(records.map(record => [record.id, record]));
+}
+
 export function createTimeline<TItem extends AnyItem = AnyItem>(
-  options: TimelineOptions<TItem> = {},
+  initialOptions: TimelineOptions<TItem> = {},
 ): TimelineInstance<TItem> {
-  const items = atom<ReadonlyMap<string, TItem>>(new Map((options.defaultItems ?? []).map(item => [item.id, item])));
-  const tracks = atom<ReadonlyMap<string, AnyTrack>>(
-    new Map((options.defaultTracks ?? []).map(track => [track.id, track])),
-  );
+  let options = initialOptions;
+  const items = atom(byId(options.items ?? options.defaultItems ?? []));
+  const tracks = atom(byId(options.tracks ?? options.defaultTracks ?? []));
   const rows = computed(() => toRows(tracks.get()));
   const selection = atom<Selection>(options.defaultSelection ?? { kind: 'item', ids: [] });
 
@@ -96,11 +115,24 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const listeners: { [TName in keyof TimelineEvents]: Set<(payload: TimelineEvents<TItem>[TName]) => void> } = {
     transaction: new Set(),
   };
-  const onError =
-    options.onError ??
-    ((error: unknown) => {
-      void Promise.reject(error);
-    });
+  function pruneSelection(): void {
+    const { kind, ids } = selection.get();
+    const all = items.get();
+    setSelection({ kind, ids: ids.filter(id => all.has(id)) });
+  }
+
+  /** Runs code of the app. An error in it must not stop the Timeline. */
+  function callSafely(run: () => void): void {
+    try {
+      run();
+    } catch (error) {
+      if (options.onError) {
+        options.onError(error);
+      } else {
+        void Promise.reject(error);
+      }
+    }
+  }
 
   // An event that a listener causes waits until every listener got the current one.
   const pendingEmits: (() => void)[] = [];
@@ -110,12 +142,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     const current = [...listeners[event]];
     pendingEmits.push(() => {
       for (const listener of current) {
-        // One listener that throws must not stop the others.
-        try {
-          listener(payload);
-        } catch (error) {
-          onError(error);
-        }
+        callSafely(() => listener(payload));
       }
     });
     if (emitting) {
@@ -152,17 +179,38 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         return null;
       }
       const { items: nextItems, tracks: nextTracks, transaction } = result;
+      const itemsChanged = nextItems !== items.get();
+      const tracksChanged = nextTracks !== tracks.get();
       batch(() => {
-        items.set(nextItems);
-        tracks.set(nextTracks);
-        const current = selection.get();
-        setSelection({
-          kind: current.kind,
-          ids: current.ids.filter(id => !Object.hasOwn(transaction.items.removed, id)),
-        });
+        if (itemsChanged && options.items === undefined) {
+          items.set(nextItems);
+          pruneSelection();
+        }
+        if (tracksChanged && options.tracks === undefined) {
+          tracks.set(nextTracks);
+        }
       });
-      emit('transaction', result.transaction);
-      return result.transaction;
+      if (itemsChanged) {
+        callSafely(() => options.onItemsChange?.([...nextItems.values()], transaction));
+      }
+      if (tracksChanged) {
+        callSafely(() => options.onTracksChange?.([...nextTracks.values()], transaction));
+      }
+      emit('transaction', transaction);
+      return transaction;
+    },
+    setOptions(next) {
+      const previous = options;
+      options = { ...options, ...next };
+      batch(() => {
+        if (options.items !== undefined && options.items !== previous.items) {
+          items.set(byId(options.items));
+          pruneSelection();
+        }
+        if (options.tracks !== undefined && options.tracks !== previous.tracks) {
+          tracks.set(byId(options.tracks));
+        }
+      });
     },
     on(event, listener) {
       listeners[event].add(listener);
