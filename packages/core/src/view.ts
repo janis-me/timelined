@@ -10,8 +10,16 @@ export interface Viewport {
   zoom: number;
 }
 
-/** `undefined` means the same as a missing option. */
+/**
+ * The Viewport is controlled when `viewport` is given: a pan or zoom then changes nothing itself.
+ * It is reported to `onViewportChange`, and the owner passes the next Viewport back with `setOptions`.
+ * Without it, a pan or zoom changes the Viewport and `onViewportChange` is still called.
+ *
+ * `undefined` means the same as a missing option.
+ */
 export interface ViewOptions {
+  viewport?: Viewport | undefined;
+  onViewportChange?: ((viewport: Viewport) => void) | undefined;
   defaultStart?: number | undefined;
   defaultZoom?: number | undefined;
   /** In px per time unit. Without it the zoom has no lower limit. */
@@ -40,6 +48,8 @@ export interface View {
   panBy(px: number): void;
   /** The ids of the Items to render for a Track, in time order. `undefined` asks for the Items without a Track. */
   visibleItems(trackId: string | undefined): Readable<readonly string[]>;
+  /** Sets the given options and keeps the others. An option set to `undefined` is no longer given. */
+  setOptions(options: ViewOptions): void;
   /** The entry for neutral input events. */
   input(event: ViewInput): void;
 }
@@ -47,12 +57,23 @@ export interface View {
 /** 100 px of a wheel, one notch of most mice, doubles or halves the zoom. */
 const ZOOM_PER_WHEEL_PX = 0.01;
 
-export function createView(timeline: TimelineInstance, options: ViewOptions = {}): View {
+export function createView(timeline: TimelineInstance, initialOptions: ViewOptions = {}): View {
+  let options = initialOptions;
+
   function limited(zoom: number): number {
     return Math.min(Math.max(zoom, options.minZoom ?? 0), options.maxZoom ?? Number.POSITIVE_INFINITY);
   }
 
-  const viewport = atom<Viewport>({ start: options.defaultStart ?? 0, zoom: limited(options.defaultZoom ?? 0.1) });
+  const viewport = atom<Viewport>(
+    options.viewport ?? { start: options.defaultStart ?? 0, zoom: limited(options.defaultZoom ?? 0.1) },
+  );
+
+  function change(next: Viewport): void {
+    if (options.viewport === undefined) {
+      viewport.set(next);
+    }
+    options.onViewportChange?.(next);
+  }
 
   // Each edge is rounded on its own and the width is the difference, so Items that touch in time share an edge.
   function edge(time: number): number {
@@ -64,14 +85,14 @@ export function createView(timeline: TimelineInstance, options: ViewOptions = {}
     const { start, zoom } = viewport.get();
     const next = limited(zoom * factor);
     if (next !== zoom) {
-      viewport.set({ start: start + anchor / zoom - anchor / next, zoom: next });
+      change({ start: start + anchor / zoom - anchor / next, zoom: next });
     }
   }
 
   function panBy(px: number): void {
     const { start, zoom } = viewport.get();
     if (px !== 0) {
-      viewport.set({ start: start + px / zoom, zoom });
+      change({ start: start + px / zoom, zoom });
     }
   }
 
@@ -102,6 +123,14 @@ export function createView(timeline: TimelineInstance, options: ViewOptions = {}
     },
     zoomBy,
     panBy,
+    setOptions(next) {
+      options = { ...options, ...next };
+      const { start, zoom } = viewport.get();
+      // An owner may pass a new object with the same values in every render.
+      if (options.viewport && (options.viewport.start !== start || options.viewport.zoom !== zoom)) {
+        viewport.set(options.viewport);
+      }
+    },
     input(event) {
       if (event.type === 'pan') {
         panBy(event.px);
