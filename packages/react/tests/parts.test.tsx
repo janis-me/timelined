@@ -148,6 +148,21 @@ describe('Timeline.Lane in a Root that is 400 px wide, at 0.1 px per time unit a
   });
 });
 
+describe('Timeline.Lane far below the visible part of the page', () => {
+  it('renders no Item elements', async () => {
+    const container = await render(
+      <Timeline.Provider defaultItems={[{ id: 'a', start: 0, duration: 1000 }]}>
+        <div style={{ height: window.innerHeight * 5 }} />
+        <Timeline.Root style={{ width: 400 }}>
+          <Timeline.Tracks />
+        </Timeline.Root>
+      </Timeline.Provider>,
+    );
+
+    expect(itemElements(container)).toEqual([]);
+  });
+});
+
 describe('Timeline.Lane with a component for the type `default`', () => {
   it('renders an Item without a type with that component', async () => {
     const container = await render(

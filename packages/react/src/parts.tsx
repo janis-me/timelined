@@ -196,7 +196,8 @@ export function Lane(divProps: Omit<DivProps, 'children'>): ReactNode {
   const row = useRow('Lane');
   const items = useItems();
   const ids = useValue(view.visibleItems(row.trackId));
-  const ref = useCallback((element: HTMLDivElement) => dom.lane(element), [dom]);
+  const { trackId } = row;
+  const ref = useCallback((element: HTMLDivElement) => dom.lane(trackId, element), [dom, trackId]);
   const contentRef = useCallback((element: HTMLDivElement) => dom.content(element), [dom]);
   return (
     <div {...divProps} data-timelined="lane" ref={ref}>

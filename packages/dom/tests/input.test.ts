@@ -83,7 +83,7 @@ describe('a native click outside every registered lane', () => {
 
   it('changes nothing after the cleanup of the lane ran', async () => {
     const { timeline, dom, lane, a } = mountRegistered();
-    const unregister = dom.lane(lane);
+    const unregister = dom.lane(undefined, lane);
 
     unregister();
     await userEvent.click(a);
@@ -95,8 +95,8 @@ describe('a native click outside every registered lane', () => {
 describe('a lane that registered twice', () => {
   it('stays registered after the first cleanup ran', async () => {
     const { timeline, dom, lane, a } = mountRegistered();
-    const firstCleanup = dom.lane(lane);
-    dom.lane(lane);
+    const firstCleanup = dom.lane(undefined, lane);
+    dom.lane(undefined, lane);
 
     firstCleanup();
     await userEvent.click(a);

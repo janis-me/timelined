@@ -51,7 +51,7 @@ export function mountRegistered(): Fixture {
   const fixture = mount();
   fixture.dom.item('a', fixture.a);
   fixture.dom.item('b', fixture.b);
-  fixture.dom.lane(fixture.lane);
+  fixture.dom.lane(undefined, fixture.lane);
   fixture.dom.content(fixture.content);
   fixture.dom.root(fixture.root);
   return fixture;

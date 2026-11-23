@@ -6,8 +6,12 @@ export type Cleanup = () => void;
 export interface ViewDom {
   /** Receives input and starts everything. Until it registers, nothing listens and nothing is written. */
   root(element: HTMLElement): Cleanup;
-  /** Holds the Items of one Track, inside a content element. Only input inside a lane reaches the Timeline. */
-  lane(element: HTMLElement): Cleanup;
+  /**
+   * Holds the Items of one Track, inside a content element. Only input inside a lane reaches the Timeline.
+   * One lane per Track: the View is told whether the lane is near the visible part of the page.
+   * `undefined` is the lane of a Timeline without Tracks.
+   */
+  lane(trackId: string | undefined, element: HTMLElement): Cleanup;
   item(id: string, element: HTMLElement): Cleanup;
   /**
    * An element around positioned elements: the Items of a lane, or the ticks of a Ruler.
@@ -44,6 +48,9 @@ const CONTROLS =
 
 const LINE_PX = 16;
 
+/** A lane counts as on screen up to this share of the height of the window above and below it. */
+const ON_SCREEN_MARGIN = 0.5;
+
 const MIDDLE_BUTTON = 1;
 /** The bit of the middle button in `buttons`. */
 const MIDDLE_BUTTON_DOWN = 4;
@@ -53,7 +60,8 @@ export function createViewDom(view: View): ViewDom {
   const items = new Map<string, { element: HTMLElement }>();
   const itemIds = new WeakMap<Element, string>();
   // The value is the registration, so the cleanup of an earlier registration of the same element does nothing.
-  const lanes = new Map<Element, object>();
+  const lanes = new Map<Element, { trackId: string | undefined }>();
+  let visibility: IntersectionObserver | null = null;
   // The value is the registration, as for lanes.
   const ticks = new Map<HTMLElement, { time: number }>();
   const contents = new Map<HTMLElement, object>();
@@ -95,6 +103,15 @@ export function createViewDom(view: View): ViewDom {
     for (const [element, { time }] of ticks) {
       writeTick(element, time);
     }
+  }
+
+  // Before the observer reports, so that a lane far down the page does not render its Items first.
+  function watchLane(element: Element, trackId: string | undefined): void {
+    const { top, bottom } = element.getBoundingClientRect();
+    const margin = window.innerHeight * ON_SCREEN_MARGIN;
+    view.setTrackOnScreen(trackId, bottom >= -margin && top <= window.innerHeight + margin);
+    visibility?.observe(element);
+    sizes?.observe(element);
   }
 
   function laneOf(root: HTMLElement, node: EventTarget | null): Element | null {
@@ -221,8 +238,19 @@ export function createViewDom(view: View): ViewDom {
         }
       }
     });
-    for (const lane of lanes.keys()) {
-      sizes.observe(lane);
+    visibility = new IntersectionObserver(
+      entries => {
+        for (const entry of entries) {
+          const lane = lanes.get(entry.target);
+          if (lane) {
+            view.setTrackOnScreen(lane.trackId, entry.isIntersecting);
+          }
+        }
+      },
+      { rootMargin: `${ON_SCREEN_MARGIN * 100}% 0px` },
+    );
+    for (const [lane, { trackId }] of lanes) {
+      watchLane(lane, trackId);
     }
 
     const writeAll = (write: (element: HTMLElement, id: string) => void) => (): void => {
@@ -255,6 +283,12 @@ export function createViewDom(view: View): ViewDom {
       }
       sizes?.disconnect();
       sizes = null;
+      visibility?.disconnect();
+      visibility = null;
+      // Nothing watches the lanes any more, so none of them may stay without Items.
+      for (const { trackId } of lanes.values()) {
+        view.setTrackOnScreen(trackId, true);
+      }
       if (frame !== null) {
         cancelAnimationFrame(frame);
       }
@@ -278,14 +312,18 @@ export function createViewDom(view: View): ViewDom {
       };
     },
 
-    lane(element) {
-      const registration = {};
+    lane(trackId, element) {
+      const registration = { trackId };
       lanes.set(element, registration);
-      sizes?.observe(element);
+      if (activeRoot) {
+        watchLane(element, trackId);
+      }
       return () => {
         if (lanes.get(element) === registration) {
           lanes.delete(element);
           sizes?.unobserve(element);
+          visibility?.unobserve(element);
+          view.setTrackOnScreen(trackId, true);
         }
       };
     },
