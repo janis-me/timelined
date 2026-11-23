@@ -1,4 +1,6 @@
 export { applyDiffToArray } from './apply-diff';
+export type { Clock } from './clock';
+export { createClock } from './clock';
 export type { TimelinedErrorCode } from './errors';
 export { TimelinedError } from './errors';
 export type { Target, ViewInput } from './input';

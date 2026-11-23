@@ -1,4 +1,5 @@
 import { checkFinite, checkItem } from './check';
+import { type Clock, createClock } from './clock';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
 import type { AnyItem, AnyTrack, Selection, TrackRow } from './records';
@@ -16,6 +17,11 @@ import {
 export interface Commands {
   select: { ids: readonly string[] };
   clearSelection: undefined;
+  /** Moves the Clock to a time, in the unit of the TimeModel. */
+  seek: { time: number };
+  play: undefined;
+  pause: undefined;
+  togglePlay: undefined;
 }
 
 export type CommandFunctions = {
@@ -41,6 +47,8 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
   defaultTracks?: readonly AnyTrack[] | undefined;
   onTracksChange?(tracks: AnyTrack[], transaction: Transaction<TItem>): void;
   defaultSelection?: Selection | undefined;
+  /** The authority on the current time. A Clock that counts real time without it. Read once, when the Timeline is created. */
+  clock?: Clock | undefined;
   /** The unit of every time. `milliseconds()` without it. Read once, when the Timeline is created. */
   timeModel?: TimeModel | undefined;
   /** Gets an error that a change callback or a listener of an event threw. Without it, the error surfaces as an unhandled rejection. */
@@ -60,9 +68,14 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
     /** The Tracks in display order, without the Tracks below a collapsed one. */
     readonly rows: Readable<readonly TrackRow[]>;
     readonly selection: Readable<Selection>;
+    /** The current time, updated ten times a second while playing. For text such as a timecode. `now()` is exact. */
+    readonly time: Readable<number>;
+    readonly playing: Readable<boolean>;
   };
   readonly commands: CommandFunctions;
   readonly timeModel: TimeModel;
+  /** The exact current time, in the unit of the TimeModel, with fractions. */
+  now(): number;
   getItem(id: string): TItem | undefined;
   /** The Items of a Track that overlap a range of times, in time order. `undefined` asks for the Items without a Track. */
   queryRange(trackId: string | undefined, start: number, end: number): TItem[];
@@ -104,6 +117,13 @@ function diffOf<TRecord>(from: ReadonlyMap<string, TRecord>, to: ReadonlyMap<str
   return diff;
 }
 
+// Every JavaScript runtime has these, but the core is compiled without the type library that declares them.
+declare function setInterval(handler: () => void, ms: number): unknown;
+declare function clearInterval(timer: unknown): void;
+
+/** How often the time of the state follows the Clock while it is playing. */
+const TIME_STATE_MS = 100;
+
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
 }
@@ -142,6 +162,25 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   (options.items ?? options.defaultItems ?? []).forEach(checkItem);
   const items = atom(byId(options.items ?? options.defaultItems ?? []));
   const tracks = atom(byId(options.tracks ?? options.defaultTracks ?? []));
+  const timeModel = options.timeModel ?? milliseconds();
+  const clock = options.clock ?? createClock();
+  const now = (): number => timeModel.fromSeconds(clock.now());
+  const time = atom(now());
+  const playing = atom(clock.playing);
+  let timer: unknown = null;
+  clock.subscribe(() => {
+    batch(() => {
+      time.set(now());
+      playing.set(clock.playing);
+    });
+    if (clock.playing && timer === null) {
+      timer = setInterval(() => time.set(now()), TIME_STATE_MS);
+    } else if (!clock.playing && timer !== null) {
+      clearInterval(timer);
+      timer = null;
+    }
+  });
+
   const rangeIndex = createRangeIndex<TItem>();
   rangeIndex.reset(items.get().values());
   const rows = computed(() => toRows(tracks.get()));
@@ -204,7 +243,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   let draft: Draft<TItem> | null = null;
 
   return {
-    state: { items, tracks, rows, selection },
+    state: { items, tracks, rows, selection, time, playing },
     transact(write) {
       if (draft) {
         write(draft.writer);
@@ -274,10 +313,18 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       checkFinite('The end of queryRange', end);
       return rangeIndex.query(trackId, start, end);
     },
-    timeModel: options.timeModel ?? milliseconds(),
+    timeModel,
+    now,
     commands: {
       select: ({ ids }) => setSelection({ kind: 'item', ids: [...ids] }),
       clearSelection: () => setSelection({ kind: 'item', ids: [] }),
+      seek(args) {
+        checkFinite('The time of a seek', args.time);
+        clock.seek(timeModel.toSeconds(args.time));
+      },
+      play: () => clock.play(),
+      pause: () => clock.pause(),
+      togglePlay: () => (clock.playing ? clock.pause() : clock.play()),
     },
     getItem: id => items.get().get(id),
   };

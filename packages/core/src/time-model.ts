@@ -25,6 +25,10 @@ export interface TimeModel {
   ticks(request: TickRequest): Tick[];
   /** `time` is a whole number, as every stored time is. */
   format(time: number): string;
+  /** A time in real seconds, for the Clock. */
+  toSeconds(time: number): number;
+  /** The time of real seconds. It has fractions: the Clock is not held to whole times. */
+  fromSeconds(seconds: number): number;
 }
 
 const MAX_TICKS = 10_000;
@@ -103,6 +107,8 @@ export function milliseconds(): TimeModel {
   return {
     ticks: request => ticksFromLadder(ladder, request, (time, majorStep) => format(time, majorStep % 1000 !== 0)),
     format: time => format(time),
+    toSeconds: time => time / 1000,
+    fromSeconds: seconds => seconds * 1000,
   };
 }
 
@@ -121,5 +127,7 @@ export function frames({ fps }: { fps: number }): TimeModel {
   return {
     ticks: request => ticksFromLadder(ladder, request, format),
     format,
+    toSeconds: time => time / fps,
+    fromSeconds: seconds => seconds * fps,
   };
 }
