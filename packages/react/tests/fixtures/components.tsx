@@ -3,8 +3,10 @@ import {
   type AnyTrack,
   Timeline,
   type TimelineInstance,
+  type TransactionWriter,
   useCreateTimeline,
   useSelection,
+  useTimeline,
 } from '@timelined/react';
 import type { CSSProperties, ReactNode } from 'react';
 
@@ -32,15 +34,27 @@ function TracksWithHeaders(): ReactNode {
 
 const headerWidth = { '--tl-header-width': '100px' } as CSSProperties;
 
-/** A Timeline with the Selection shown above it. `a` is selected when `selected` is set. */
+/** A button with the label "Change" that runs a Transaction. */
+function ChangeButton({ write }: { write: (tx: TransactionWriter) => void }): ReactNode {
+  const timeline = useTimeline();
+  return (
+    <button type="button" onClick={() => timeline.transact(write)}>
+      Change
+    </button>
+  );
+}
+
+/** A Timeline with the Selection shown above it. `selected` selects `a`. `write` adds a button that runs it as a Transaction. */
 export function Editor({
   items,
   tracks,
   selected,
+  write,
 }: {
   items: AnyItem[];
   tracks?: AnyTrack[];
   selected?: boolean;
+  write?: (tx: TransactionWriter) => void;
 }): ReactNode {
   return (
     <Timeline.Provider
@@ -49,6 +63,7 @@ export function Editor({
       defaultSelection={{ kind: 'item', ids: selected ? ['a'] : [] }}
     >
       <SelectedIds />
+      {write ? <ChangeButton write={write} /> : null}
       <Timeline.Root style={headerWidth}>
         <TracksWithHeaders />
       </Timeline.Root>
