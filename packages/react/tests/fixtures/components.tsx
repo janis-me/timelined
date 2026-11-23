@@ -7,6 +7,8 @@ import {
   useCreateTimeline,
   useSelection,
   useTimeline,
+  useView,
+  useViewport,
 } from '@timelined/react';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
@@ -126,4 +128,18 @@ export function RootWithOwnTimeline({ items }: { items: AnyItem[] }): ReactNode 
 /** An Item component for the type `clip`. */
 export function Clip({ item }: { item: AnyItem }): ReactNode {
   return <Timeline.Item className="clip">clip {item.id}</Timeline.Item>;
+}
+
+/** For inside a Root: shows the zoom of its View, and the button "Zoom in" doubles it. */
+export function ZoomControl(): ReactNode {
+  const view = useView();
+  const { zoom } = useViewport();
+  return (
+    <>
+      <output>{zoom}</output>
+      <button type="button" onClick={() => view.zoomBy(2)}>
+        Zoom in
+      </button>
+    </>
+  );
 }

@@ -67,6 +67,8 @@ export function Root({
   itemComponents = noItemComponents,
   defaultStart,
   defaultZoom,
+  minZoom,
+  maxZoom,
   children,
   ...divProps
 }: RootProps): ReactNode {
@@ -78,7 +80,7 @@ export function Root({
   }
 
   const [instances] = useState(() => {
-    const view = createView(timeline, { defaultStart, defaultZoom });
+    const view = createView(timeline, { defaultStart, defaultZoom, minZoom, maxZoom });
     return { view, dom: createViewDom(view) };
   });
   const context = useMemo(() => ({ ...instances, itemComponents }), [instances, itemComponents]);
