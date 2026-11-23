@@ -105,7 +105,7 @@ describe('a Command that is not registered', () => {
 });
 
 describe('a Command that a key runs', () => {
-  const press = { type: 'key', key: 'f', shift: false, alt: false, mod: false } as const;
+  const press = { type: 'key', key: 'f', shift: false, alt: false, mod: false, repeat: false } as const;
 
   it('gets the View that the key came through', () => {
     const run = vi.fn();

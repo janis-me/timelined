@@ -19,6 +19,7 @@ export function listenForKeys(root: HTMLElement, view: View, registry: Registry)
       shift: event.shiftKey,
       alt: event.altKey,
       mod: IS_APPLE ? event.metaKey : event.ctrlKey,
+      repeat: event.repeat,
     });
     if (handled) {
       event.preventDefault();

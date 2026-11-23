@@ -1,4 +1,4 @@
-import { findBinding } from './bindings';
+import { findBinding, type KeyPress } from './bindings';
 import { checkAboveZero, checkAtMost, checkFinite, checkNotNegative, checkPositive } from './check';
 import { createReported } from './controlled';
 import type { ViewInput } from './input';
@@ -213,7 +213,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     const visibleWidth = width.get();
     if (item && visibleWidth > 0) {
       const x = timeToLayoutPx(item.start) + offset.get();
-      if (x < 0 || x > visibleWidth) {
+      if (x < 0 || x >= visibleWidth) {
         panBy(x - visibleWidth / 4);
       }
     }
@@ -302,6 +302,24 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   const visibleItems = new Map<string | undefined, Readable<readonly string[]>>();
 
+  function keyInput(event: KeyPress): boolean {
+    const binding = findBinding(timeline.getBindings(), event);
+    if (!binding) {
+      return false;
+    }
+    // The key is taken, so the browser does not act on it either.
+    if (event.repeat && !binding.repeat) {
+      return true;
+    }
+    const focusBefore = timeline.state.focus.get();
+    const handled = timeline.run(binding, view);
+    const focus = timeline.state.focus.get();
+    if (focus && focus !== focusBefore) {
+      reveal(focus.id);
+    }
+    return handled;
+  }
+
   const view: View = {
     timeline,
     state: { viewport, layout, offset, width, window: renderWindow, ticks },
@@ -382,17 +400,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     },
     input(event) {
       if (event.type === 'key') {
-        const binding = findBinding(timeline.getBindings(), event);
-        if (!binding) {
-          return false;
-        }
-        const focusBefore = timeline.state.focus.get();
-        const handled = timeline.run(binding, view);
-        const focus = timeline.state.focus.get();
-        if (focus && focus !== focusBefore) {
-          reveal(focus.id);
-        }
-        return handled;
+        return keyInput(event);
       }
       if (event.type === 'dragStart' || event.type === 'dragMove' || event.type === 'dragEnd') {
         return dragInput(event);
