@@ -1,4 +1,4 @@
-import { type AnyItem, type AnyTrack, Timeline, useSelection } from '@timelined/react';
+import { type AnyItem, type AnyTrack, Timeline, useSelection, useTimeline } from '@timelined/react';
 import type { ReactNode } from 'react';
 
 const tracks: AnyTrack[] = [{ id: 'video' }, { id: 'audio' }, { id: 'music', parentId: 'audio' }];
@@ -19,10 +19,66 @@ function Marker({ item }: { item: AnyItem }): ReactNode {
 
 const itemComponents = { marker: Marker };
 
-/** Lives outside the Root and still reads the Timeline, through the Provider. */
-function SelectionStatus(): ReactNode {
+/** Lives outside the Root and still reads and changes the Timeline, through the Provider. */
+function Toolbar(): ReactNode {
+  const timeline = useTimeline();
   const { ids } = useSelection();
-  return <p>Selection: {ids.length > 0 ? ids.join(', ') : 'nothing'}</p>;
+
+  const addClip = (): void => {
+    const id = `clip-${Date.now()}`;
+    timeline.transact(tx => tx.addItem({ id, trackId: 'video', start: 5000, duration: 1000, label: 'New' }));
+    timeline.commands.select({ ids: [id] });
+  };
+  const moveSelected = (by: number): void => {
+    timeline.transact(tx => {
+      for (const id of ids) {
+        const item = timeline.getItem(id);
+        if (item) {
+          tx.updateItem(id, { start: item.start + by });
+        }
+      }
+    });
+  };
+  const removeSelected = (): void => {
+    timeline.transact(tx => ids.forEach(tx.removeItem));
+  };
+
+  return (
+    <div className="toolbar">
+      <button type="button" onClick={addClip}>
+        Add clip
+      </button>
+      <button type="button" disabled={ids.length === 0} onClick={() => moveSelected(-250)}>
+        Earlier
+      </button>
+      <button type="button" disabled={ids.length === 0} onClick={() => moveSelected(250)}>
+        Later
+      </button>
+      <button type="button" disabled={ids.length === 0} onClick={removeSelected}>
+        Remove
+      </button>
+      <span>Selection: {ids.length > 0 ? ids.join(', ') : 'nothing'}</span>
+    </div>
+  );
+}
+
+function Header({ track, level }: { track: AnyTrack; level: number }): ReactNode {
+  const timeline = useTimeline();
+  const hasChildren = tracks.some(other => other.parentId === track.id);
+  return (
+    <Timeline.TrackHeader style={{ paddingInlineStart: level * 12 }}>
+      {hasChildren ? (
+        <button
+          type="button"
+          aria-expanded={!track.collapsed}
+          onClick={() => timeline.transact(tx => tx.updateTrack(track.id, { collapsed: !track.collapsed }))}
+        >
+          {track.collapsed ? '+' : '-'}
+        </button>
+      ) : null}
+      {trackNames[track.id]}
+    </Timeline.TrackHeader>
+  );
 }
 
 export function App(): ReactNode {
@@ -31,14 +87,12 @@ export function App(): ReactNode {
       <h1>timelined</h1>
       <p>Click an Item to select it. Click the empty part of a lane to clear the Selection.</p>
       <Timeline.Provider defaultItems={items} defaultTracks={tracks}>
-        <SelectionStatus />
+        <Toolbar />
         <Timeline.Root className="timeline" itemComponents={itemComponents}>
           <Timeline.Tracks>
             {({ track, level }) => (
               <Timeline.Track>
-                <Timeline.TrackHeader style={{ paddingInlineStart: visibleTrack.level * 12 }}>
-                  {track ? trackNames[track.id] : null}
-                </Timeline.TrackHeader>
+                {track ? <Header track={track} level={level} /> : null}
                 <Timeline.TrackLane />
               </Timeline.Track>
             )}
