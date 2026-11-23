@@ -6,10 +6,11 @@ export interface Registry {
   readonly itemIds: WeakMap<Element, string>;
   readonly lanes: Map<Element, object>;
   readonly ticks: Map<HTMLElement, { time: number }>;
+  readonly contents: Map<HTMLElement, object>;
 }
 
 export function createRegistry(): Registry {
-  return { items: new Map(), itemIds: new WeakMap(), lanes: new Map(), ticks: new Map() };
+  return { items: new Map(), itemIds: new WeakMap(), lanes: new Map(), ticks: new Map(), contents: new Map() };
 }
 
 /**

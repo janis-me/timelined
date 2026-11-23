@@ -10,9 +10,14 @@ import { createWriter } from './writer';
 export interface ViewDom {
   /** Receives input and starts everything. Until it registers, nothing listens and nothing is written. */
   root(element: HTMLElement): Cleanup;
-  /** Holds the Items of one Track. Only input inside a lane reaches the Timeline. */
+  /** Holds the Items of one Track, inside a content element. Only input inside a lane reaches the Timeline. */
   trackLane(element: HTMLElement): Cleanup;
   item(id: string, element: HTMLElement): Cleanup;
+  /**
+   * An element around positioned elements: the Items of a lane, or the ticks of a Ruler.
+   * A pan moves it, so the elements inside it are not written.
+   */
+  content(element: HTMLElement): Cleanup;
   /** An element of the Ruler that marks a time. */
   tick(time: number, element: HTMLElement): Cleanup;
 }
@@ -85,6 +90,13 @@ export function createViewDom(view: View): ViewDom {
         writer.item(id, element);
       }
       return register(registry.items, id, { element }, () => registry.itemIds.delete(element));
+    },
+
+    content(element) {
+      if (activeRoot) {
+        writer.content(element);
+      }
+      return register(registry.contents, element, {});
     },
 
     tick(time, element) {

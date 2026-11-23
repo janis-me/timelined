@@ -54,12 +54,12 @@ describe('the element of an Item that a Transaction changed', () => {
 });
 
 describe('the element of an Item when the Viewport changes', () => {
-  it('moves by the px of a pan', () => {
+  it('stays where it is on a pan, which moves the content element around it', () => {
     const { view, b } = mountRegistered();
 
     view.panBy(50);
 
-    expect(b.style.transform).toBe('translateX(150px)');
+    expect(b.style.transform).toBe('translateX(200px)');
   });
 
   it('gets the position and the width of the new zoom', () => {
@@ -76,7 +76,7 @@ describe('the element of an Item when the Viewport changes', () => {
     const stop = dom.root(root);
 
     stop();
-    view.panBy(50);
+    view.zoomBy(2);
 
     expect(b.style.transform).toBe('translateX(200px)');
   });

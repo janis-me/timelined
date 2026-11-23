@@ -28,14 +28,24 @@ describe('the element of a tick', () => {
     expect(element.style.transform).toBe('translateX(100px)');
   });
 
-  it('moves when the Viewport changes', () => {
+  it('stays where it is on a pan, which moves the content element around it', () => {
     const { view, dom, root } = mountRegistered();
     const element = tickElement(root);
     dom.tick(1000, element);
 
     view.panBy(50);
 
-    expect(element.style.transform).toBe('translateX(50px)');
+    expect(element.style.transform).toBe('translateX(100px)');
+  });
+
+  it('moves when the zoom changes', () => {
+    const { view, dom, root } = mountRegistered();
+    const element = tickElement(root);
+    dom.tick(1000, element);
+
+    view.zoomBy(2);
+
+    expect(element.style.transform).toBe('translateX(200px)');
   });
 
   it('stays where it is after its cleanup ran', () => {
@@ -44,7 +54,7 @@ describe('the element of a tick', () => {
     const unregister = dom.tick(1000, element);
 
     unregister();
-    view.panBy(50);
+    view.zoomBy(2);
 
     expect(element.style.transform).toBe('translateX(100px)');
   });
@@ -66,8 +76,8 @@ describe('the element of a tick', () => {
     dom.tick(2000, element);
 
     firstCleanup();
-    view.panBy(50);
+    view.zoomBy(2);
 
-    expect(element.style.transform).toBe('translateX(150px)');
+    expect(element.style.transform).toBe('translateX(400px)');
   });
 });
