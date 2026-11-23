@@ -27,7 +27,7 @@ export function createRegistry(): Registry {
  * Native controls. A click on one inside a lane is left to the control.
  * A custom control (a `div` with a role) is not in the list: its own listener has to stop the event.
  */
-const CONTROLS =
+export const CONTROLS =
   'button, a[href], input, select, textarea, label, summary, [contenteditable]:not([contenteditable="false" i])';
 
 /** The closest element from `node` up to the root that is a key of `registrations`. */
