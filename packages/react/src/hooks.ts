@@ -5,9 +5,11 @@ import {
   type Selection,
   type TimelineInstance,
   type TimelineOptions,
+  type View,
+  type Viewport,
 } from '@timelined/core';
 import { use, useCallback, useState, useSyncExternalStore } from 'react';
-import { TimelineContext } from './context';
+import { TimelineContext, ViewContext } from './context';
 
 export function useValue<T>(readable: Readable<T>): T {
   const subscribe = useCallback(
@@ -46,4 +48,16 @@ export function useItems(): ReadonlyMap<string, AnyItem> {
 
 export function useSelection(): Selection {
   return useValue(useTimeline().state.selection);
+}
+
+export function useView(): View {
+  const context = use(ViewContext);
+  if (!context) {
+    throw new Error('useView needs a <Timeline.Root> above it.');
+  }
+  return context.view;
+}
+
+export function useViewport(): Viewport {
+  return useValue(useView().state.viewport);
 }
