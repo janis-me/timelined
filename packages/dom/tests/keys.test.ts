@@ -34,14 +34,28 @@ describe('a key with a Binding, pressed on an Item element', () => {
     expect(keydown(a, 'ArrowRight').defaultPrevented).toBe(true);
   });
 
-  it('counts the Command key and the Ctrl key as Mod when both are held', () => {
+  it('counts the Command key on an Apple device, and the Ctrl key elsewhere, as Mod', () => {
     const { timeline, a } = mountRegistered();
     a.focus();
     timeline.commands.select({ ids: ['a'] });
 
-    keydown(a, 'ArrowRight', { metaKey: true, ctrlKey: true });
+    keydown(a, 'ArrowRight', /Mac|iPhone|iPad/.test(navigator.platform) ? { metaKey: true } : { ctrlKey: true });
 
     expect(timeline.state.selection.get().ids).toEqual(['a']);
+  });
+
+  it('is left to the browser when the Command key and the Ctrl key are both held', () => {
+    const { a } = mountRegistered();
+    a.focus();
+
+    expect(keydown(a, 'ArrowRight', { metaKey: true, ctrlKey: true }).defaultPrevented).toBe(false);
+  });
+
+  it('is left to the browser while text is being composed', () => {
+    const { a } = mountRegistered();
+    a.focus();
+
+    expect(keydown(a, 'ArrowRight', { isComposing: true }).defaultPrevented).toBe(false);
   });
 });
 
