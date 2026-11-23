@@ -43,7 +43,7 @@ describe('with base.css', () => {
     document.body.replaceChildren(root);
 
     dom.item('a', item);
-    dom.trackLane(lane);
+    dom.trackLane(undefined, lane);
     dom.root(root);
 
     const laneBox = lane.getBoundingClientRect();

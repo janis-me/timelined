@@ -4,7 +4,7 @@ import type { Target } from '@timelined/core';
 export interface Registry {
   readonly items: Map<string, { element: HTMLElement }>;
   readonly itemIds: WeakMap<Element, string>;
-  readonly lanes: Map<Element, object>;
+  readonly lanes: Map<Element, { trackId: string | undefined }>;
   readonly ticks: Map<HTMLElement, { time: number }>;
   readonly contents: Map<HTMLElement, object>;
 }
