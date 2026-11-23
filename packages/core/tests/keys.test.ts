@@ -1,7 +1,7 @@
 import { type Binding, createTimeline, createView, defaultBindings, type TimelineOptions } from '@timelined/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const noMods = { shift: false, alt: false, mod: false };
+const noMods = { shift: false, alt: false, mod: false, repeat: false };
 
 function setup(options: TimelineOptions = {}) {
   const timeline = createTimeline({
@@ -143,16 +143,74 @@ describe('the bindings option', () => {
   });
 });
 
+describe('a Binding for the plus key', () => {
+  it('matches the plus key', () => {
+    const { press } = setup({ bindings: [{ key: '+', command: 'play' }] });
+
+    expect(press('+')).toBe(true);
+  });
+
+  it('matches the plus key with Mod when it is written after Mod', () => {
+    const { press } = setup({ bindings: [{ key: 'Mod++', command: 'play' }] });
+
+    expect(press('+', { mod: true })).toBe(true);
+  });
+});
+
+describe('a Binding for a letter', () => {
+  it('does not match the letter with Shift', () => {
+    const { press } = setup({ bindings: [{ key: 'a', command: 'selectAll' }] });
+
+    expect(press('A', { shift: true })).toBe(false);
+  });
+});
+
+describe('a key that repeats because it is held', () => {
+  it('moves the Focus again when it is an arrow key', () => {
+    const { timeline, press } = setup();
+    timeline.commands.focus({ id: 'a' });
+
+    press('ArrowRight', { repeat: true });
+
+    expect(timeline.state.focus.get()?.id).toBe('b');
+  });
+
+  it('does not run the Command of another key again', () => {
+    const { timeline, press } = setup();
+    timeline.commands.select({ ids: ['a'] });
+    timeline.commands.focus({ id: 'b' });
+
+    press('Enter', { repeat: true });
+
+    expect(timeline.state.selection.get().ids).toEqual(['a']);
+  });
+
+  it('is still handled, so that the browser does not act on it', () => {
+    expect(setup().press('Enter', { repeat: true })).toBe(true);
+  });
+});
+
+describe('the bindings option as a function', () => {
+  it('is called once for several key presses', () => {
+    const bindings = vi.fn((defaults: readonly Binding[]) => defaults);
+    const { press } = setup({ bindings });
+
+    press('ArrowRight');
+    press('ArrowLeft');
+
+    expect(bindings).toHaveBeenCalledOnce();
+  });
+});
+
 describe('a key that moves the Focus to an Item outside the visible times', () => {
-  it('pans the View so that the Item is visible', () => {
+  it('pans the View so that the start of the Item is a quarter of the width from the left edge', () => {
     // The View shows the times 0 to 100, and the Item `b` starts at 500.
     const { timeline, view, press } = setup();
     timeline.commands.focus({ id: 'a' });
 
     press('ArrowRight');
 
-    const x = view.timeToPx(500);
-    expect(x >= 0 && x <= 100).toBe(true);
+    expect(view.timeToPx(500)).toBe(25);
   });
 
   it('leaves the View where it is when the Item is visible', () => {

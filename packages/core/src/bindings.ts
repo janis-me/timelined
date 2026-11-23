@@ -3,9 +3,14 @@ import type { CommandCall } from './commands';
 /**
  * A key and the Command it runs. The key is the `key` of a keyboard event, with the modifier keys before it:
  * `ArrowRight`, `Mod+a`, `Shift+Alt+ArrowUp`. `Mod` is the Command key on Apple devices and Ctrl elsewhere.
- * The space bar is `Space`. A letter matches in both cases.
+ * The space bar is `Space`, and the plus key is `+`, as in `Mod++`. The case of a letter does not matter, and Shift
+ * only matches when the Binding names it.
  */
-export type Binding = CommandCall & { key: string };
+export type Binding = CommandCall & {
+  key: string;
+  /** Whether the Command runs again and again while the key is held down. Without it, it runs once per press. */
+  repeat?: boolean;
+};
 
 /** A key press that is already read from the event of the platform. */
 export interface KeyPress {
@@ -15,6 +20,8 @@ export interface KeyPress {
   alt: boolean;
   /** The Command key on Apple devices and Ctrl elsewhere. */
   mod: boolean;
+  /** Whether the press comes from a key that is held down. Only a Binding with `repeat` runs again for it. */
+  repeat: boolean;
 }
 
 const arrows = { ArrowLeft: 'previous', ArrowRight: 'next', ArrowUp: 'up', ArrowDown: 'down' } as const;
@@ -22,8 +29,8 @@ const arrows = { ArrowLeft: 'previous', ArrowRight: 'next', ArrowUp: 'up', Arrow
 /** An arrow key moves the Focus and the Selection with it. With Mod it moves the Focus alone. */
 export const defaultBindings: readonly Binding[] = [
   ...Object.entries(arrows).flatMap(([key, direction]): Binding[] => [
-    { key, command: 'focusNext', args: { direction } },
-    { key: `Mod+${key}`, command: 'focusNext', args: { direction, select: false } },
+    { key, command: 'focusNext', args: { direction }, repeat: true },
+    { key: `Mod+${key}`, command: 'focusNext', args: { direction, select: false }, repeat: true },
   ]),
   { key: 'Enter', command: 'toggleSelection' },
   { key: 'Mod+a', command: 'selectAll' },
@@ -33,14 +40,16 @@ export const defaultBindings: readonly Binding[] = [
 ];
 
 function matches(binding: Binding, press: KeyPress): boolean {
-  const parts = binding.key.split('+');
-  const key = parts.at(-1) === 'Space' ? ' ' : (parts.at(-1) as string);
-  const mods = parts.slice(0, -1);
+  // The plus sign separates the parts, so a key that is itself a plus is the end of the string.
+  const isPlus = binding.key.endsWith('+');
+  const parts = (isPlus ? binding.key.slice(0, -1) : binding.key).split('+');
+  const last = isPlus ? '+' : (parts.pop() as string);
+  const key = last === 'Space' ? ' ' : last;
   return (
     key.toLowerCase() === press.key.toLowerCase() &&
-    mods.includes('Shift') === press.shift &&
-    mods.includes('Alt') === press.alt &&
-    mods.includes('Mod') === press.mod
+    parts.includes('Shift') === press.shift &&
+    parts.includes('Alt') === press.alt &&
+    parts.includes('Mod') === press.mod
   );
 }
 

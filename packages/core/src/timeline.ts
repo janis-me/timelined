@@ -223,6 +223,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
 
   const emitter = createEmitter<TimelineEvents<TItem>>(callSafely);
 
+  /** The Bindings in use, with the option they were made from, so a function is called once per option. */
+  let bindings: { from: TimelineOptions<TItem>['bindings']; list: readonly Binding[] } | null = null;
+
   let draft: Draft<TItem> | null = null;
 
   const reportedItems = createReported<ReadonlyMap<string, TItem>>();
@@ -386,8 +389,12 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     timeModel,
     now,
     getBindings() {
-      const given = options.bindings;
-      return typeof given === 'function' ? given(defaultBindings) : (given ?? defaultBindings);
+      if (!bindings || bindings.from !== options.bindings) {
+        const given = options.bindings;
+        const list = typeof given === 'function' ? given(defaultBindings) : (given ?? defaultBindings);
+        bindings = { from: given, list };
+      }
+      return bindings.list;
     },
     run(call, view = null) {
       // The cast: the registry holds a definition per name, and the call pairs a name with the argument of that name.
