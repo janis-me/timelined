@@ -31,3 +31,9 @@ export interface Selection {
   kind: 'item';
   ids: readonly string[];
 }
+
+/** The one thing that keys act on. It is separate from the Selection, which follows it by default. */
+export interface Focus {
+  kind: 'item';
+  id: string;
+}
