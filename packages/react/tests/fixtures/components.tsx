@@ -6,7 +6,9 @@ import {
   type TransactionWriter,
   useCreateTimeline,
   useCreateView,
+  usePlaying,
   useSelection,
+  useTime,
   useTimeline,
   useView,
   useViewport,
@@ -208,6 +210,35 @@ export function RootWithSwappedView(): ReactNode {
       </button>
       <Timeline.Root view={swapped ? second : first} />
     </>
+  );
+}
+
+/** A Root of 400 px at 0.1 px per ms, with a Ruler, a Playhead and buttons that use the Commands. */
+export function Player({ style }: { style?: CSSProperties }): ReactNode {
+  const timeline = useCreateTimeline();
+  return (
+    <Timeline.Provider timeline={timeline}>
+      <button type="button" onClick={() => timeline.commands.seek({ time: 1500 })}>
+        Seek
+      </button>
+      <button type="button" onClick={() => timeline.commands.togglePlay()}>
+        Toggle
+      </button>
+      <Readout />
+      <Timeline.Root defaultViewport={{ zoom: 0.1 }} style={{ width: 400, ...style }}>
+        <Timeline.Ruler style={{ height: 20 }} />
+        <Timeline.Tracks />
+        <Timeline.Playhead />
+      </Timeline.Root>
+    </Timeline.Provider>
+  );
+}
+
+function Readout(): ReactNode {
+  return (
+    <output>
+      {useTime()} {usePlaying() ? 'playing' : 'paused'} <Timeline.Time />
+    </output>
   );
 }
 

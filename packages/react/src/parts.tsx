@@ -29,7 +29,7 @@ import {
   ViewContext,
   VisibleTrackContext,
 } from './context';
-import { useItems, useSetOptions, useTicks, useTimeline, useValue } from './hooks';
+import { useItems, useSetOptions, useTicks, useTime, useTimeline, useValue } from './hooks';
 
 type DivProps = Omit<ComponentProps<'div'>, 'ref'>;
 
@@ -246,13 +246,14 @@ export interface RulerProps extends Omit<DivProps, 'children'> {
   children?: (tick: TickData) => ReactNode;
 }
 
-/** The time scale. Hidden from assistive technology, which gets times from the Items. */
+/** The time scale. A click on it moves the Clock there. Hidden from assistive technology, which gets times from the Items. */
 export function Ruler({ children, ...divProps }: RulerProps): ReactNode {
   const { dom } = useViewContext('Ruler');
   const ticks = useTicks();
+  const ref = useCallback((element: HTMLDivElement) => dom.ruler(element), [dom]);
   const contentRef = useCallback((element: HTMLDivElement) => dom.content(element), [dom]);
   return (
-    <div aria-hidden="true" {...divProps} data-timelined="ruler">
+    <div aria-hidden="true" {...divProps} data-timelined="ruler" ref={ref}>
       <div data-timelined="ruler-content" ref={contentRef}>
         {ticks.map(tick => (
           <TickContext key={tick.time} value={tick}>
@@ -279,5 +280,24 @@ export function Tick({ children, ...divProps }: DivProps): ReactNode {
     <div {...divProps} data-timelined="tick" data-level={tick.level} ref={ref}>
       {content}
     </div>
+  );
+}
+
+/** The line at the current time, over the lanes of the Root. Hidden from assistive technology until it can be moved with keys. */
+export function Playhead(divProps: DivProps): ReactNode {
+  const { dom } = useViewContext('Playhead');
+  const ref = useCallback((element: HTMLDivElement) => dom.playhead(element), [dom]);
+  return <div aria-hidden="true" {...divProps} data-timelined="playhead" ref={ref} />;
+}
+
+/** The current time as text, in the format of the TimeModel. */
+export function Time(spanProps: Omit<ComponentProps<'span'>, 'children'>): ReactNode {
+  const { timeModel } = useTimeline();
+  // The format takes whole times, and the Clock has fractions.
+  const time = Math.trunc(useTime());
+  return (
+    <span {...spanProps} data-timelined="time">
+      {timeModel.format(time)}
+    </span>
   );
 }
