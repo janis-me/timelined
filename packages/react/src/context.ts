@@ -1,14 +1,24 @@
-import type { AnyItem, TimelineInstance, View } from '@timelined/core';
+import type { AnyItem, TimelineInstance, TrackRow, View } from '@timelined/core';
 import type { ViewDom } from '@timelined/dom';
-import { type Context, createContext } from 'react';
+import { type ComponentType, type Context, createContext } from 'react';
+
+/** Renders one Item. It gets the Item and renders a `Timeline.Item`. */
+export type ItemComponent = ComponentType<{ item: AnyItem }>;
 
 export const TimelineContext: Context<TimelineInstance | null> = createContext<TimelineInstance | null>(null);
 
-/** What a `Root` gives to the Parts inside it. */
-export const ViewContext: Context<{ view: View; dom: ViewDom } | null> = createContext<{
+interface ViewContextValue {
   view: View;
   dom: ViewDom;
-} | null>(null);
+  /** By `type` of the Item. An Item without a type uses the key `default`. */
+  itemComponents: Record<string, ItemComponent>;
+}
+
+/** What a `Root` gives to the Parts inside it. */
+export const ViewContext: Context<ViewContextValue | null> = createContext<ViewContextValue | null>(null);
+
+/** The row that the Parts below render. */
+export const RowContext: Context<TrackRow | null> = createContext<TrackRow | null>(null);
 
 /** The Item that the Parts below render. */
 export const ItemContext: Context<AnyItem | null> = createContext<AnyItem | null>(null);

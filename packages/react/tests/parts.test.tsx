@@ -1,0 +1,180 @@
+import { Timeline } from '@timelined/react';
+import { describe, expect, it } from 'vitest';
+import { Clip, Editor, ProviderWithOwnTimeline, RootWithOwnTimeline } from './fixtures/components';
+import { itemElements, render } from './fixtures/render';
+
+const items = [
+  { id: 'a', start: 0, duration: 1000, label: 'Intro' },
+  { id: 'b', start: 2000, duration: 1000 },
+];
+
+function parts(container: HTMLElement, part: string): HTMLElement[] {
+  return [...container.querySelectorAll<HTMLElement>(`[data-timelined="${part}"]`)];
+}
+
+describe('Timeline.Provider', () => {
+  it('provides the Timeline from its timeline prop', async () => {
+    const container = await render(<ProviderWithOwnTimeline items={items} />);
+
+    expect(container.querySelector('output')?.textContent).toBe('a');
+  });
+});
+
+describe('Timeline.Root', () => {
+  it('renders a treegrid and passes HTML props to it', async () => {
+    const container = await render(<Timeline.Root className="editor" />);
+
+    const [root] = parts(container, 'root');
+    expect(root?.getAttribute('role')).toBe('treegrid');
+    expect(root?.className).toBe('editor');
+  });
+
+  it('uses the Timeline from its timeline prop', async () => {
+    const container = await render(<RootWithOwnTimeline items={items} />);
+
+    expect(itemElements(container)[0]?.hasAttribute('data-selected')).toBe(true);
+  });
+});
+
+describe('Timeline.Tracks', () => {
+  it('renders one row with a lane for a Timeline without Tracks', async () => {
+    const container = await render(
+      <Timeline.Root>
+        <Timeline.Tracks />
+      </Timeline.Root>,
+    );
+
+    expect(parts(container, 'track').map(row => row.getAttribute('role'))).toEqual(['row']);
+    expect(parts(container, 'lane')).toHaveLength(1);
+  });
+
+  it('renders one row per Track, with the level of the Track', async () => {
+    const tracks = [{ id: 'video' }, { id: 'audio' }, { id: 'music', parentId: 'audio' }];
+
+    const container = await render(<Editor items={[]} tracks={tracks} />);
+
+    expect(parts(container, 'track').map(row => row.getAttribute('aria-level'))).toEqual(['1', '1', '2']);
+  });
+
+  it('gives its function child the Track of each row', async () => {
+    const container = await render(<Editor items={[]} tracks={[{ id: 'video' }, { id: 'audio' }]} />);
+
+    const headers = parts(container, 'track-header');
+    expect(headers.map(header => header.getAttribute('role'))).toEqual(['rowheader', 'rowheader']);
+    expect(headers.map(header => header.firstChild?.textContent)).toEqual(['video', 'audio']);
+  });
+});
+
+describe('a row with base.css', () => {
+  it('has a header as wide as --tl-header-width and a lane in the rest', async () => {
+    const container = await render(<Editor items={[]} tracks={[{ id: 'video' }]} />);
+
+    const [row] = parts(container, 'track');
+    const [header] = parts(container, 'track-header');
+    const [lane] = parts(container, 'lane');
+    const rowBox = (row as HTMLElement).getBoundingClientRect();
+    const headerBox = (header as HTMLElement).getBoundingClientRect();
+    const laneBox = (lane as HTMLElement).getBoundingClientRect();
+    expect(headerBox.width).toBe(100);
+    expect(laneBox.left).toBe(headerBox.right);
+    expect(laneBox.right).toBe(rowBox.right);
+  });
+});
+
+describe('Timeline.Lane', () => {
+  it('renders the Items of its Track in time order', async () => {
+    const container = await render(
+      <Editor
+        tracks={[{ id: 'video' }, { id: 'audio' }]}
+        items={[
+          { id: 'late', start: 5000, duration: 1000, trackId: 'video' },
+          { id: 'sound', start: 0, duration: 1000, trackId: 'audio' },
+          { id: 'early', start: 1000, duration: 1000, trackId: 'video' },
+        ]}
+      />,
+    );
+
+    const lanes = parts(container, 'lane');
+    expect(lanes.map(lane => itemElements(lane).map(element => element.textContent))).toEqual([
+      ['early', 'late'],
+      ['sound'],
+    ]);
+  });
+
+  it('renders an Item as a gridcell with its label, or else its id, as content', async () => {
+    const container = await render(<Editor items={items} />);
+
+    const elements = itemElements(container);
+    expect(elements.map(element => element.textContent)).toEqual(['Intro', 'b']);
+    expect(elements.map(element => element.getAttribute('role'))).toEqual(['gridcell', 'gridcell']);
+  });
+
+  it('renders an Item with the component for its type', async () => {
+    const container = await render(
+      <Timeline.Provider
+        defaultItems={[
+          { id: 'a', start: 0, duration: 1000, type: 'clip' },
+          { id: 'b', start: 2000, duration: 1000 },
+        ]}
+      >
+        <Timeline.Root itemComponents={{ clip: Clip }}>
+          <Timeline.Tracks />
+        </Timeline.Root>
+      </Timeline.Provider>,
+    );
+
+    const elements = itemElements(container);
+    expect(elements.map(element => element.textContent)).toEqual(['clip a', 'b']);
+    expect(elements.map(element => element.className)).toEqual(['clip', '']);
+  });
+});
+
+describe('Timeline.Lane with a component for the type `default`', () => {
+  it('renders an Item without a type with that component', async () => {
+    const container = await render(
+      <Timeline.Provider defaultItems={[{ id: 'a', start: 0, duration: 1000 }]}>
+        <Timeline.Root itemComponents={{ default: Clip }}>
+          <Timeline.Tracks />
+        </Timeline.Root>
+      </Timeline.Provider>,
+    );
+
+    expect(itemElements(container).map(element => element.textContent)).toEqual(['clip a']);
+  });
+});
+
+describe('a Part outside the Part it needs', () => {
+  it('throws an error that names both', async () => {
+    await expect(
+      render(
+        <Timeline.Root>
+          <Timeline.Lane />
+        </Timeline.Root>,
+      ),
+    ).rejects.toThrow('<Timeline.Lane> must be rendered inside a <Timeline.Tracks>.');
+  });
+});
+
+describe('the View options of Timeline.Root', () => {
+  it('set the zoom and the start that Items are positioned with', async () => {
+    const container = await render(
+      <Timeline.Provider defaultItems={[{ id: 'a', start: 3000, duration: 1000 }]}>
+        <Timeline.Root defaultZoom={0.05} defaultStart={1000}>
+          <Timeline.Tracks />
+        </Timeline.Root>
+      </Timeline.Provider>,
+    );
+
+    const [a] = itemElements(container);
+    expect(a?.style.transform).toBe('translateX(100px)');
+    expect(a?.style.width).toBe('50px');
+  });
+});
+
+describe('Timeline.Item', () => {
+  it('marks the element of a Point with data-point, and not that of a Span', async () => {
+    const container = await render(<Editor items={[...items, { id: 'marker', start: 5000 }]} />);
+
+    expect(itemElements(container).map(element => element.hasAttribute('data-point'))).toEqual([false, false, true]);
+  });
+});
