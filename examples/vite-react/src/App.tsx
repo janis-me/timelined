@@ -1,4 +1,12 @@
-import { type AnyItem, type AnyTrack, Timeline, useSelection, useTimeline } from '@timelined/react';
+import {
+  type AnyItem,
+  type AnyTrack,
+  applyDiffToArray,
+  Timeline,
+  type Transaction,
+  useSelection,
+  useTimeline,
+} from '@timelined/react';
 import { type ReactNode, useState } from 'react';
 
 const tracks: AnyTrack[] = [{ id: 'video' }, { id: 'audio' }, { id: 'music', parentId: 'audio' }];
@@ -83,11 +91,14 @@ function Header({ track, level }: { track: AnyTrack; level: number }): ReactNode
 
 export function App(): ReactNode {
   const [items, setItems] = useState(initialItems);
+  // Applies the diff to the latest Items, so two Transactions before the next render both arrive.
+  const onItemsChange = (_next: AnyItem[], transaction: Transaction) =>
+    setItems(current => applyDiffToArray(current, transaction.items));
   return (
     <main>
       <h1>timelined</h1>
       <p>Click an Item to select it. Click the empty part of a lane to clear the Selection.</p>
-      <Timeline.Provider items={items} onItemsChange={setItems} defaultTracks={tracks}>
+      <Timeline.Provider items={items} onItemsChange={onItemsChange} defaultTracks={tracks}>
         <Toolbar />
         <Timeline.Root className="timeline" itemComponents={itemComponents}>
           <Timeline.Tracks>
