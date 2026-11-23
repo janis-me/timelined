@@ -1,0 +1,26 @@
+packages:
+  - packages/*
+
+catalogMode: strict
+strictPeerDependencies: true
+
+catalogs:
+  typescript:
+    typescript: ^7.0.2
+  tooling:
+    "@biomejs/biome": ^2.6.8
+    knip: ^6.47.0
+    tsdown: ^0.23.7
+  misc:
+    "@types/node": ^26.6.6
+  testing:
+    vitest: ^5.1.1
+    "@vitest/coverage-v8": ^5.1.1
+
+# Package skills go to `.agents/skills` only (`.claude/skills` links to it), whatever agent runs pnpm.
+skills:
+  dirs:
+    - .agents/skills
+permissions:
+  tsdown:
+    skills: false

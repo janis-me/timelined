@@ -1,0 +1,34 @@
+# Local design notes and the spike. Not part of the repository.
+notes/
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Dependency directory
+**/node_modules/**
+.pnp.cjs
+
+# Coverage directory
+coverage
+
+.tmp
+.DS_Store
+
+dist
+tsconfig.tsbuildinfo
+
+# Visual Studio Code configs
+.vscode/
+
+# JetBrains IDEs
+.idea/
+
+# pnpm is the package manager, other lockfiles are not needed
+package-lock.json
+yarn.lock
+
+# Local env
+.env
+.env.local

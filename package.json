@@ -1,0 +1,40 @@
+{
+  "name": "timelined",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "pnpm -r --if-present build",
+    "lint": "pnpm lint:ts && knip",
+    "lint:ts": "biome ci --error-on-warnings .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format .",
+    "format:write": "biome format --write .",
+    "check": "biome check .",
+    "check:write": "biome check --write .",
+    "check:ci": "biome ci --error-on-warnings .",
+    "typecheck": "tsc --noEmit && pnpm -r --if-present typecheck",
+    "test": "vitest",
+    "knip": "knip",
+    "knip:fix": "knip --fix"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:tooling",
+    "@timelined/typescript-config": "workspace:*",
+    "@types/node": "catalog:misc",
+    "@vitest/coverage-v8": "catalog:testing",
+    "knip": "catalog:tooling",
+    "typescript": "catalog:typescript",
+    "vitest": "catalog:testing"
+  },
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=26.2.0"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^26.13.0",
+      "onFail": "download"
+    }
+  }
+}

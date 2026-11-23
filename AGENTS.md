@@ -1,0 +1,59 @@
+# timelined
+
+A toolkit for building interactive timelines (video editors, DAWs, animation tools, media players): a framework-free core, a DOM package and thin framework adapters. pnpm monorepo. Early skeleton: only the core package exists, and nothing is implemented yet.
+
+## Workspace
+
+Packages defined in `pnpm-workspace.yaml`.
+
+- `packages/core` - `@timelined/core`: Timeline, View, TimeModels, Commands, Transactions. No DOM code: it compiles without the DOM type library (`lib: ES2023`, `types: []`), so a DOM use fails the type check. `private` until the first release
+- `packages/tsconfig` - `@timelined/typescript-config`: shared TS configs. `base.json` (no DOM), `dom.json` (adds the DOM library, for packages that touch elements), `node.json` (config files)
+- `notes/` - not tracked, only on the maintainer's machine: the design documents (`notes/docs/`), the glossary (`notes/GLOSSARY.md`) and a frozen spike (`notes/spike/`). When it exists, `notes/docs/architecture.md` is the reference for contracts and behavior, and `notes/GLOSSARY.md` is the vocabulary. Do not copy code from the spike
+
+## Toolchain
+
+- Node 26, managed by pnpm: `devEngines.runtime` in the root package.json (`^26.13.0`, `onFail: download`). `pnpm install` downloads it and pins the exact version in the lockfile, and every `pnpm` script runs on it, whatever Node the machine has. `.nvmrc` (26.13) is for CI and for a bare `node` outside pnpm
+- pnpm 12.21.0 (`packageManager` in root package.json)
+- CI: `.github/workflows/ci.yml` on pull requests and `main`, two parallel jobs: lint (Biome, knip) and TypeScript (build, typecheck, tests). Shared setup in `.github/actions/setup`; actions pinned by commit SHA
+- TypeScript 7, strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `erasableSyntaxOnly`). Published packages also set `isolatedDeclarations`, so every export needs an explicit type
+- Biome for lint + format + import sort (root `biome.json`: `recommended` plus strict extras, no warnings; a `biome-ignore` always says why)
+- Vitest for tests. The root `vitest.config.ts` makes one project per package that has a `tests/` folder, named after the package
+- tsdown builds published packages to `dist/`. In the workspace a package's `exports` point at `src/`, so nothing needs a build to be used or tested; `publishConfig.exports` points at `dist/`
+
+## Commands
+
+- `pnpm test` - all tests in watch mode. `pnpm test --run` once (what CI runs), `pnpm test --project @timelined/core`, or a file filter
+- `pnpm typecheck` - tsc for the root config files and every package
+- `pnpm lint` - every linter, warnings fail: `lint:ts` (Biome, `biome ci --error-on-warnings`) and knip. `pnpm lint:fix` applies Biome's fixes (knip's are left to `pnpm knip:fix`, they delete files)
+- `pnpm format` / `pnpm check` / `pnpm check:ci` - Biome alone (`:write` variants fix)
+- `pnpm knip` - unused files, exports and dependencies (config: root `knip.json`)
+- `pnpm build` - build all packages
+
+## Conventions
+
+- **Catalogs**: every dependency version lives in a catalog in `pnpm-workspace.yaml` (`catalogMode: strict`). Use `"vitest": "catalog:testing"`, never a literal version. `@types/*` live alongside their runtime package's catalog
+- **Workspace deps**: `"@timelined/core": "workspace:*"`
+- **Cross-package imports** use `@timelined/*`, never relative paths across packages
+- **ESM only** (`"type": "module"`)
+- **Classes**: TS `private` / `protected` / `public`, always explicit (Biome `useConsistentMemberAccessibility`), no `#` fields
+- **No `console.*`** in package code except `error`, `warn` and `info`
+- **Tests**: in the package's `tests/` folder (`src/foo.ts` -> `tests/foo.test.ts`), fixtures in `tests/fixtures/`. Dependencies are passed in through factories, not replaced with `vi.mock`, where avoidable
+- **Words**: use the terms of the glossary in names, comments and test names
+
+## Do not touch
+
+- `node_modules/`, `dist/`
+- `pnpm-lock.yaml` - let pnpm manage it
+- `notes/` - only change it when asked
+
+## Working rules
+
+- Package filters: `pnpm --filter @timelined/core <script>`; use `-r` for the whole workspace
+- Tests: Vitest, named imports from `vitest`
+- Keep this file in sync when you change scripts, packages, catalogs or Node/pnpm versions. Keep it short
+
+## Agent setup
+
+- `AGENTS.md` (root + per package) is the single source of rules. `CLAUDE.md` only imports it
+- Skills live in `.agents/skills/<name>/SKILL.md` (Agent Skills standard). `.claude/skills` is a symlink to it
+- Zed reads the first match of `.rules`, `.cursorrules`, ..., `AGENTS.md`, `CLAUDE.md` in the project root. Do not add `.rules`, it would shadow `AGENTS.md`
