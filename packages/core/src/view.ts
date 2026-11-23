@@ -92,6 +92,11 @@ export interface View {
   /** The ids of the Items of a Track that lie in the window, in time order. `undefined` asks for the Items without a Track. */
   visibleItems(trackId: string | undefined): Readable<readonly string[]>;
   setWidth(px: number): void;
+  /**
+   * Called by what watches the lanes. The lane of a Track that is not on screen has no visible Items.
+   * A Track that nothing was reported about counts as on screen.
+   */
+  setTrackOnScreen(trackId: string | undefined, onScreen: boolean): void;
   /** Sets the given options and keeps the others. An option set to `undefined` is no longer given. */
   setOptions(options: ViewOptions): void;
   /** The entry for neutral input events. */
@@ -239,6 +244,8 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     return timeline.timeModel.ticks({ ...range, zoom, minTickPx: Math.max(minTickPx, spread), minLabelPx });
   });
 
+  const offScreen = atom<ReadonlySet<string | undefined>>(new Set());
+
   const visibleItems = new Map<string | undefined, Readable<readonly string[]>>();
 
   return {
@@ -251,7 +258,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
         ids = computed(
           () => {
             const range = renderWindow.get();
-            if (!range) {
+            if (!range || offScreen.get().has(trackId)) {
               return [];
             }
             // Read for the dependency: the index holds the same Items, but is not state.
@@ -277,6 +284,19 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       checkNotNegative('The width of a View', px);
       if (px !== width.get()) {
         width.set(px);
+      }
+    },
+    setTrackOnScreen(trackId, onScreen) {
+      const current = offScreen.get();
+      const wasOnScreen = !current.has(trackId);
+      if (wasOnScreen !== onScreen) {
+        const next = new Set(current);
+        if (onScreen) {
+          next.delete(trackId);
+        } else {
+          next.add(trackId);
+        }
+        offScreen.set(next);
       }
     },
     setOptions(next) {
