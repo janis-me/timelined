@@ -120,6 +120,7 @@ function Editor(): ReactNode {
     <>
       <ViewControls view={view} />
       <Timeline.Root className="timeline" view={view} itemComponents={itemComponents}>
+        <Timeline.Ruler />
         <Timeline.Tracks>
           {({ track, level }) => (
             <Timeline.Track>
