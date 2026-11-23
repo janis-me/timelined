@@ -142,3 +142,9 @@ body {
   height: 60vh;
   overflow-y: auto;
 }
+
+/* The Item that the keys act on. */
+[data-timelined="item"]:focus-visible {
+  outline: 2px solid light-dark(#111, #fff);
+  outline-offset: -2px;
+}

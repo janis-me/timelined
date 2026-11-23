@@ -154,7 +154,8 @@ export function Basics(): ReactNode {
       <p>
         Click an Item to select it. Click the empty part of a lane to clear the Selection. Scroll sideways over a lane
         or drag with the middle button to pan, and pinch or hold Ctrl and scroll to zoom. Click or drag on the ruler to
-        move the playhead.
+        move the playhead. With the focus on an Item, the arrow keys go to its neighbours, Enter adds it to the
+        Selection or takes it out, Delete removes the selected Items, and Space plays and pauses.
       </p>
       <Timeline.Provider items={items} onItemsChange={setItems} defaultTracks={tracks}>
         <Toolbar />
