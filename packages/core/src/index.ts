@@ -9,5 +9,5 @@ export { frames, milliseconds } from './time-model';
 export type { CommandFunctions, Commands, TimelineEvents, TimelineInstance, TimelineOptions } from './timeline';
 export { createTimeline } from './timeline';
 export type { RecordsDiff, Transaction, TransactionWriter } from './transaction';
-export type { ItemGeometry, View, ViewOptions, Viewport } from './view';
+export type { ItemGeometry, TimeRange, View, ViewOptions, Viewport } from './view';
 export { createView } from './view';

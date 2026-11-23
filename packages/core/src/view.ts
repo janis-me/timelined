@@ -23,6 +23,8 @@ export interface ViewOptions {
   onViewportChange?: ((viewport: Viewport) => void) | undefined;
   defaultStart?: number | undefined;
   defaultZoom?: number | undefined;
+  /** How far the window reaches past the visible times on each side, in widths of the content area. 1 without it. */
+  overscan?: number | undefined;
   /** The smallest distance between two ticks, in px. 8 without it. */
   minTickPx?: number | undefined;
   /** The smallest distance between two major ticks, which have a label, in px. 64 without it. */
@@ -31,6 +33,11 @@ export interface ViewOptions {
   minZoom?: number | undefined;
   /** In px per time unit. Without it the zoom has no upper limit. */
   maxZoom?: number | undefined;
+}
+
+export interface TimeRange {
+  start: number;
+  end: number;
 }
 
 export interface ItemGeometry {
@@ -47,7 +54,13 @@ export interface View {
     readonly viewport: Readable<Viewport>;
     /** The width of the content area in px. 0 until it is measured. */
     readonly width: Readable<number>;
-    /** The ticks of the visible times, in time order. Empty until the width is measured. */
+    /**
+     * The times that Items and ticks are rendered for: the visible times and, on each side, the overscan.
+     * It changes only when the visible times leave it or their length changes, so a pan inside it changes no list.
+     * `null` until the width is measured.
+     */
+    readonly window: Readable<TimeRange | null>;
+    /** The ticks of the window, in time order. Empty until the width is measured. */
     readonly ticks: Readable<readonly Tick[]>;
   };
   /** The px of a time from the left edge of the Viewport, rounded to a whole px. */
@@ -57,7 +70,7 @@ export interface View {
   zoomBy(factor: number, anchor?: number): void;
   /** Moves the Viewport by `px`. A positive value moves it to later times. */
   panBy(px: number): void;
-  /** The ids of the Items to render for a Track, in time order. `undefined` asks for the Items without a Track. */
+  /** The ids of the Items of a Track that lie in the window, in time order. `undefined` asks for the Items without a Track. */
   visibleItems(trackId: string | undefined): Readable<readonly string[]>;
   setWidth(px: number): void;
   /** Sets the given options and keeps the others. An option set to `undefined` is no longer given. */
@@ -112,34 +125,57 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   // State, so that the ticks follow a change of these options.
   const tickDistances = atom({ minTickPx: options.minTickPx ?? 8, minLabelPx: options.minLabelPx ?? 64 });
 
-  const ticks = computed((): readonly Tick[] => {
+  // Kept between runs of the computed below, which returns it again while the visible times are inside it.
+  let last: { range: TimeRange; span: number } | null = null;
+
+  const renderWindow = computed((): TimeRange | null => {
     const { start, zoom } = viewport.get();
-    const end = start + width.get() / zoom;
-    return end === start
-      ? []
-      : timeline.timeModel.ticks({
-          start,
-          end,
-          zoom,
-          ...tickDistances.get(),
-        });
+    const span = width.get() / zoom;
+    if (span === 0) {
+      last = null;
+      return null;
+    }
+    const inside = last && start >= last.range.start && start + span <= last.range.end;
+    if (!(last && inside && last.span === span)) {
+      const slack = span * (options.overscan ?? 1);
+      last = { range: { start: start - slack, end: start + span + slack }, span };
+    }
+    return last.range;
+  });
+
+  // Its own value, so the ticks are not computed again on a pan.
+  const currentZoom = computed(() => viewport.get().zoom);
+
+  const ticks = computed((): readonly Tick[] => {
+    const range = renderWindow.get();
+    return range ? timeline.timeModel.ticks({ ...range, zoom: currentZoom.get(), ...tickDistances.get() }) : [];
   });
 
   const visibleItems = new Map<string | undefined, Readable<readonly string[]>>();
 
   return {
     timeline,
-    state: { viewport, width, ticks },
+    state: { viewport, width, window: renderWindow, ticks },
     visibleItems(trackId) {
       let ids = visibleItems.get(trackId);
       if (!ids) {
         // A list with the same ids stays the same array, so what renders it does not render again.
         ids = computed(
-          () =>
-            [...timeline.state.items.get().values()]
-              .filter(item => item.trackId === trackId)
+          () => {
+            const range = renderWindow.get();
+            if (!range) {
+              return [];
+            }
+            return [...timeline.state.items.get().values()]
+              .filter(
+                item =>
+                  item.trackId === trackId &&
+                  item.start <= range.end &&
+                  item.start + (item.duration ?? 0) >= range.start,
+              )
               .sort((a, b) => a.start - b.start)
-              .map(item => item.id),
+              .map(item => item.id);
+          },
           (current, next) => current.length === next.length && current.every((id, index) => id === next[index]),
         );
         visibleItems.set(trackId, ids);
