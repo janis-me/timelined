@@ -44,6 +44,9 @@ export interface View {
   input(event: ViewInput): void;
 }
 
+/** 100 px of a wheel, one notch of most mice, doubles or halves the zoom. */
+const ZOOM_PER_WHEEL_PX = 0.01;
+
 export function createView(timeline: TimelineInstance, options: ViewOptions = {}): View {
   function limited(zoom: number): number {
     return Math.min(Math.max(zoom, options.minZoom ?? 0), options.maxZoom ?? Number.POSITIVE_INFINITY);
@@ -55,6 +58,21 @@ export function createView(timeline: TimelineInstance, options: ViewOptions = {}
   function edge(time: number): number {
     const { start, zoom } = viewport.get();
     return Math.round((time - start) * zoom);
+  }
+
+  function zoomBy(factor: number, anchor = 0): void {
+    const { start, zoom } = viewport.get();
+    const next = limited(zoom * factor);
+    if (next !== zoom) {
+      viewport.set({ start: start + anchor / zoom - anchor / next, zoom: next });
+    }
+  }
+
+  function panBy(px: number): void {
+    const { start, zoom } = viewport.get();
+    if (px !== 0) {
+      viewport.set({ start: start + px / zoom, zoom });
+    }
   }
 
   const visibleItems = new Map<string | undefined, Readable<readonly string[]>>();
@@ -82,22 +100,15 @@ export function createView(timeline: TimelineInstance, options: ViewOptions = {}
       const x = edge(item.start);
       return { x, width: item.duration === undefined ? 0 : edge(item.start + item.duration) - x };
     },
-    zoomBy(factor, anchor = 0) {
-      const { start, zoom } = viewport.get();
-      const next = limited(zoom * factor);
-      if (next !== zoom) {
-        viewport.set({ start: start + anchor / zoom - anchor / next, zoom: next });
-      }
-    },
-    panBy(px) {
-      const { start, zoom } = viewport.get();
-      if (px !== 0) {
-        viewport.set({ start: start + px / zoom, zoom });
-      }
-    },
-    input({ target }) {
-      if (target.kind === 'item') {
-        timeline.commands.select({ ids: [target.id] });
+    zoomBy,
+    panBy,
+    input(event) {
+      if (event.type === 'pan') {
+        panBy(event.px);
+      } else if (event.type === 'zoom') {
+        zoomBy(2 ** (-event.delta * ZOOM_PER_WHEEL_PX), event.x);
+      } else if (event.target.kind === 'item') {
+        timeline.commands.select({ ids: [event.target.id] });
       } else {
         timeline.commands.clearSelection();
       }
