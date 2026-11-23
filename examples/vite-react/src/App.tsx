@@ -141,7 +141,7 @@ export function App(): ReactNode {
       <h1>timelined</h1>
       <p>
         Click an Item to select it. Click the empty part of a lane to clear the Selection. Scroll sideways over a lane
-        to pan, and pinch or hold Ctrl and scroll to zoom.
+        or drag with the middle button to pan, and pinch or hold Ctrl and scroll to zoom.
       </p>
       <Timeline.Provider items={items} onItemsChange={setItems} defaultTracks={tracks}>
         <Toolbar />
