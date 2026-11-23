@@ -72,3 +72,9 @@ body {
 .marker {
   background: light-dark(#ffe9a8, #6b5310);
 }
+
+/* As in an editor, where the Timeline scrolls inside its own area and not with the page. */
+.panel {
+  height: 60vh;
+  overflow-y: auto;
+}
