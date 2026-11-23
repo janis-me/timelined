@@ -43,7 +43,8 @@
   [data-timelined="track-lane"] {
     grid-column: 2;
     position: relative;
-    overflow: hidden;
+    /* Not `hidden`: the browser would scroll the lane sideways to an Item that gets the focus. */
+    overflow: clip;
     /* Time runs left to right in every locale. */
     direction: ltr;
   }
@@ -52,7 +53,7 @@
   [data-timelined="ruler"] {
     position: relative;
     margin-inline-start: var(--tl-header-column, 0px);
-    overflow: hidden;
+    overflow: clip;
   }
 
   /* The DOM package moves a tick with `transform`, measured from the left edge of the content element of the Ruler. */
