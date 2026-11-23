@@ -78,6 +78,17 @@ describe('a click on an Item', () => {
   });
 });
 
+describe('a click on an Item that no longer exists', () => {
+  it('changes nothing', () => {
+    const timeline = timelineWithTracks();
+    timeline.commands.focus({ id: 'intro' });
+
+    createView(timeline).input({ type: 'click', target: { kind: 'item', id: 'gone' }, x: 0 });
+
+    expect(focusedId(timeline)).toBe('intro');
+  });
+});
+
 describe('a click on the empty part of a lane', () => {
   it('leaves the Focus where it is', () => {
     const timeline = timelineWithTracks();
@@ -134,6 +145,46 @@ describe('focusNext', () => {
     timeline.commands.focusNext({ direction: 'down' });
 
     expect(focusedId(timeline)).toBe('sting');
+  });
+
+  it('goes down to the Item that covers its start, also when another Item starts closer', () => {
+    // `scene` then starts at 1400. `theme` covers that time, from 0 to 1500, and `near` starts closer, at 1600.
+    const timeline = timelineWithTracks();
+    timeline.transact(tx => tx.addItem({ id: 'near', trackId: 'music', start: 1600, duration: 100 }));
+    timeline.transact(tx => tx.updateItem('scene', { start: 1400 }));
+    timeline.commands.focus({ id: 'scene' });
+
+    timeline.commands.focusNext({ direction: 'down' });
+
+    expect(focusedId(timeline)).toBe('theme');
+  });
+
+  it('stays on the first Item of the Track for the direction previous', () => {
+    const timeline = timelineWithTracks();
+    timeline.commands.focus({ id: 'intro' });
+
+    timeline.commands.focusNext({ direction: 'previous' });
+
+    expect(focusedId(timeline)).toBe('intro');
+  });
+
+  it('stays where it is for up or down when its Item is on a Track that is not visible', () => {
+    const timeline = timelineWithTracks();
+    timeline.transact(tx => tx.addItem({ id: 'lost', trackId: 'missing', start: 0, duration: 100 }));
+    timeline.commands.focus({ id: 'lost' });
+
+    timeline.commands.focusNext({ direction: 'down' });
+
+    expect(focusedId(timeline)).toBe('lost');
+  });
+
+  it('moves the Focus also with select set to false', () => {
+    const timeline = timelineWithTracks();
+    timeline.commands.focus({ id: 'intro' });
+
+    timeline.commands.focusNext({ direction: 'next', select: false });
+
+    expect(focusedId(timeline)).toBe('scene');
   });
 
   it('goes up over a Track without Items', () => {
@@ -203,5 +254,23 @@ describe('the visible Items of a Track', () => {
     timeline.commands.focus({ id: 'scene' });
 
     expect(view.visibleItems('video').get()).toEqual(['scene']);
+  });
+});
+
+describe('the visible Items of a Track with two Items that start together', () => {
+  it('keep the order of their ids when one of them is there only because it has the Focus', () => {
+    // The window starts at 50, after the end of `a`.
+    const timeline = createTimeline({
+      defaultItems: [
+        { id: 'b', start: 0, duration: 100 },
+        { id: 'a', start: 0, duration: 10 },
+      ],
+    });
+    const view = createView(timeline, { defaultViewport: { start: 50, zoom: 1 }, overscan: 0 });
+    view.setWidth(100);
+
+    timeline.commands.focus({ id: 'a' });
+
+    expect(view.visibleItems(undefined).get()).toEqual(['a', 'b']);
   });
 });
