@@ -18,6 +18,13 @@ export interface ViewDom {
    */
   trackLane(trackId: string | undefined, element: HTMLElement): Cleanup;
   item(id: string, element: HTMLElement): Cleanup;
+  /** The time scale. A click on it moves the Clock to the time under the pointer. */
+  ruler(element: HTMLElement): Cleanup;
+  /**
+   * The line at the current time. It is outside every content element, so its place is measured from the left edge
+   * of the Viewport, and it is marked with `data-hidden` when its time is not visible.
+   */
+  playhead(element: HTMLElement): Cleanup;
   /**
    * An element around positioned elements: the Items of a lane, or the ticks of a Ruler.
    * A pan moves it, so the elements inside it are not written.
@@ -87,6 +94,18 @@ export function createViewDom(view: View): ViewDom {
         writer.item(id, element);
       }
       return register(registry.items, id, { element }, () => registry.itemIds.delete(element));
+    },
+
+    ruler(element) {
+      return register(registry.rulers, element, {});
+    },
+
+    playhead(element) {
+      const cleanup = register(registry.playheads, element, {});
+      if (activeRoot) {
+        writer.playheads();
+      }
+      return cleanup;
     },
 
     content(element) {

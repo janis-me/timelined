@@ -34,7 +34,8 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
       }
     }),
     listen(root, 'pointerdown', event => {
-      if (drag || event.button !== MIDDLE_BUTTON || !hitOf(registry, root, event.target)) {
+      const hit = hitOf(registry, root, event.target);
+      if (drag || event.button !== MIDDLE_BUTTON || !hit || hit.target.kind === 'ruler') {
         return;
       }
       // Some browsers start to scroll the page with the middle button.

@@ -7,10 +7,20 @@ export interface Registry {
   readonly lanes: Map<Element, { trackId: string | undefined }>;
   readonly ticks: Map<HTMLElement, { time: number }>;
   readonly contents: Map<HTMLElement, object>;
+  readonly rulers: Map<Element, object>;
+  readonly playheads: Map<HTMLElement, object>;
 }
 
 export function createRegistry(): Registry {
-  return { items: new Map(), itemIds: new WeakMap(), lanes: new Map(), ticks: new Map(), contents: new Map() };
+  return {
+    items: new Map(),
+    itemIds: new WeakMap(),
+    lanes: new Map(),
+    ticks: new Map(),
+    contents: new Map(),
+    rulers: new Map(),
+    playheads: new Map(),
+  };
 }
 
 /**
@@ -44,8 +54,12 @@ export interface Hit {
   area: Element;
 }
 
-/** What a node inside a registered lane hit, or `null` for a node outside every lane or inside a control. */
+/** What a node hit, or `null` for a node outside every lane and Ruler, or inside a control. */
 export function hitOf(registry: Registry, root: HTMLElement, node: EventTarget | null): Hit | null {
+  const ruler = closestIn(registry.rulers, root, node);
+  if (ruler) {
+    return node instanceof Element && node.closest(CONTROLS) ? null : { target: { kind: 'ruler' }, area: ruler };
+  }
   const lane = laneOf(registry, root, node);
   for (let element = node instanceof Element ? node : null; lane && element && element !== lane; ) {
     const id = registry.itemIds.get(element);
