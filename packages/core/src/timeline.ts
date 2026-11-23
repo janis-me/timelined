@@ -164,22 +164,26 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const tracks = atom(byId(options.tracks ?? options.defaultTracks ?? []));
   const timeModel = options.timeModel ?? milliseconds();
   const clock = options.clock ?? createClock();
-  const now = (): number => timeModel.fromSeconds(clock.now());
+  // Seconds and back is not exact: 1001 ms would come back as 1000.9999999999999. A millionth of a unit is.
+  const now = (): number => Math.round(timeModel.fromSeconds(clock.now()) * 1e6) / 1e6;
   const time = atom(now());
   const playing = atom(clock.playing);
   let timer: unknown = null;
-  clock.subscribe(() => {
-    batch(() => {
-      time.set(now());
-      playing.set(clock.playing);
-    });
+  const followClock = (): void => {
+    // The timer first, so that a subscriber of the state that throws does not leave it running or missing.
     if (clock.playing && timer === null) {
       timer = setInterval(() => time.set(now()), TIME_STATE_MS);
     } else if (!clock.playing && timer !== null) {
       clearInterval(timer);
       timer = null;
     }
-  });
+    batch(() => {
+      time.set(now());
+      playing.set(clock.playing);
+    });
+  };
+  clock.subscribe(followClock);
+  followClock();
 
   const rangeIndex = createRangeIndex<TItem>();
   rangeIndex.reset(items.get().values());
