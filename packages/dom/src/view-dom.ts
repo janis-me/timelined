@@ -39,6 +39,10 @@ const CONTROLS =
 
 const LINE_PX = 16;
 
+const MIDDLE_BUTTON = 1;
+/** The bit of the middle button in `buttons`. */
+const MIDDLE_BUTTON_DOWN = 4;
+
 export function createViewDom(view: View): ViewDom {
   const { selection } = view.timeline.state;
   const items = new Map<string, { element: HTMLElement }>();
@@ -156,6 +160,41 @@ export function createViewDom(view: View): ViewDom {
     };
     root.addEventListener('wheel', onWheel, { passive: false });
 
+    // A drag with the middle button pans. `x` is the last position of its pointer.
+    let drag: { pointerId: number; x: number } | null = null;
+    const onPointerDown = (event: PointerEvent): void => {
+      if (drag || event.button !== MIDDLE_BUTTON || !targetOf(root, event.target)) {
+        return;
+      }
+      // Some browsers start to scroll the page with the middle button.
+      event.preventDefault();
+      drag = { pointerId: event.pointerId, x: event.clientX };
+      root.setPointerCapture(event.pointerId);
+    };
+    const onPointerMove = (event: PointerEvent): void => {
+      if (event.pointerId !== drag?.pointerId) {
+        return;
+      }
+      // The release can be missed, for example when the capture failed and it happened outside the root.
+      if ((event.buttons & MIDDLE_BUTTON_DOWN) === 0) {
+        drag = null;
+        return;
+      }
+      pan += drag.x - event.clientX;
+      drag.x = event.clientX;
+      frame ??= requestAnimationFrame(flush);
+    };
+    const endDrag = (event: PointerEvent): void => {
+      if (event.pointerId === drag?.pointerId) {
+        drag = null;
+      }
+    };
+    root.addEventListener('pointerdown', onPointerDown);
+    root.addEventListener('pointermove', onPointerMove);
+    root.addEventListener('pointerup', endDrag);
+    root.addEventListener('pointercancel', endDrag);
+    root.addEventListener('lostpointercapture', endDrag);
+
     // Every lane is as wide as the content area, so each of them can report the width.
     // A lane that is hidden or not in the document has no width and is skipped.
     sizes = new ResizeObserver(entries => {
@@ -188,6 +227,14 @@ export function createViewDom(view: View): ViewDom {
     return () => {
       root.removeEventListener('click', onClick);
       root.removeEventListener('wheel', onWheel);
+      root.removeEventListener('pointerdown', onPointerDown);
+      root.removeEventListener('pointermove', onPointerMove);
+      root.removeEventListener('pointerup', endDrag);
+      root.removeEventListener('pointercancel', endDrag);
+      root.removeEventListener('lostpointercapture', endDrag);
+      if (drag) {
+        root.releasePointerCapture(drag.pointerId);
+      }
       sizes?.disconnect();
       sizes = null;
       if (frame !== null) {
