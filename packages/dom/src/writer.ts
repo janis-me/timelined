@@ -37,6 +37,11 @@ export function createWriter(view: View, registry: Registry): Writer {
     const selected = timeline.state.selection.get().ids.includes(id);
     setAttribute(element, 'data-selected', selected ? '' : null);
     setAttribute(element, 'aria-selected', String(selected));
+    const focusedId = timeline.state.focus.get()?.id;
+    setAttribute(element, 'data-focused', focusedId === id ? '' : null);
+    // One Item element is a stop of the Tab key: the one with the Focus, or else the first that registered.
+    const tabStop = focusedId === undefined ? registry.items.keys().next().value === id : focusedId === id;
+    setAttribute(element, 'tabindex', tabStop ? '0' : '-1');
   }
 
   function writeGeometry(id: string, element: HTMLElement): void {
@@ -97,6 +102,7 @@ export function createWriter(view: View, registry: Registry): Writer {
     start() {
       const subscriptions = [
         timeline.state.selection.subscribe(forItems(writeState)),
+        timeline.state.focus.subscribe(forItems(writeState)),
         timeline.state.items.subscribe(forItems(writeGeometry)),
         view.state.layout.subscribe(forItems(writeGeometry)),
         view.state.layout.subscribe(writeTicks),
