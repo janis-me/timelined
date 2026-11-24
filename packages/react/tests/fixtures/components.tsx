@@ -146,8 +146,8 @@ export function ZoomControl(): ReactNode {
 }
 
 /**
- * A Root that gets its View through the `view` prop. Outside the Root, the button "Zoom in" doubles the zoom
- * and the output shows it.
+ * A Root with a Ruler that gets its View through the `view` prop. Outside the Root, "Zoom in" doubles the zoom,
+ * "Pan" pans by 50 px and the output shows the zoom.
  */
 export function RootWithOwnView({ items }: { items: AnyItem[] }): ReactNode {
   const timeline = useCreateTimeline({ defaultItems: items });
@@ -159,7 +159,11 @@ export function RootWithOwnView({ items }: { items: AnyItem[] }): ReactNode {
       <button type="button" onClick={() => view.zoomBy(2)}>
         Zoom in
       </button>
+      <button type="button" onClick={() => view.panBy(50)}>
+        Pan
+      </button>
       <Timeline.Root view={view}>
+        <Timeline.Ruler />
         <Timeline.Tracks />
       </Timeline.Root>
     </>

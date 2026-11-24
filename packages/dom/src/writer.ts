@@ -23,6 +23,7 @@ function setStyle(element: HTMLElement, name: 'transform' | 'width', value: stri
 export interface Writer {
   item(id: string, element: HTMLElement): void;
   tick(time: number, element: HTMLElement): void;
+  content(element: HTMLElement): void;
   /** Writes every registered element now, and again when what it shows changes. */
   start(): Cleanup;
 }
@@ -48,7 +49,11 @@ export function createWriter(view: View, registry: Registry): Writer {
   }
 
   function writeTick(time: number, element: HTMLElement): void {
-    setStyle(element, 'transform', `translateX(${view.timeToPx(time)}px)`);
+    setStyle(element, 'transform', `translateX(${view.timeToLayoutPx(time)}px)`);
+  }
+
+  function writeOffset(element: HTMLElement): void {
+    setStyle(element, 'transform', `translateX(${view.state.offset.get()}px)`);
   }
 
   const forItems = (write: (id: string, element: HTMLElement) => void) => (): void => {
@@ -62,22 +67,31 @@ export function createWriter(view: View, registry: Registry): Writer {
     }
   };
 
+  const writeOffsets = (): void => {
+    for (const element of registry.contents.keys()) {
+      writeOffset(element);
+    }
+  };
+
   return {
     item(id, element) {
       writeState(id, element);
       writeGeometry(id, element);
     },
     tick: writeTick,
+    content: writeOffset,
     start() {
       const subscriptions = [
         timeline.state.selection.subscribe(forItems(writeState)),
         timeline.state.items.subscribe(forItems(writeGeometry)),
-        view.state.viewport.subscribe(forItems(writeGeometry)),
-        view.state.viewport.subscribe(writeTicks),
+        view.state.layout.subscribe(forItems(writeGeometry)),
+        view.state.layout.subscribe(writeTicks),
+        view.state.offset.subscribe(writeOffsets),
       ];
       forItems(writeState)();
       forItems(writeGeometry)();
       writeTicks();
+      writeOffsets();
       return () => {
         for (const unsubscribe of subscriptions) {
           unsubscribe();

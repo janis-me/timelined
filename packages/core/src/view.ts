@@ -44,8 +44,15 @@ export interface TimeRange {
   end: number;
 }
 
+/** What positions are measured from. It changes when the zoom changes, and when a pan took the Viewport far from the origin. */
+export interface Layout {
+  /** The time at 0 px. */
+  origin: number;
+  zoom: number;
+}
+
 export interface ItemGeometry {
-  /** Px from the left edge of the Viewport. */
+  /** Px from the origin of the layout. */
   x: number;
   /** 0 for a Point. */
   width: number;
@@ -56,6 +63,13 @@ export interface View {
   readonly timeline: TimelineInstance;
   readonly state: {
     readonly viewport: Readable<Viewport>;
+    /**
+     * Positions are measured from the origin of the layout and not from the Viewport, so a pan changes none of them:
+     * it only changes the offset.
+     */
+    readonly layout: Readable<Layout>;
+    /** The px from the left edge of the Viewport to the origin of the layout. What holds positioned content is moved by it. */
+    readonly offset: Readable<number>;
     /** The width of the content area in px. 0 until it is measured. */
     readonly width: Readable<number>;
     /**
@@ -67,8 +81,11 @@ export interface View {
     /** The ticks of the window, in time order. Empty until the width is measured. */
     readonly ticks: Readable<readonly Tick[]>;
   };
-  /** The px of a time from the left edge of the Viewport, rounded to a whole px. */
+  /** The px of a time from the left edge of the Viewport: where it is on screen. A whole px, the same one an Item at that time is drawn at. */
   timeToPx(time: number): number;
+  /** The px of a time from the origin of the layout, for an element inside a content element. A pan does not change it. */
+  timeToLayoutPx(time: number): number;
+  /** The place of an Item inside a content element, in px from the origin of the layout. Use `timeToPx` for a place on screen. */
   geometry(item: AnyItem): ItemGeometry;
   /** Multiplies the zoom by `factor`. The time at `anchor`, in px from the left edge, stays where it is. */
   zoomBy(factor: number, anchor?: number): void;
@@ -85,6 +102,9 @@ export interface View {
 
 /** 100 px of a wheel, one notch of most mice, doubles or halves the zoom. */
 const ZOOM_PER_WHEEL_PX = 0.01;
+
+/** Browsers lose precision with very large px values, so the origin moves before an offset grows past this. */
+const MAX_OFFSET_PX = 50_000;
 
 function checkOptions(options: ViewOptions): void {
   if (options.defaultViewport?.start !== undefined) {
@@ -144,10 +164,27 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     options.onViewportChange?.(next);
   }
 
-  function timeToPx(time: number): number {
-    checkFinite('The time of timeToPx', time);
+  // Kept between runs of the computed below, which returns it again while it still fits.
+  let lastLayout: Layout = { origin: viewport.get().start, zoom: viewport.get().zoom };
+
+  const layout = computed((): Layout => {
     const { start, zoom } = viewport.get();
-    return Math.round((time - start) * zoom);
+    if (lastLayout.zoom !== zoom || Math.abs((start - lastLayout.origin) * zoom) > MAX_OFFSET_PX) {
+      lastLayout = { origin: start, zoom };
+    }
+    return lastLayout;
+  });
+
+  const offset = computed(() => {
+    const { origin, zoom } = layout.get();
+    // Adding 0 turns -0 into 0.
+    return Math.round((origin - viewport.get().start) * zoom) + 0;
+  });
+
+  function timeToLayoutPx(time: number): number {
+    checkFinite('The time to convert to px', time);
+    const { origin, zoom } = layout.get();
+    return Math.round((time - origin) * zoom);
   }
 
   function zoomBy(factor: number, anchor = 0): void {
@@ -202,7 +239,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   return {
     timeline,
-    state: { viewport, width, window: renderWindow, ticks },
+    state: { viewport, layout, offset, width, window: renderWindow, ticks },
     visibleItems(trackId) {
       let ids = visibleItems.get(trackId);
       if (!ids) {
@@ -223,11 +260,12 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       }
       return ids;
     },
-    timeToPx,
+    timeToPx: time => timeToLayoutPx(time) + offset.get(),
+    timeToLayoutPx,
     // Each edge is rounded on its own and the width is the difference, so Items that touch in time share an edge.
     geometry(item) {
-      const x = timeToPx(item.start);
-      return { x, width: item.duration === undefined ? 0 : timeToPx(item.start + item.duration) - x };
+      const x = timeToLayoutPx(item.start);
+      return { x, width: item.duration === undefined ? 0 : timeToLayoutPx(item.start + item.duration) - x };
     },
     zoomBy,
     panBy,

@@ -22,12 +22,12 @@ function nextFrame(): Promise<void> {
 // Item b starts at 2000 and lasts 1000. At 0.1 px per time unit it is at 200 px and 100 px wide.
 describe('a horizontal wheel over a lane', () => {
   it('pans by its px in the next frame', async () => {
-    const { lane, b } = mountRegistered();
+    const { lane, content } = mountRegistered();
 
     wheel(lane, { deltaX: 50 });
     await nextFrame();
 
-    expect(b.style.transform).toBe('translateX(150px)');
+    expect(content.style.transform).toBe('translateX(-50px)');
   });
 
   it('is cancelled, so the browser does not go back or forward in the history', () => {
@@ -37,27 +37,27 @@ describe('a horizontal wheel over a lane', () => {
   });
 
   it('pans by 16 px per line when it is measured in lines', async () => {
-    const { lane, b } = mountRegistered();
+    const { lane, content } = mountRegistered();
 
     wheel(lane, { deltaX: 2, deltaMode: WheelEvent.DOM_DELTA_LINE });
     await nextFrame();
 
-    expect(b.style.transform).toBe('translateX(168px)');
+    expect(content.style.transform).toBe('translateX(-32px)');
   });
 
   it('pans when it is over an Item element', async () => {
-    const { a, b } = mountRegistered();
+    const { a, content } = mountRegistered();
 
     wheel(a, { deltaX: 50 });
     await nextFrame();
 
-    expect(b.style.transform).toBe('translateX(150px)');
+    expect(content.style.transform).toBe('translateX(-50px)');
   });
 });
 
 describe('several wheel events in one frame', () => {
   it('change the Viewport once, by their sum', async () => {
-    const { view, lane, b } = mountRegistered();
+    const { view, lane, content } = mountRegistered();
     const listener = vi.fn();
     view.state.viewport.subscribe(listener);
 
@@ -66,28 +66,28 @@ describe('several wheel events in one frame', () => {
     await nextFrame();
 
     expect(listener).toHaveBeenCalledOnce();
-    expect(b.style.transform).toBe('translateX(150px)');
+    expect(content.style.transform).toBe('translateX(-50px)');
   });
 });
 
 describe('a vertical wheel over a lane', () => {
   it('is left to the browser', async () => {
-    const { lane, b } = mountRegistered();
+    const { lane, content } = mountRegistered();
 
     const event = wheel(lane, { deltaY: 50 });
     await nextFrame();
 
     expect(event.defaultPrevented).toBe(false);
-    expect(b.style.transform).toBe('translateX(200px)');
+    expect(content.style.transform).toBe('translateX(0px)');
   });
 
   it('pans by its px when Shift is held', async () => {
-    const { lane, b } = mountRegistered();
+    const { lane, content } = mountRegistered();
 
     wheel(lane, { deltaY: 50, shiftKey: true });
     await nextFrame();
 
-    expect(b.style.transform).toBe('translateX(150px)');
+    expect(content.style.transform).toBe('translateX(-50px)');
   });
 });
 
@@ -101,6 +101,18 @@ describe('a wheel with Ctrl over a lane, as a pinch on a trackpad sends it', () 
 
     expect(b.style.transform).toBe('translateX(300px)');
     expect(b.style.width).toBe('200px');
+  });
+
+  it('zooms around the pointer after a pan', async () => {
+    // After the pan the Viewport starts at 500, so the time 1500 is under the pointer and stays there:
+    // the Viewport then starts at 1000, and Item b is 200 px after it.
+    const { view, lane, b } = mountRegistered();
+    view.panBy(50);
+
+    wheel(lane, { deltaY: -100, ctrlKey: true });
+    await nextFrame();
+
+    expect(b.style.transform).toBe('translateX(200px)');
   });
 
   it('is cancelled, so the browser does not zoom the page', () => {
@@ -127,12 +139,12 @@ describe('several wheels with Ctrl in one frame', () => {
 
 describe('a wheel with Ctrl that is only horizontal', () => {
   it('pans', async () => {
-    const { lane, b } = mountRegistered();
+    const { lane, b, content } = mountRegistered();
 
     wheel(lane, { deltaX: 50, ctrlKey: true });
     await nextFrame();
 
-    expect(b.style.transform).toBe('translateX(150px)');
+    expect(content.style.transform).toBe('translateX(-50px)');
     expect(b.style.width).toBe('100px');
   });
 });
@@ -150,13 +162,13 @@ describe('a wheel with the Meta key over a lane', () => {
 
 describe('a horizontal wheel outside every registered lane', () => {
   it('is left to the browser', async () => {
-    const { button, b } = mountRegistered();
+    const { button, content } = mountRegistered();
 
     const event = wheel(button, { deltaX: 50 });
     await nextFrame();
 
     expect(event.defaultPrevented).toBe(false);
-    expect(b.style.transform).toBe('translateX(200px)');
+    expect(content.style.transform).toBe('translateX(0px)');
   });
 });
 
@@ -179,13 +191,13 @@ describe('the cleanup of the root', () => {
   });
 
   it('drops a wheel that waits for the next frame', async () => {
-    const { dom, root, lane, b } = mountRegistered();
+    const { dom, root, lane, content } = mountRegistered();
     const stop = dom.root(root);
 
     wheel(lane, { deltaX: 50 });
     stop();
     await nextFrame();
 
-    expect(b.style.transform).toBe('translateX(200px)');
+    expect(content.style.transform).toBe('translateX(0px)');
   });
 });
