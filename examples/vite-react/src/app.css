@@ -83,6 +83,60 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.nav {
+  display: flex;
+  gap: 1rem;
+  margin-block-end: 1rem;
+  padding-block-end: 0.75rem;
+  border-block-end: 1px solid light-dark(#e4e4e4, #333);
+}
+
+.nav a[aria-current="page"] {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pages {
+  line-height: 1.8;
+}
+
+.title {
+  background: light-dark(#e6dcfa, #3d2f63);
+}
+
+.audio {
+  background: light-dark(#d5f0df, #1f4a33);
+}
+
+.chapter button {
+  font: inherit;
+}
+
+.tall [data-timelined="track"] {
+  height: 96px;
+}
+
+/* The waveform is behind the label and as large as the region. */
+.region {
+  padding: 0;
+  overflow: hidden;
+}
+
+.region svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: light-dark(#5b7bb5, #8fb0ea);
+}
+
+.region-label {
+  position: relative;
+  align-self: flex-start;
+  padding: 0.15rem 0.4rem;
+  font-size: 0.75rem;
+}
+
 /* As in an editor, where the Timeline scrolls inside its own area and not with the page. */
 .panel {
   height: 60vh;
