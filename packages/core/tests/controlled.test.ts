@@ -55,6 +55,19 @@ describe('controlled Items', () => {
     expect(onItemsChange.mock.lastCall?.[0]).toEqual([a, d]);
   });
 
+  it('are reported without an earlier Transaction that the owner left unanswered, once the code that made it is done', async () => {
+    const onItemsChange = vi.fn<(items: AnyItem[], transaction: Transaction) => void>();
+    const timeline = createTimeline<AnyItem>({ items: [a], onItemsChange });
+    const c = { id: 'c', start: 5000 };
+    const d = { id: 'd', start: 6000 };
+
+    timeline.transact(tx => tx.addItem(c));
+    await Promise.resolve();
+    timeline.transact(tx => tx.addItem(d));
+
+    expect(onItemsChange.mock.lastCall?.[0]).toEqual([a, d]);
+  });
+
   it('keep an earlier Transaction that the owner did not answer when another option is set', () => {
     const onItemsChange = vi.fn<(items: AnyItem[], transaction: Transaction) => void>();
     const timeline = createTimeline<AnyItem>({ items: [a], onItemsChange });

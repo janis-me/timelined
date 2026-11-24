@@ -17,8 +17,9 @@ export type CommandFunctions = {
  * It is reported to the change callback, and the owner passes the next value back with `setOptions`.
  * With only a default value, a Transaction changes the value and the change callback is still called.
  *
- * A Transaction builds on the value that was last reported, until the owner passes a value, changed or not.
- * So an owner can store the reported value, even when two Transactions happen before it passes one back.
+ * Transactions that follow each other without a pause, such as two in one event, build on the value that was
+ * last reported, so an owner can store the reported value. A Transaction after the owner passed a value, changed or not,
+ * builds on that value. So does one after a pause in which the owner passed none: it rejected the change.
  *
  * `undefined` means the same as a missing option.
  */
@@ -160,9 +161,14 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
 
   let draft: Draft<TItem> | null = null;
 
-  // What the owner of controlled records was last told, until it passes records again.
+  // What the owner of controlled records was last told. Kept until it passes records again, and at most
+  // until the code that made the change is done: an owner that has not answered by then has rejected it.
   let reportedItems: ReadonlyMap<string, TItem> | null = null;
   let reportedTracks: ReadonlyMap<string, AnyTrack> | null = null;
+  const forgetReported = (): void => {
+    reportedItems = null;
+    reportedTracks = null;
+  };
 
   return {
     state: { items, tracks, visibleTracks, selection },
@@ -192,6 +198,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       }
       if (tracksChanged && options.tracks !== undefined) {
         reportedTracks = nextTracks;
+      }
+      if (reportedItems || reportedTracks) {
+        void Promise.resolve().then(forgetReported);
       }
       batch(() => {
         if (itemsChanged && options.items === undefined) {

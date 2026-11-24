@@ -76,6 +76,17 @@ describe('a controlled Viewport', () => {
     expect(onViewportChange).toHaveBeenLastCalledWith({ start: 500, zoom: 0.25 });
   });
 
+  it('is reported without an earlier change that the owner left unanswered, once the code that made it is done', async () => {
+    const onViewportChange = vi.fn<(viewport: Viewport) => void>();
+    const view = createView(createTimeline(), { viewport: controlled, onViewportChange });
+
+    view.panBy(100);
+    await Promise.resolve();
+    view.zoomBy(2);
+
+    expect(onViewportChange).toHaveBeenLastCalledWith({ start: 500, zoom: 0.25 });
+  });
+
   it('becomes uncontrolled when the option is set to undefined, and keeps its value', () => {
     const view = createView(createTimeline(), { viewport: controlled });
 

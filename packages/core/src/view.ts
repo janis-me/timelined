@@ -14,7 +14,8 @@ export interface Viewport {
  * The Viewport is controlled when `viewport` is given: a pan or zoom then changes nothing itself.
  * It is reported to `onViewportChange`, and the owner passes the next Viewport back with `setOptions`.
  * Without it, a pan or zoom changes the Viewport and `onViewportChange` is still called.
- * A pan or zoom builds on the Viewport that was last reported, until the owner passes a Viewport, changed or not.
+ * Changes that follow each other without a pause, such as a pan and a zoom in one frame, build on the Viewport that was
+ * last reported. A change after the owner passed a Viewport, changed or not, or after a pause, builds on the Viewport of the owner.
  *
  * `undefined` means the same as a missing option.
  */
@@ -69,14 +70,19 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     options.viewport ?? { start: options.defaultStart ?? 0, zoom: limited(options.defaultZoom ?? 0.1) },
   );
 
-  // What the owner of a controlled Viewport was last told, until it passes a Viewport again.
+  // What the owner of a controlled Viewport was last told. Kept until it passes a Viewport again, and at most
+  // until the code that made the change is done: an owner that has not answered by then has rejected it.
   let reported: Viewport | null = null;
+  const forgetReported = (): void => {
+    reported = null;
+  };
 
   function change(next: Viewport): void {
     if (options.viewport === undefined) {
       viewport.set(next);
     } else {
       reported = next;
+      void Promise.resolve().then(forgetReported);
     }
     options.onViewportChange?.(next);
   }
