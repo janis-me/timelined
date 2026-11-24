@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ControlledEditor, Editor } from './fixtures/components';
+import { ControlledEditor, ControlledHookEditor, Editor } from './fixtures/components';
 import { click, itemElements, render } from './fixtures/render';
 
 const items = [
@@ -93,6 +93,16 @@ describe('with controlled Items', () => {
     );
 
     await click(button(container, 'Release'));
+    await click(changeButton(container));
+
+    expect(itemElements(container)[0]?.style.transform).toBe('translateX(50px)');
+  });
+
+  it('an Item of a Timeline from useCreateTimeline moves when the owner passes the change back', async () => {
+    const container = await render(
+      <ControlledHookEditor items={items} write={tx => tx.updateItem('a', { start: 500 })} />,
+    );
+
     await click(changeButton(container));
 
     expect(itemElements(container)[0]?.style.transform).toBe('translateX(50px)');

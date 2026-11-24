@@ -201,3 +201,40 @@ export function RootWithSwappedView(): ReactNode {
     </>
   );
 }
+
+/** A Timeline from `useCreateTimeline` whose Items are controlled. The owner passes a change back. */
+export function ControlledHookEditor({
+  items: initialItems,
+  write,
+}: {
+  items: AnyItem[];
+  write: (tx: TransactionWriter) => void;
+}): ReactNode {
+  const [items, setItems] = useState(initialItems);
+  const timeline = useCreateTimeline({ items, onItemsChange: setItems });
+  return (
+    <Timeline.Provider timeline={timeline}>
+      <ChangeButton write={write} />
+      <Timeline.Root>
+        <Timeline.Tracks />
+      </Timeline.Root>
+    </Timeline.Provider>
+  );
+}
+
+/** A Root with a View from `useCreateView`. The button "Limit" renders again with a maximum zoom of 0.75 for that View. */
+export function OwnViewWithLaterLimit(): ReactNode {
+  const [maxZoom, setMaxZoom] = useState<number>();
+  const timeline = useCreateTimeline();
+  const view = useCreateView(timeline, { defaultZoom: 0.5, maxZoom });
+  return (
+    <>
+      <button type="button" onClick={() => setMaxZoom(0.75)}>
+        Limit
+      </button>
+      <Timeline.Root view={view}>
+        <ZoomControl />
+      </Timeline.Root>
+    </>
+  );
+}

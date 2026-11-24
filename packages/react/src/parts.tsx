@@ -18,11 +18,10 @@ import {
   useCallback,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import { type ItemComponent, ItemContext, TimelineContext, ViewContext, VisibleTrackContext } from './context';
-import { useItems, useTimeline, useValue } from './hooks';
+import { useItems, useSetOptions, useTimeline, useValue } from './hooks';
 
 type DivProps = Omit<ComponentProps<'div'>, 'ref'>;
 
@@ -42,14 +41,7 @@ export type ProviderProps = { children?: ReactNode } & (
 /** Creates the Timeline for everything below it from its options, or provides the one from `timeline`. Renders no element. */
 export function Provider({ children, timeline: external, ...options }: ProviderProps): ReactNode {
   const [own] = useState(() => (external ? null : createTimeline(options)));
-  // After every render, so the Timeline has the controlled values and callbacks of this render.
-  // A prop that is gone is set to undefined, because `setOptions` keeps what it is not given.
-  const previous = useRef<TimelineOptions>({});
-  useLayoutEffect(() => {
-    const dropped = Object.keys(previous.current).filter(key => !(key in options));
-    own?.setOptions({ ...Object.fromEntries(dropped.map(key => [key, undefined])), ...options });
-    previous.current = options;
-  });
+  useSetOptions(own, options);
   return <TimelineContext value={external ?? own}>{children}</TimelineContext>;
 }
 

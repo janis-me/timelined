@@ -2,6 +2,7 @@ import { Timeline } from '@timelined/react';
 import { describe, expect, it } from 'vitest';
 import {
   ControlledViewportRoot,
+  OwnViewWithLaterLimit,
   RootWithLaterLimit,
   RootWithOwnView,
   RootWithSwappedView,
@@ -94,6 +95,17 @@ function button(container: HTMLElement, label: string): HTMLElement {
 describe('a zoom limit that Timeline.Root gets in a later render', () => {
   it('stops the zoom of its View', async () => {
     const container = await render(<RootWithLaterLimit />);
+    await click(button(container, 'Limit'));
+
+    await click(button(container, 'Zoom in'));
+
+    expect(container.querySelector('output')?.textContent).toBe('0.75');
+  });
+});
+
+describe('a zoom limit that useCreateView gets in a later render', () => {
+  it('stops the zoom of its View', async () => {
+    const container = await render(<OwnViewWithLaterLimit />);
     await click(button(container, 'Limit'));
 
     await click(button(container, 'Zoom in'));

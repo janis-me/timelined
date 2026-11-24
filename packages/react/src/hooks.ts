@@ -10,7 +10,7 @@ import {
   type ViewOptions,
   type Viewport,
 } from '@timelined/core';
-import { use, useCallback, useState, useSyncExternalStore } from 'react';
+import { use, useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { TimelineContext, ViewContext } from './context';
 
 export function useValue<T>(readable: Readable<T>): T {
@@ -36,17 +36,38 @@ export function useTimeline(): TimelineInstance {
   return timeline;
 }
 
-/** A Timeline that lives as long as the component. The options are read once. */
+/**
+ * Sets the options of every render after it, so the target has the controlled values and callbacks of that render.
+ * An option that is gone is set to undefined, because `setOptions` keeps what it is not given.
+ */
+export function useSetOptions<TOptions extends object>(
+  target: { setOptions(options: TOptions): void } | null,
+  options: TOptions,
+): void {
+  const previous = useRef<object>({});
+  useLayoutEffect(() => {
+    const dropped = Object.keys(previous.current).filter(key => !(key in options));
+    target?.setOptions({ ...Object.fromEntries(dropped.map(key => [key, undefined])), ...options });
+    previous.current = options;
+  });
+}
+
+/** A Timeline that lives as long as the component. It gets the options of every render. */
 export function useCreateTimeline<TItem extends AnyItem = AnyItem>(
-  options?: TimelineOptions<TItem>,
+  options: TimelineOptions<TItem> = {},
 ): TimelineInstance<TItem> {
   const [timeline] = useState(() => createTimeline(options));
+  useSetOptions(timeline, options);
   return timeline;
 }
 
-/** A View that lives as long as the component, for `Timeline.Root` and for components outside it. The Timeline and the options are read once. */
-export function useCreateView(timeline: TimelineInstance, options?: ViewOptions): View {
+/**
+ * A View that lives as long as the component, for `Timeline.Root` and for components outside it.
+ * It gets the options of every render. The Timeline is read once.
+ */
+export function useCreateView(timeline: TimelineInstance, options: ViewOptions = {}): View {
   const [view] = useState(() => createView(timeline, options));
+  useSetOptions(view, options);
   return view;
 }
 
