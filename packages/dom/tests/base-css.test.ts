@@ -52,6 +52,25 @@ describe('with base.css', () => {
     expect(itemBox.width).toBe(100);
     expect(itemBox.height).toBe(40);
   });
+
+  it('a Playhead that is far after the visible times does not make the page wider', () => {
+    const timeline = createTimeline();
+    const view = createView(timeline);
+    const dom = createViewDom(view);
+    const root = part('root');
+    const playhead = part('playhead');
+    playhead.style.width = '2px';
+    root.style.cssText = 'width: 400px; height: 40px';
+    root.append(playhead);
+    document.body.replaceChildren(root);
+    dom.playhead(playhead);
+    dom.root(root);
+    view.setWidth(400);
+
+    timeline.commands.seek({ time: 1_000_000 });
+
+    expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
+  });
 });
 
 function trackWithHeader(header: boolean): { root: HTMLElement; lane: HTMLElement } {
