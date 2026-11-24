@@ -7,7 +7,7 @@ export interface Registry {
   readonly lanes: Map<Element, { trackId: string | undefined }>;
   readonly ticks: Map<HTMLElement, { time: number }>;
   readonly contents: Map<HTMLElement, object>;
-  readonly rulers: Map<Element, object>;
+  readonly rulers: Map<Element, { seekOnDrag: boolean }>;
   readonly playheads: Map<HTMLElement, object>;
 }
 

@@ -244,13 +244,15 @@ export function Item(divProps: DivProps): ReactNode {
 export interface RulerProps extends Omit<DivProps, 'children'> {
   /** Has to render a `Tick`, which is what positions itself at the time of the tick. */
   children?: (tick: TickData) => ReactNode;
+  /** Whether a drag on the Ruler moves the Clock with the pointer. True without it. A click always moves it. */
+  seekOnDrag?: boolean | undefined;
 }
 
-/** The time scale. A click on it moves the Clock there. Hidden from assistive technology, which gets times from the Items. */
-export function Ruler({ children, ...divProps }: RulerProps): ReactNode {
+/** The time scale. A click or a drag on it moves the Clock there. Hidden from assistive technology, which gets times from the Items. */
+export function Ruler({ children, seekOnDrag, ...divProps }: RulerProps): ReactNode {
   const { dom } = useViewContext('Ruler');
   const ticks = useTicks();
-  const ref = useCallback((element: HTMLDivElement) => dom.ruler(element), [dom]);
+  const ref = useCallback((element: HTMLDivElement) => dom.ruler(element, { seekOnDrag }), [dom, seekOnDrag]);
   const contentRef = useCallback((element: HTMLDivElement) => dom.content(element), [dom]);
   return (
     <div aria-hidden="true" {...divProps} data-timelined="ruler" ref={ref}>

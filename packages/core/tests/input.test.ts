@@ -102,3 +102,47 @@ describe('pxToTime', () => {
     expect(() => view.pxToTime(Number.NaN)).toThrow(expect.objectContaining({ code: 'invalid-argument' }));
   });
 });
+
+describe('a drag on the Ruler', () => {
+  // 100 px at 0.125 px per time unit are 800 time units.
+  function setup() {
+    const timeline = createTimeline();
+    const view = createView(timeline, { defaultViewport: { zoom: 0.125 } });
+    return { timeline, view };
+  }
+
+  it('moves the Clock to the time under the pointer when it starts', () => {
+    const { timeline, view } = setup();
+
+    const started = view.input({ type: 'dragStart', target: { kind: 'ruler' }, x: 100 });
+
+    expect([started, timeline.now()]).toEqual([true, 800]);
+  });
+
+  it('moves the Clock with the pointer', () => {
+    const { timeline, view } = setup();
+    view.input({ type: 'dragStart', target: { kind: 'ruler' }, x: 100 });
+
+    view.input({ type: 'dragMove', x: 200 });
+
+    expect(timeline.now()).toBe(1600);
+  });
+
+  it('is over after its end: a later move does nothing', () => {
+    const { timeline, view } = setup();
+    view.input({ type: 'dragStart', target: { kind: 'ruler' }, x: 100 });
+    view.input({ type: 'dragEnd', cancelled: false });
+
+    const moved = view.input({ type: 'dragMove', x: 200 });
+
+    expect([moved, timeline.now()]).toEqual([false, 800]);
+  });
+});
+
+describe('a drag on the empty part of a lane', () => {
+  it('does not start', () => {
+    const view = createView(createTimeline());
+
+    expect(view.input({ type: 'dragStart', target: { kind: 'empty' }, x: 100 })).toBe(false);
+  });
+});
