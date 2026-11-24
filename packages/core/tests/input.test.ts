@@ -114,26 +114,26 @@ describe('a drag on the Ruler', () => {
   it('moves the Clock to the time under the pointer when it starts', () => {
     const { timeline, view } = setup();
 
-    const started = view.input({ type: 'dragStart', target: { kind: 'ruler' }, x: 100 });
+    const started = view.input({ type: 'dragStart', target: { kind: 'ruler' }, x: 100, trackIndex: null });
 
     expect([started, timeline.now()]).toEqual([true, 800]);
   });
 
   it('moves the Clock with the pointer', () => {
     const { timeline, view } = setup();
-    view.input({ type: 'dragStart', target: { kind: 'ruler' }, x: 100 });
+    view.input({ type: 'dragStart', target: { kind: 'ruler' }, x: 100, trackIndex: null });
 
-    view.input({ type: 'dragMove', x: 200 });
+    view.input({ type: 'dragMove', x: 200, trackIndex: null });
 
     expect(timeline.now()).toBe(1600);
   });
 
   it('is over after its end: a later move does nothing', () => {
     const { timeline, view } = setup();
-    view.input({ type: 'dragStart', target: { kind: 'ruler' }, x: 100 });
+    view.input({ type: 'dragStart', target: { kind: 'ruler' }, x: 100, trackIndex: null });
     view.input({ type: 'dragEnd', cancelled: false });
 
-    const moved = view.input({ type: 'dragMove', x: 200 });
+    const moved = view.input({ type: 'dragMove', x: 200, trackIndex: null });
 
     expect([moved, timeline.now()]).toEqual([false, 800]);
   });
@@ -143,6 +143,6 @@ describe('a drag on the empty part of a lane', () => {
   it('does not start', () => {
     const view = createView(createTimeline());
 
-    expect(view.input({ type: 'dragStart', target: { kind: 'empty' }, x: 100 })).toBe(false);
+    expect(view.input({ type: 'dragStart', target: { kind: 'empty' }, x: 100, trackIndex: null })).toBe(false);
   });
 });

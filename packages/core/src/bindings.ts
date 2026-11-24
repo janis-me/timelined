@@ -40,6 +40,7 @@ export const defaultBindings: readonly Binding[] = [
   { key: 'Delete', command: 'remove' },
   { key: 'Backspace', command: 'remove' },
   { key: 'Space', command: 'togglePlay' },
+  { key: 'Escape', command: 'cancel' },
 ];
 
 function matches(binding: Binding, press: KeyPress): boolean {

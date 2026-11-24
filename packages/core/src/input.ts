@@ -8,15 +8,17 @@ export type Target = { kind: 'item'; id: string } | { kind: 'ruler' } | { kind: 
  * A positive `px` of a pan moves the Viewport to later times.
  * The `x` of a click is where the pointer was, in px from the left edge of the Viewport. A click on the Ruler moves the Clock
  * to the time there.
- * A drag starts where the pointer went down, and its `x` is in px from the left edge of the Viewport. `dragStart` returns
- * whether a drag started: the moves and the end are for that drag. A drag on the Ruler moves the Clock with the pointer,
- * from its start on. A drag that ends cancelled leaves what it has not changed yet as it is.
+ * A drag starts where the pointer went down. Its `x` is in px from the left edge of the Viewport, and its `trackIndex` is the index
+ * of the Track under the pointer, or `null` when it is over none. `dragStart` returns whether a drag started: the moves
+ * and the end are for that drag. A drag on the Ruler moves the Clock with the pointer, from its start on. A drag on an Item
+ * selects it, unless it is selected already, and is a Gesture that moves the selected Items: it commits when the drag ends,
+ * and changes nothing when the drag ends cancelled.
  * The `delta` of a zoom is in px of a wheel, and a negative value zooms in. Its `x` is in px from the left edge of the Viewport.
  */
 export type ViewInput =
   | { type: 'click'; target: Target; x: number }
-  | { type: 'dragStart'; target: Target; x: number }
-  | { type: 'dragMove'; x: number }
+  | { type: 'dragStart'; target: Target; x: number; trackIndex: number | null }
+  | { type: 'dragMove'; x: number; trackIndex: number | null }
   | { type: 'dragEnd'; cancelled: boolean }
   | { type: 'pan'; px: number }
   | { type: 'zoom'; delta: number; x: number }
