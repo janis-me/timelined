@@ -1,3 +1,4 @@
+import { findBinding } from './bindings';
 import { checkAboveZero, checkAtMost, checkFinite, checkNotNegative, checkPositive } from './check';
 import { createReported } from './controlled';
 import type { ViewInput } from './input';
@@ -104,7 +105,7 @@ export interface View {
   setTrackOnScreen(trackId: string | undefined, onScreen: boolean): void;
   /** Sets the given options and keeps the others. An option set to `undefined` is no longer given. */
   setOptions(options: ViewOptions): void;
-  /** The entry for neutral input events. Returns whether the input did something. */
+  /** The entry for neutral input events. Returns whether the input did something, which is false for a key without a Binding. */
   input(event: ViewInput): boolean;
 }
 
@@ -206,6 +207,18 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     return start + px / zoom;
   }
 
+  /** Pans so that the start of an Item is in the visible times, a quarter of the width from the left edge. */
+  function reveal(id: string): void {
+    const item = timeline.getItem(id);
+    const visibleWidth = width.get();
+    if (item && visibleWidth > 0) {
+      const x = timeToLayoutPx(item.start) + offset.get();
+      if (x < 0 || x > visibleWidth) {
+        panBy(x - visibleWidth / 4);
+      }
+    }
+  }
+
   function zoomBy(factor: number, anchor = 0): void {
     checkPositive('The factor of a zoom', factor);
     checkFinite('The anchor of a zoom', anchor);
@@ -289,7 +302,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   const visibleItems = new Map<string | undefined, Readable<readonly string[]>>();
 
-  return {
+  const view: View = {
     timeline,
     state: { viewport, layout, offset, width, window: renderWindow, ticks },
     visibleItems(trackId) {
@@ -368,6 +381,19 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       }
     },
     input(event) {
+      if (event.type === 'key') {
+        const binding = findBinding(timeline.getBindings(), event);
+        if (!binding) {
+          return false;
+        }
+        const focusBefore = timeline.state.focus.get();
+        const handled = timeline.run(binding, view);
+        const focus = timeline.state.focus.get();
+        if (focus && focus !== focusBefore) {
+          reveal(focus.id);
+        }
+        return handled;
+      }
       if (event.type === 'dragStart' || event.type === 'dragMove' || event.type === 'dragEnd') {
         return dragInput(event);
       }
@@ -392,4 +418,5 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       return true;
     },
   };
+  return view;
 }
