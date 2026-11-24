@@ -6,6 +6,12 @@ import type { View } from './view';
 export interface BaselineCommands {
   select: { ids: readonly string[] };
   clearSelection: undefined;
+  /** Selects every Item. */
+  selectAll: undefined;
+  /** Adds the Item with the Focus to the Selection, or takes it out when it is selected. */
+  toggleSelection: undefined;
+  /** Removes the selected Items, in one Transaction. */
+  remove: undefined;
   /** Moves the Focus to an Item. The Selection stays as it is. */
   focus: { id: string };
   /**

@@ -1,3 +1,5 @@
+import type { KeyPress } from './bindings';
+
 /** What an input event hit. */
 export type Target = { kind: 'item'; id: string } | { kind: 'ruler' } | { kind: 'empty' };
 
@@ -17,4 +19,5 @@ export type ViewInput =
   | { type: 'dragMove'; x: number }
   | { type: 'dragEnd'; cancelled: boolean }
   | { type: 'pan'; px: number }
-  | { type: 'zoom'; delta: number; x: number };
+  | { type: 'zoom'; delta: number; x: number }
+  | ({ type: 'key' } & KeyPress);

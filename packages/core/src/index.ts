@@ -1,4 +1,6 @@
 export { applyDiffToArray } from './apply-diff';
+export type { Binding, KeyPress } from './bindings';
+export { defaultBindings } from './bindings';
 export type { Clock } from './clock';
 export { createClock } from './clock';
 export type { CommandCall, CommandContext, CommandDef, CommandDefs, CommandFunctions, Commands } from './commands';
