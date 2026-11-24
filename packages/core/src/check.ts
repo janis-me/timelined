@@ -29,6 +29,12 @@ export function checkPositiveInteger(name: string, value: number): void {
   }
 }
 
+export function checkInteger(name: string, value: number): void {
+  if (!Number.isInteger(value)) {
+    fail(name, 'a whole number', value);
+  }
+}
+
 export function checkAtMost(name: string, value: number, limitName: string, limit: number): void {
   if (value > limit) {
     fail(name, `at most ${limitName} (${limit})`, value);
