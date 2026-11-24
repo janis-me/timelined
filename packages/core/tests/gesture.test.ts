@@ -14,7 +14,8 @@ function setup() {
     ],
     defaultSelection: { kind: 'item', ids: ['a'] },
   });
-  const view = createView(timeline, { defaultViewport: { zoom: 1 } });
+  // Without snapping: these are about the pointer alone.
+  const view = createView(timeline, { defaultViewport: { zoom: 1 }, snap: false });
   view.setWidth(1000);
   const transactions: Transaction[] = [];
   timeline.on('transaction', transaction => transactions.push(transaction));

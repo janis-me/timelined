@@ -3,7 +3,8 @@ import { checkAboveZero, checkAtMost, checkFinite, checkNotNegative, checkPositi
 import { createReported } from './controlled';
 import type { Target, ViewInput } from './input';
 import { atom, batch, computed, type Readable } from './reactive';
-import type { AnyItem } from './records';
+import type { AnyItem, GestureChange } from './records';
+import { type Snap, snapped } from './snapping';
 import type { Tick } from './time-model';
 import type { TimelineInstance } from './timeline';
 
@@ -38,6 +39,10 @@ export interface ViewOptions {
   minZoom?: number | undefined;
   /** In px per time unit. Without it the zoom has no upper limit. */
   maxZoom?: number | undefined;
+  /** Whether a drag snaps to the times of the snap sources of the Timeline. True without it. */
+  snap?: boolean | undefined;
+  /** How close on screen an edge that moves has to come to a time to snap to it, in px. 8 without it. */
+  snapPx?: number | undefined;
 }
 
 export interface TimeRange {
@@ -82,6 +87,11 @@ export interface View {
     readonly window: Readable<TimeRange | null>;
     /** The ticks of the window, in time order. Empty until the width is measured. */
     readonly ticks: Readable<readonly Tick[]>;
+    /**
+     * Where the drag in progress snapped, and the key of the source that it snapped to, so a guide can look different
+     * for each source. `null` while it does not snap.
+     */
+    readonly snap: Readable<Snap | null>;
   };
   /** The px of a time from the left edge of the Viewport: where it is on screen. A whole px, the same one an Item at that time is drawn at. */
   timeToPx(time: number): number;
@@ -147,6 +157,9 @@ function checkOptions(options: ViewOptions): void {
   }
   if (options.overscan !== undefined) {
     checkNotNegative('overscan', options.overscan);
+  }
+  if (options.snapPx !== undefined) {
+    checkNotNegative('snapPx', options.snapPx);
   }
   if (options.viewport) {
     checkFinite('The start of the viewport', options.viewport.start);
@@ -346,11 +359,33 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     }
   }
 
+  const lastSnap = atom<Snap | null>(null);
+  // Only while there is a Gesture: the cancel Command ends it without an input of the View.
+  const snap = computed(() => (timeline.state.gesture.get() ? lastSnap.get() : null));
+
+  /** Changes the Gesture, snapped when the View snaps. The snap time counts only when the Constraints left it in reach. */
+  function changeGesture(next: GestureChange): void {
+    const current = timeline.state.gesture.get();
+    const all = timeline.state.items.get();
+    const items = current ? current.ids.flatMap(id => all.get(id) ?? []) : [];
+    const reach = (options.snapPx ?? 8) / currentZoom.get();
+    const result =
+      options.snap === false
+        ? { change: next, snap: null }
+        : snapped(timeline.getSnapSources(), next, reach, { timeline, view, items });
+    batch(() => {
+      timeline.setGesture(result.change);
+      const reached = timeline.state.gesture.get()?.delta === result.change.delta;
+      lastSnap.set(reached ? result.snap : null);
+    });
+  }
+
   /** A Gesture of the drag commits, or ends without a change when the drag was cancelled. */
   function endDrag(cancelled: boolean): void {
     const ended = drag;
     drag = null;
     pointer = null;
+    lastSnap.set(null);
     if (ended && ended.kind !== 'seek') {
       if (cancelled) {
         timeline.setGesture(null);
@@ -362,11 +397,13 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   function dragInput(event: Extract<ViewInput, { type: 'dragStart' | 'dragMove' | 'dragEnd' }>): boolean {
     if (event.type === 'dragStart') {
+      lastSnap.set(null);
       return startDrag(event);
     }
     // The Gesture can be over before the pointer is released: the cancel Command ends it.
     if (!drag || (drag.kind !== 'seek' && !timeline.state.gesture.get())) {
       drag = null;
+      lastSnap.set(null);
       return false;
     }
     if (event.type === 'dragEnd') {
@@ -377,13 +414,13 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     if (drag.kind === 'seek') {
       timeline.commands.seek({ time: pxToTime(event.x) });
     } else if (drag.kind === 'resize') {
-      timeline.setGesture({ kind: 'resize', edge: drag.edge, delta: Math.round(pxToTime(event.x) - drag.time) });
+      changeGesture({ kind: 'resize', edge: drag.edge, delta: Math.round(pxToTime(event.x) - drag.time) });
     } else {
       if (event.trackIndex !== null && drag.trackIndex !== null) {
         drag.trackDelta = event.trackIndex - drag.trackIndex;
       }
       const delta = Math.round(pxToTime(event.x) - drag.time);
-      timeline.setGesture({ kind: 'move', delta, trackDelta: drag.trackDelta });
+      changeGesture({ kind: 'move', delta, trackDelta: drag.trackDelta });
     }
     return true;
   }
@@ -416,7 +453,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   const view: View = {
     timeline,
-    state: { viewport, layout, offset, width, window: renderWindow, ticks },
+    state: { viewport, layout, offset, width, window: renderWindow, ticks, snap },
     visibleItems(trackId) {
       let ids = visibleItems.get(trackId);
       if (!ids) {

@@ -11,6 +11,7 @@ import { neighbourOf } from './focus';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
 import type { AnyItem, AnyTrack, Focus, Gesture, GestureChange, Selection, VisibleTrack } from './records';
+import { defaultSnapSources, type SnapSource } from './snapping';
 import { milliseconds, type TimeModel } from './time-model';
 import {
   createDraft,
@@ -60,6 +61,14 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
     | readonly Constraint<TItem>[]
     | ((defaults: readonly Constraint<TItem>[]) => readonly Constraint<TItem>[])
     | undefined;
+  /**
+   * What a drag snaps to. A list replaces `defaultSnapSources`. A function gets them and returns the list to use, which
+   * is the way to add to them or to remove one by its key. Whether a View snaps, and from how far, are options of the View.
+   */
+  snapSources?:
+    | readonly SnapSource<TItem>[]
+    | ((defaults: readonly SnapSource<TItem>[]) => readonly SnapSource<TItem>[])
+    | undefined;
   /** The authority on the current time. A Clock that counts real time without it. Read once, when the Timeline is created. */
   clock?: Clock | undefined;
   /** The unit of every time. `milliseconds()` without it. Read once, when the Timeline is created. */
@@ -100,6 +109,8 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
   readonly timeModel: TimeModel;
   /** The exact current time, in the unit of the TimeModel, with fractions. */
   now(): number;
+  /** The snap sources in use: the defaults, or what the `snapSources` option made of them. */
+  getSnapSources(): readonly SnapSource<TItem>[];
   /** The Bindings in use: the defaults, or what the `bindings` option made of them. */
   getBindings(): readonly Binding[];
   /**
@@ -321,6 +332,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   /** The Bindings in use, with the option they were made from, so a function is called once per option. */
   let bindings: { from: TimelineOptions<TItem>['bindings']; list: readonly Binding[] } | null = null;
   let constraints: { from: TimelineOptions<TItem>['constraints']; list: readonly Constraint<TItem>[] } | null = null;
+  let snapSources: { from: TimelineOptions<TItem>['snapSources']; list: readonly SnapSource<TItem>[] } | null = null;
 
   /** The change after the Constraints, for the selected Items. `null` when one of them rejected it. */
   function constrainedChange(change: GestureChange, group: readonly TItem[]): GestureChange | null {
@@ -527,6 +539,14 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     },
     timeModel,
     now,
+    getSnapSources() {
+      if (!snapSources || snapSources.from !== options.snapSources) {
+        const given = options.snapSources;
+        const list = typeof given === 'function' ? given(defaultSnapSources) : (given ?? defaultSnapSources);
+        snapSources = { from: given, list };
+      }
+      return snapSources.list;
+    },
     getBindings() {
       if (!bindings || bindings.from !== options.bindings) {
         const given = options.bindings;

@@ -12,6 +12,7 @@ import {
   useTimeline,
   useView,
   useViewport,
+  type View,
 } from '@timelined/react';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
@@ -304,4 +305,25 @@ export function Clips({ items }: { items: AnyItem[] }): ReactNode {
       </Timeline.Root>
     </Timeline.Provider>
   );
+}
+
+/** Gives the View of the Root above to the test. */
+export function ExposeView({ onView }: { onView: (view: View) => void }): ReactNode {
+  onView(useView());
+  return null;
+}
+
+/** Renders `children` with a value that the test can change later, through the setter that `onSet` gets. */
+export function WithState<T>({
+  initial,
+  onSet,
+  children,
+}: {
+  initial: T;
+  onSet: (set: (value: T) => void) => void;
+  children: (value: T) => ReactNode;
+}): ReactNode {
+  const [value, set] = useState(initial);
+  onSet(set);
+  return children(value);
 }
