@@ -88,6 +88,16 @@ body {
   background: light-dark(#e5484d, #ff6369);
 }
 
+[data-timelined="snap-guide"] {
+  width: 1px;
+  background: light-dark(#2f6fed, #4c8dff);
+}
+
+/* A snap to the grid moves the clip without a guide: the ticks of the Ruler show it already. */
+[data-timelined="snap-guide"][data-source="grid"] {
+  display: none;
+}
+
 [data-timelined="time"] {
   font-variant-numeric: tabular-nums;
 }

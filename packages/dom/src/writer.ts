@@ -26,6 +26,7 @@ export interface Writer {
   tick(time: number, element: HTMLElement): void;
   content(element: HTMLElement): void;
   playheads(): void;
+  snapGuides(): void;
   /** Writes every registered element now, and again when what it shows changes. */
   start(): Cleanup;
 }
@@ -86,6 +87,18 @@ export function createWriter(view: View, registry: Registry): Writer {
       setAttribute(element, 'data-hidden', x < 0 || x > width ? '' : null);
     }
   };
+  const writeSnapGuides = (): void => {
+    const snap = view.state.snap.get();
+    for (const element of registry.snapGuides.keys()) {
+      if (snap === null) {
+        setAttribute(element, 'data-hidden', '');
+      } else {
+        setStyle(element, 'transform', `translateX(${view.timeToPx(snap.time)}px)`);
+        setAttribute(element, 'data-source', snap.source);
+        setAttribute(element, 'data-hidden', null);
+      }
+    }
+  };
   const writeOffsets = (): void => {
     for (const element of registry.contents.keys()) {
       writeOffset(element);
@@ -100,6 +113,7 @@ export function createWriter(view: View, registry: Registry): Writer {
     tick: writeTick,
     content: writeOffset,
     playheads: writePlayheads,
+    snapGuides: writeSnapGuides,
     start() {
       const subscriptions = [
         timeline.state.selection.subscribe(forItems(writeState)),
@@ -114,12 +128,15 @@ export function createWriter(view: View, registry: Registry): Writer {
         view.state.width.subscribe(writePlayheads),
         timeline.state.time.subscribe(writePlayheads),
         writeWhilePlaying(timeline, writePlayheads),
+        view.state.snap.subscribe(writeSnapGuides),
+        view.state.viewport.subscribe(writeSnapGuides),
       ];
       forItems(writeState)();
       forItems(writeGeometry)();
       writeTicks();
       writeOffsets();
       writePlayheads();
+      writeSnapGuides();
       return () => {
         for (const unsubscribe of subscriptions) {
           unsubscribe();

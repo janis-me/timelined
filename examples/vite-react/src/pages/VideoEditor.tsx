@@ -12,7 +12,7 @@ import {
   useTimeline,
   type View,
 } from '@timelined/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 const FPS = 30;
 
@@ -76,6 +76,7 @@ const constraints = (defaults: readonly Constraint[]): Constraint[] => [
 function Transport({ view }: { view: View }): ReactNode {
   const timeline = useTimeline();
   const playing = usePlaying();
+  const [snap, setSnap] = useState(true);
   const { ids } = useSelection();
 
   const addTitle = (): void => {
@@ -122,6 +123,17 @@ function Transport({ view }: { view: View }): ReactNode {
       <button type="button" onClick={() => view.zoomBy(1.25)}>
         Zoom in
       </button>
+      <label>
+        <input
+          type="checkbox"
+          checked={snap}
+          onChange={event => {
+            setSnap(event.target.checked);
+            view.setOptions({ snap: event.target.checked });
+          }}
+        />
+        Snap
+      </label>
     </div>
   );
 }
@@ -142,7 +154,8 @@ export function VideoEditor(): ReactNode {
       <p>
         Times are frames at {FPS} frames per second. Zoom in until the ruler shows single frames. A click on the ruler
         moves the playhead, and a new title starts there. A drag on the edge of a clip resizes it: clips stay at least
-        half a second long, and nothing starts before the first frame.
+        half a second long, and nothing starts before the first frame. A drag snaps to the edges of other clips, the
+        playhead and the ruler&apos;s ticks; holding Cmd or Ctrl turns that around while it is held.
       </p>
       <Timeline.Provider timeline={timeline}>
         <Transport view={view} />
@@ -156,6 +169,7 @@ export function VideoEditor(): ReactNode {
               </Timeline.Track>
             )}
           </Timeline.Tracks>
+          <Timeline.SnapGuide />
           <Timeline.Playhead />
         </Timeline.Root>
       </Timeline.Provider>

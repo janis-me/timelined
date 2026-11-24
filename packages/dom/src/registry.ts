@@ -10,6 +10,7 @@ export interface Registry {
   readonly rulers: Map<Element, { seekOnDrag: boolean }>;
   readonly playheads: Map<HTMLElement, object>;
   readonly resizeHandles: Map<Element, { edge: 'start' | 'end' }>;
+  readonly snapGuides: Map<HTMLElement, object>;
 }
 
 export function createRegistry(): Registry {
@@ -22,6 +23,7 @@ export function createRegistry(): Registry {
     rulers: new Map(),
     playheads: new Map(),
     resizeHandles: new Map(),
+    snapGuides: new Map(),
   };
 }
 
