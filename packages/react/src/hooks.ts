@@ -14,13 +14,7 @@ import { use, useCallback, useLayoutEffect, useRef, useState, useSyncExternalSto
 import { TimelineContext, ViewContext } from './context';
 
 export function useValue<T>(readable: Readable<T>): T {
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      const subscription = readable.subscribe(onChange);
-      return () => subscription.unsubscribe();
-    },
-    [readable],
-  );
+  const subscribe = useCallback((onChange: () => void) => readable.subscribe(onChange), [readable]);
   return useSyncExternalStore(
     subscribe,
     () => readable.get(),

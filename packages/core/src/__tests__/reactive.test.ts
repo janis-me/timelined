@@ -34,9 +34,9 @@ describe('atom', () => {
   it('stops calling a subscriber after it unsubscribes', () => {
     const count = atom(1);
     const seen: number[] = [];
-    const subscription = count.subscribe(value => seen.push(value));
+    const unsubscribe = count.subscribe(value => seen.push(value));
 
-    subscription.unsubscribe();
+    unsubscribe();
     count.set(2);
 
     expect(seen).toEqual([]);

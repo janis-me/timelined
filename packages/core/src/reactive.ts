@@ -5,11 +5,19 @@ import { createAtom, batch as storeBatch } from '@tanstack/store';
 /** State that can be read now and observed for changes. */
 export interface Readable<T> {
   get(): T;
-  subscribe(listener: (value: T) => void): { unsubscribe(): void };
+  /** Returns the function that stops the listener. */
+  subscribe(listener: (value: T) => void): () => void;
 }
 
 interface Writable<T> extends Readable<T> {
   set(value: T): void;
+}
+
+function subscribeTo<T>(inner: { subscribe(listener: (value: T) => void): { unsubscribe(): void } }) {
+  return (listener: (value: T) => void): (() => void) => {
+    const subscription = inner.subscribe(listener);
+    return () => subscription.unsubscribe();
+  };
 }
 
 /** Runs `write`, and notifies subscribers only after it, so they see every change of it at once. */
@@ -25,7 +33,7 @@ export function computed<T>(derive: () => T, isEqual?: (current: T, next: T) => 
   const inner = createAtom(derive, isEqual ? { compare: isEqual } : undefined);
   return {
     get: () => inner.get(),
-    subscribe: listener => inner.subscribe(listener),
+    subscribe: subscribeTo(inner),
   };
 }
 
@@ -35,6 +43,6 @@ export function atom<T>(initial: T): Writable<T> {
   return {
     get: () => inner.get(),
     set: value => inner.set(() => value),
-    subscribe: listener => inner.subscribe(listener),
+    subscribe: subscribeTo(inner),
   };
 }

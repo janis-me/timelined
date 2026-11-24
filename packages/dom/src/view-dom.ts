@@ -159,8 +159,8 @@ export function createViewDom(view: View): ViewDom {
       if (frame !== null) {
         cancelAnimationFrame(frame);
       }
-      for (const subscription of subscriptions) {
-        subscription.unsubscribe();
+      for (const unsubscribe of subscriptions) {
+        unsubscribe();
       }
     };
   }
