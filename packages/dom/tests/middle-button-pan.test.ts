@@ -150,10 +150,26 @@ describe('a press of the middle button on a control of the app inside a lane', (
   });
 });
 
+describe('a move without the middle button during a drag with it', () => {
+  it('releases the pointer: the button went up while another one was held, so no release was sent', () => {
+    const { root, lane } = mountRegistered();
+    // The pointer of a test is not a real one, so the root never has its capture.
+    vi.spyOn(root, 'hasPointerCapture').mockReturnValue(true);
+    const release = vi.spyOn(root, 'releasePointerCapture');
+    pointer('pointerdown', lane, 100);
+
+    pointer('pointermove', lane, 60, { buttons: 1 });
+
+    expect(release).toHaveBeenCalledExactlyOnceWith(1);
+  });
+});
+
 describe('the cleanup of the root during a drag with the middle button', () => {
   it('releases the pointer', () => {
     const { dom, root, lane } = mountRegistered();
     const stop = dom.root(root);
+    // The pointer of a test is not a real one, so the root never has its capture.
+    vi.spyOn(root, 'hasPointerCapture').mockReturnValue(true);
     const release = vi.spyOn(root, 'releasePointerCapture');
     pointer('pointerdown', lane, 100);
 
