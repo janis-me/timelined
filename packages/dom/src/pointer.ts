@@ -1,7 +1,7 @@
 import type { View } from '@timelined/core';
 import { type Cleanup, listen } from './cleanup';
 import type { InputFrame } from './frame';
-import { hitOf, type Registry, xOf } from './registry';
+import { hitOf, type Registry, trackIndexAt, xOf } from './registry';
 
 const MAIN_BUTTON = 0;
 const MIDDLE_BUTTON = 1;
@@ -9,12 +9,12 @@ const MIDDLE_BUTTON = 1;
 const MAIN_BUTTON_DOWN = 1;
 const MIDDLE_BUTTON_DOWN = 4;
 
-/** What the pointer that is down does. `buttonDown` is the bit of its button, and `x` the last place of the pointer. */
+/** What the pointer that is down does. `buttonDown` is the bit of its button. */
 type Active =
-  /** The middle button pans. `x` is in px of the page. */
+  /** The middle button pans. `x` is the last place of the pointer. */
   | { kind: 'pan'; pointerId: number; buttonDown: number; x: number }
-  /** A drag that the View handles. `x` is in px from the left edge of `area`, or null when the View has seen it. */
-  | { kind: 'drag'; pointerId: number; buttonDown: number; area: Element; x: number | null };
+  /** A drag that the View handles. `moved` is the place of the pointer that the View has not seen yet. */
+  | { kind: 'drag'; pointerId: number; buttonDown: number; area: Element; moved: MouseEvent | null };
 
 /**
  * The clicks and the drags inside the root. One pointer is active at a time: a press while another one is down
@@ -23,10 +23,17 @@ type Active =
 export function listenForPointer(root: HTMLElement, view: View, registry: Registry, frame: InputFrame): Cleanup {
   let active: Active | null = null;
 
+  /** The place of a pointer for a drag: the px from the left edge of an area, and the Track it is over. */
+  const placeOf = (area: Element, event: MouseEvent): { x: number; trackIndex: number | null } => ({
+    x: event.clientX - area.getBoundingClientRect().left,
+    trackIndex: trackIndexAt(registry, view, event.clientY),
+  });
+
   const sendMove = (): void => {
-    if (active?.kind === 'drag' && active.x !== null) {
-      view.input({ type: 'dragMove', x: active.x });
-      active.x = null;
+    if (active?.kind === 'drag' && active.moved) {
+      const { moved } = active;
+      active.moved = null;
+      view.input({ type: 'dragMove', ...placeOf(active.area, moved) });
     }
   };
 
@@ -75,9 +82,9 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
         event.button === MAIN_BUTTON &&
         onRuler &&
         registry.rulers.get(hit.area)?.seekOnDrag &&
-        view.input({ type: 'dragStart', target: hit.target, x: xOf(hit, event) })
+        view.input({ type: 'dragStart', target: hit.target, ...placeOf(hit.area, event) })
       ) {
-        active = { kind: 'drag', pointerId, buttonDown: MAIN_BUTTON_DOWN, area: hit.area, x: null };
+        active = { kind: 'drag', pointerId, buttonDown: MAIN_BUTTON_DOWN, area: hit.area, moved: null };
       } else {
         return;
       }
@@ -95,7 +102,7 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
         frame.pan(active.x - event.clientX);
         active.x = event.clientX;
       } else {
-        active.x = event.clientX - active.area.getBoundingClientRect().left;
+        active.moved = event;
         frame.schedule(sendMove);
       }
     }),

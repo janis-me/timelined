@@ -32,6 +32,22 @@ export interface Selection {
   ids: readonly string[];
 }
 
+/**
+ * What a Gesture would change. A move takes the selected Items by `delta` in time and by `trackDelta` Tracks,
+ * as the `move` Command does.
+ */
+export interface GestureChange {
+  kind: 'move';
+  delta: number;
+  trackDelta: number;
+}
+
+/**
+ * What an input in progress, such as a drag, would change, with the Items it is about. It is shown as a Preview
+ * and changes no Item until it commits.
+ */
+export type Gesture = GestureChange & { ids: readonly string[] };
+
 /** The one thing that keys act on. It is separate from the Selection, which follows it by default. */
 export interface Focus {
   kind: 'item';

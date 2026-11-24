@@ -1,4 +1,4 @@
-import type { Target } from '@timelined/core';
+import type { Target, View } from '@timelined/core';
 
 /** The elements that the adapter registered. A value is one registration: see `register`. */
 export interface Registry {
@@ -73,6 +73,18 @@ export function hitOf(registry: Registry, root: HTMLElement, node: EventTarget |
     element = element.parentElement;
   }
   return lane ? { target: { kind: 'empty' }, area: lane } : null;
+}
+
+/** The index of the Track whose lane is at a height of the page, or `null` when the height is over no lane. */
+export function trackIndexAt(registry: Registry, view: View, clientY: number): number | null {
+  for (const [lane, { trackId }] of registry.lanes) {
+    const { top, bottom } = lane.getBoundingClientRect();
+    if (clientY >= top && clientY < bottom) {
+      const index = view.timeline.state.visibleTracks.get().findIndex(visibleTrack => visibleTrack.trackId === trackId);
+      return index === -1 ? null : index;
+    }
+  }
+  return null;
 }
 
 /** The px of a pointer from the left edge of the area of a hit. */

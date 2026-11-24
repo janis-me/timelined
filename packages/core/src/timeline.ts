@@ -9,7 +9,7 @@ import { neighbourOf } from './focus';
 import { limitedTrackDelta, moved } from './move';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
-import type { AnyItem, AnyTrack, Focus, Selection, VisibleTrack } from './records';
+import type { AnyItem, AnyTrack, Focus, Gesture, GestureChange, Selection, VisibleTrack } from './records';
 import { milliseconds, type TimeModel } from './time-model';
 import {
   createDraft,
@@ -73,6 +73,10 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
     readonly visibleTracks: Readable<readonly VisibleTrack[]>;
     readonly selection: Readable<Selection>;
     readonly focus: Readable<Focus | null>;
+    /** The Gesture in progress. It is not part of the Items, so the owner of controlled Items hears of it only when it commits. */
+    readonly gesture: Readable<Gesture | null>;
+    /** The Preview: each Item of the Gesture as the Gesture would leave it, by id. Empty without a Gesture. */
+    readonly previews: Readable<ReadonlyMap<string, TItem>>;
     /** The current time, updated ten times a second while playing. For text such as a timecode. `now()` is exact. */
     readonly time: Readable<number>;
     readonly playing: Readable<boolean>;
@@ -89,6 +93,17 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
   now(): number;
   /** The Bindings in use: the defaults, or what the `bindings` option made of them. */
   getBindings(): readonly Binding[];
+  /**
+   * Starts the Gesture, or changes the one in progress: what an input such as a drag would do to the selected Items.
+   * No Item changes until `commitGesture`. `null` ends the Gesture without a change, as the `cancel` Command does.
+   * There is no Gesture without a Selection, and a change of the Selection ends it.
+   */
+  setGesture(change: GestureChange | null): void;
+  /**
+   * Ends the Gesture and makes its change, in one Transaction. Returns it, or `null` when nothing changed.
+   * It writes the Items itself: a `move` Command of the app is not run for it.
+   */
+  commitGesture(): Transaction<TItem> | null;
   getItem(id: string): TItem | undefined;
   /** The Items of a Track that overlap a range of times, in time order. `undefined` asks for the Items without a Track. */
   queryRange(trackId: string | undefined, start: number, end: number): TItem[];
@@ -177,12 +192,28 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const visibleTracks = computed(() => toVisibleTracks(tracks.get()));
   const selection = atom<Selection>(options.defaultSelection ?? { kind: 'item', ids: [] });
   const focus = atom<Focus | null>(null);
+  const gesture = atom<Gesture | null>(null);
+  const previews = computed((): ReadonlyMap<string, TItem> => {
+    const current = gesture.get();
+    const all = items.get();
+    return new Map(
+      (current?.ids ?? []).flatMap(id => {
+        const item = all.get(id);
+        const change = item && current ? moved(visibleTracks.get(), item, current.delta, current.trackDelta) : null;
+        return item && change ? [[id, { ...item, ...change }]] : [];
+      }),
+    );
+  });
 
   // An equal Selection keeps its object, so nothing that reads it updates.
   function setSelection(next: Selection): void {
     const current = selection.get();
     if (current.kind !== next.kind || !sameIds(current.ids, next.ids)) {
-      selection.set(next);
+      batch(() => {
+        selection.set(next);
+        // A Gesture is about the selected Items.
+        gesture.set(null);
+      });
     }
   }
 
@@ -194,6 +225,22 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     if (focused && !all.has(focused.id)) {
       focus.set(null);
     }
+    if (gesture.get()?.ids.some(id => !all.has(id))) {
+      gesture.set(null);
+    }
+  }
+
+  function selectedItems(): TItem[] {
+    return selection.get().ids.flatMap(id => items.get().get(id) ?? []);
+  }
+
+  /** Moves the selected Items in one Transaction. The Track delta has to be limited already. */
+  function moveSelected(delta: number, trackDelta: number): Transaction<TItem> | null {
+    return timeline.transact(tx => {
+      for (const item of selectedItems()) {
+        tx.updateItem(item.id, moved(visibleTracks.get(), item, delta, trackDelta) as Partial<Omit<TItem, 'id'>>);
+      }
+    });
   }
 
   function setFocus(id: string): void {
@@ -273,20 +320,26 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       run(_, { delta = 0, trackDelta = 0 }) {
         checkFinite('The delta of a move', delta);
         checkInteger('The Track delta of a move', trackDelta);
-        const group = selection.get().ids.flatMap(id => items.get().get(id) ?? []);
+        const group = selectedItems();
         const limitedDelta = limitedTrackDelta(visibleTracks.get(), group, trackDelta);
-        if (delta !== 0 || limitedDelta !== 0) {
-          timeline.transact(tx => {
-            for (const item of group) {
-              tx.updateItem(
-                item.id,
-                moved(visibleTracks.get(), item, delta, limitedDelta) as Partial<Omit<TItem, 'id'>>,
-              );
-            }
-          });
-        }
+        batch(() => {
+          // A Gesture shows what its commit would do, and that is no longer true after its Items moved.
+          gesture.set(null);
+          if (delta !== 0 || limitedDelta !== 0) {
+            moveSelected(delta, limitedDelta);
+          }
+        });
         // With a Selection the key is taken also when the Items cannot move further, as an arrow key at the last Item is.
         return group.length > 0;
+      },
+    },
+    cancel: {
+      run() {
+        if (!gesture.get()) {
+          return false;
+        }
+        gesture.set(null);
+        return true;
       },
     },
     focus: {
@@ -326,7 +379,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const defs: Partial<CommandDefs<TItem>> = { ...baseline, ...options.commands };
 
   const timeline: TimelineInstance<TItem> = {
-    state: { items, tracks, visibleTracks, selection, focus, time, playing },
+    state: { items, tracks, visibleTracks, selection, focus, gesture, previews, time, playing },
     transact(write) {
       if (draft) {
         write(draft.writer);
@@ -429,6 +482,40 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     commands: Object.fromEntries(
       Object.keys(defs).map(command => [command, (args?: unknown) => timeline.run({ command, args } as CommandCall)]),
     ) as unknown as CommandFunctions,
+    setGesture(change) {
+      const group = selectedItems();
+      if (!change || group.length === 0) {
+        gesture.set(null);
+        return;
+      }
+      checkFinite('The delta of a Gesture', change.delta);
+      checkInteger('The Track delta of a Gesture', change.trackDelta);
+      const trackDelta = limitedTrackDelta(visibleTracks.get(), group, change.trackDelta);
+      const ids = group.map(item => item.id);
+      const current = gesture.get();
+      // An equal Gesture keeps its object, as an equal Selection does.
+      if (
+        !(current && sameIds(current.ids, ids)) ||
+        current.delta !== change.delta ||
+        current.trackDelta !== trackDelta
+      ) {
+        gesture.set({ kind: 'move', ids, delta: change.delta, trackDelta });
+      }
+    },
+    commitGesture() {
+      const current = gesture.get();
+      if (!current) {
+        return null;
+      }
+      let transaction: Transaction<TItem> | null = null;
+      batch(() => {
+        gesture.set(null);
+        if (current.delta !== 0 || current.trackDelta !== 0) {
+          transaction = moveSelected(current.delta, current.trackDelta);
+        }
+      });
+      return transaction;
+    },
     getItem: id => items.get().get(id),
   };
   return timeline;

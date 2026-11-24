@@ -15,9 +15,11 @@ export interface BaselineCommands {
   /**
    * Moves the selected Items, in one Transaction: by `delta` in time, in the unit of the TimeModel, and by `trackDelta`
    * Tracks, where a positive number is down. The Items move as a group. It stops at the first and the last Track,
-   * and stays on its Tracks when one of the Items is on a Track that is not visible.
+   * and stays on its Tracks when one of the Items is on a Track that is not visible. It ends the Gesture in progress.
    */
   move: { delta?: number; trackDelta?: number };
+  /** Ends the Gesture in progress without a change. A key bound to it is left to the page when there is no Gesture. */
+  cancel: undefined;
   /** Moves the Focus to an Item. The Selection stays as it is. */
   focus: { id: string };
   /**

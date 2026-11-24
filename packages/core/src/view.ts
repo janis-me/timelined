@@ -89,13 +89,19 @@ export interface View {
   pxToTime(px: number): number;
   /** The px of a time from the origin of the layout, for an element inside a content element. A pan does not change it. */
   timeToLayoutPx(time: number): number;
-  /** The place of an Item inside a content element, in px from the origin of the layout. Use `timeToPx` for a place on screen. */
+  /**
+   * The place of an Item inside a content element, in px from the origin of the layout. Use `timeToPx` for a place on screen.
+   * For an Item of the Gesture in progress it is the place of its Preview.
+   */
   geometry(item: AnyItem): ItemGeometry;
   /** Multiplies the zoom by `factor`. The time at `anchor`, in px from the left edge, stays where it is. */
   zoomBy(factor: number, anchor?: number): void;
   /** Moves the Viewport by `px`. A positive value moves it to later times. */
   panBy(px: number): void;
-  /** The ids of the Items of a Track that lie in the window, in time order. `undefined` asks for the Items without a Track. */
+  /**
+   * The ids of the Items of a Track that lie in the window, in time order. `undefined` asks for the Items without a Track.
+   * An Item of the Gesture in progress is always listed, for the Track of its Preview.
+   */
   visibleItems(trackId: string | undefined): Readable<readonly string[]>;
   setWidth(px: number): void;
   /**
@@ -282,23 +288,70 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   const offScreen = atom<ReadonlySet<string | undefined>>(new Set());
 
-  // The drag in progress. A drag on the Ruler moves the Clock.
-  let drag: { kind: 'seek' } | null = null;
+  // The drag in progress. A drag on the Ruler moves the Clock. A drag on an Item is a Gesture: `time` and `trackIndex` are
+  // where it started. The start is kept as a time, so a pan or a zoom during the drag does not move the grab.
+  let drag: { kind: 'seek' } | { kind: 'move'; time: number; trackIndex: number | null; trackDelta: number } | null =
+    null;
+  // The last place of the pointer of the drag. A pan or a zoom moves the time under a pointer that stands still.
+  let pointer: { x: number; trackIndex: number | null } | null = null;
+
+  function startDrag({ target, x, trackIndex }: Extract<ViewInput, { type: 'dragStart' }>): boolean {
+    drag = null;
+    pointer = { x, trackIndex };
+    if (target.kind === 'ruler') {
+      drag = { kind: 'seek' };
+      timeline.commands.seek({ time: pxToTime(x) });
+    } else if (target.kind === 'item' && timeline.getItem(target.id)) {
+      const { id } = target;
+      batch(() => {
+        timeline.commands.focus({ id });
+        if (!timeline.state.selection.get().ids.includes(id)) {
+          timeline.commands.select({ ids: [id] });
+        }
+        timeline.setGesture({ kind: 'move', delta: 0, trackDelta: 0 });
+      });
+      drag = { kind: 'move', time: pxToTime(x), trackIndex, trackDelta: 0 };
+    }
+    return drag !== null;
+  }
 
   function dragInput(event: Extract<ViewInput, { type: 'dragStart' | 'dragMove' | 'dragEnd' }>): boolean {
     if (event.type === 'dragStart') {
-      drag = event.target.kind === 'ruler' ? { kind: 'seek' } : null;
+      return startDrag(event);
     }
-    if (!drag) {
+    // The Gesture can be over before the pointer is released: the cancel Command ends it.
+    if (!drag || (drag.kind === 'move' && !timeline.state.gesture.get())) {
+      drag = null;
       return false;
     }
     if (event.type === 'dragEnd') {
+      const ended = drag;
       drag = null;
-    } else {
+      pointer = null;
+      if (ended.kind === 'move' && event.cancelled) {
+        timeline.setGesture(null);
+      } else if (ended.kind === 'move') {
+        timeline.commitGesture();
+      }
+    } else if (drag.kind === 'seek') {
+      pointer = { x: event.x, trackIndex: event.trackIndex };
       timeline.commands.seek({ time: pxToTime(event.x) });
+    } else {
+      pointer = { x: event.x, trackIndex: event.trackIndex };
+      if (event.trackIndex !== null && drag.trackIndex !== null) {
+        drag.trackDelta = event.trackIndex - drag.trackIndex;
+      }
+      const delta = Math.round(pxToTime(event.x) - drag.time);
+      timeline.setGesture({ kind: 'move', delta, trackDelta: drag.trackDelta });
     }
     return true;
   }
+
+  viewport.subscribe(() => {
+    if (drag && pointer) {
+      dragInput({ type: 'dragMove', ...pointer });
+    }
+  });
 
   const visibleItems = new Map<string | undefined, Readable<readonly string[]>>();
 
@@ -336,12 +389,22 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
               range && !offScreen.get().has(trackId) ? timeline.queryRange(trackId, range.start, range.end) : [];
             // The Item with the Focus is always there, so that it has an element that the browser can focus.
             const focused = all.get(timeline.state.focus.get()?.id ?? '');
+            let listed = found;
             if (focused && focused.trackId === trackId && !found.includes(focused)) {
-              found.push(focused);
-              // The order of the range index: by start, and by id for the same start.
-              found.sort((a, b) => a.start - b.start || Number(a.id > b.id) - Number(a.id < b.id));
+              listed = [...found, focused];
             }
-            return found.map(item => item.id);
+            // The Items of a Gesture are in the lane of their Preview, also when that is outside the window.
+            const previews = timeline.state.previews.get();
+            if (previews.size > 0) {
+              // The Previews themselves, so the order is the order on screen during the Gesture.
+              const here = [...previews.values()].filter(preview => preview.trackId === trackId);
+              listed = [...listed.filter(item => !previews.has(item.id)), ...here];
+            }
+            if (listed !== found) {
+              // The order of the range index: by start, and by id for the same start.
+              listed.sort((a, b) => a.start - b.start || Number(a.id > b.id) - Number(a.id < b.id));
+            }
+            return listed.map(item => item.id);
           },
           (current, next) => current.length === next.length && current.every((id, index) => id === next[index]),
         );
@@ -354,8 +417,9 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     timeToLayoutPx,
     // Each edge is rounded on its own and the width is the difference, so Items that touch in time share an edge.
     geometry(item) {
-      const x = timeToLayoutPx(item.start);
-      return { x, width: item.duration === undefined ? 0 : timeToLayoutPx(item.start + item.duration) - x };
+      const start = timeline.state.previews.get().get(item.id)?.start ?? item.start;
+      const x = timeToLayoutPx(start);
+      return { x, width: item.duration === undefined ? 0 : timeToLayoutPx(start + item.duration) - x };
     },
     zoomBy,
     panBy,
