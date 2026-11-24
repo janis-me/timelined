@@ -69,6 +69,11 @@ body {
   color: white;
 }
 
+[data-timelined="item"][data-dragging] {
+  opacity: 0.8;
+  cursor: grabbing;
+}
+
 .marker {
   background: light-dark(#ffe9a8, #6b5310);
 }
