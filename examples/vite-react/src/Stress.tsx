@@ -1,12 +1,4 @@
-import {
-  type AnyItem,
-  type AnyTrack,
-  applyDiffToArray,
-  Timeline,
-  type TimelineInstance,
-  type Transaction,
-  useTimeline,
-} from '@timelined/react';
+import { type AnyItem, type AnyTrack, Timeline, type TimelineInstance, useTimeline } from '@timelined/react';
 import { type ReactNode, useEffect, useState } from 'react';
 
 const sizes = [
@@ -108,9 +100,7 @@ function EditButtons({ size }: { size: Size }): ReactNode {
 function StressTimeline({ size, controlled }: { size: Size; controlled: boolean }): ReactNode {
   const [data] = useState(() => createData(size));
   const [items, setItems] = useState(data.items);
-  const onItemsChange = (_next: AnyItem[], transaction: Transaction): void =>
-    setItems(current => applyDiffToArray(current, transaction.items));
-  const itemProps = controlled ? { items, onItemsChange } : { defaultItems: data.items };
+  const itemProps = controlled ? { items, onItemsChange: setItems } : { defaultItems: data.items };
   return (
     <Timeline.Provider {...itemProps} defaultTracks={data.tracks}>
       <EditButtons size={size} />
