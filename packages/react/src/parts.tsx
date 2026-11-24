@@ -94,6 +94,8 @@ const VIEW_OPTIONS = {
   maxZoom: true,
   snap: true,
   snapPx: true,
+  step: true,
+  largeStep: true,
 } satisfies Record<keyof ViewOptions, true>;
 
 /** The props of Root that are options of its View, and the others, which go to the element. */

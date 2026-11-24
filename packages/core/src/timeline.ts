@@ -402,6 +402,22 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         return runChange({ kind: 'move', delta, trackDelta });
       },
     },
+    nudge: {
+      run({ view }, { direction, large = false }) {
+        const group = groupFor({ kind: 'move', delta: 0, trackDelta: 0 });
+        const focused = focus.get()?.id;
+        const reference = group.find(item => item.id === focused) ?? group[0];
+        if (!reference) {
+          return false;
+        }
+        const steps = timeModel.steps;
+        const sign = direction === 'later' ? 1 : -1;
+        const to = view
+          ? view.stepFrom(reference.start, direction, large)
+          : reference.start + sign * ((large ? steps?.large : steps?.small) ?? 1);
+        return runChange({ kind: 'move', delta: to - reference.start, trackDelta: 0 });
+      },
+    },
     resize: {
       run(_, { edge, delta }) {
         checkFinite('The delta of a resize', delta);
