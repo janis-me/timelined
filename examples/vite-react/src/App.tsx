@@ -5,7 +5,7 @@ import {
   useCreateView,
   useSelection,
   useTimeline,
-  useValue,
+  useViewport,
   type View,
 } from '@timelined/react';
 import { type ReactNode, useState } from 'react';
@@ -72,7 +72,7 @@ function Toolbar(): ReactNode {
 }
 
 function ViewControls({ view }: { view: View }): ReactNode {
-  const { start, zoom } = useValue(view.state.viewport);
+  const { start, zoom } = useViewport(view);
   return (
     <div className="toolbar">
       <button type="button" onClick={() => view.panBy(-100)}>

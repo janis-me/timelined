@@ -145,12 +145,17 @@ export function ZoomControl(): ReactNode {
   );
 }
 
-/** A Root that gets its View through the `view` prop. The button "Zoom in" is outside the Root and doubles the zoom. */
+/**
+ * A Root that gets its View through the `view` prop. Outside the Root, the button "Zoom in" doubles the zoom
+ * and the output shows it.
+ */
 export function RootWithOwnView({ items }: { items: AnyItem[] }): ReactNode {
   const timeline = useCreateTimeline({ defaultItems: items });
   const view = useCreateView(timeline, { defaultViewport: { zoom: 0.05 } });
+  const { zoom } = useViewport(view);
   return (
     <>
+      <output>{zoom}</output>
       <button type="button" onClick={() => view.zoomBy(2)}>
         Zoom in
       </button>

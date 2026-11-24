@@ -34,6 +34,16 @@ describe('useViewport', () => {
   });
 });
 
+describe('useViewport with a View as its argument', () => {
+  it('gives the Viewport of that View to a component outside the Root, and follows it', async () => {
+    const container = await render(<RootWithOwnView items={[]} />);
+
+    await click(container.querySelector('button') as HTMLElement);
+
+    expect(container.querySelector('output')?.textContent).toBe('0.1');
+  });
+});
+
 describe('useView', () => {
   it('throws outside a Root', async () => {
     await expect(render(<ZoomControl />)).rejects.toThrow('useView needs a <Timeline.Root> above it.');

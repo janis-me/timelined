@@ -45,14 +45,21 @@ export function Provider({ children, timeline: external, ...options }: ProviderP
   return <TimelineContext value={external ?? own}>{children}</TimelineContext>;
 }
 
-export interface RootProps extends DivProps, ViewOptions {
-  /** Instead of a `Provider` above. Without either, the Root creates its own Timeline. */
-  timeline?: TimelineInstance;
-  /** A View from `useCreateView`. The Root then uses the Timeline of that View and ignores its own View options. */
-  view?: View;
+type WithoutViewOptions = { [TName in keyof ViewOptions]?: undefined };
+
+/**
+ * The Root makes its own View from the View options, or uses the one in `view`, which then has the options.
+ * Its Timeline is the one of that View, or else `timeline`, or else the one of the `Provider` above.
+ * Without any of them, the Root creates its own Timeline.
+ */
+export type RootProps = DivProps & {
   /** The component for each Item type. An Item without a type has the type `default`. */
   itemComponents?: Record<string, ItemComponent>;
-}
+} & (
+    | (ViewOptions & { view?: undefined; timeline?: TimelineInstance })
+    /** A View from `useCreateView`, for components outside the Root that need it. */
+    | (WithoutViewOptions & { view: View; timeline?: undefined })
+  );
 
 const noItemComponents: Record<string, ItemComponent> = {};
 

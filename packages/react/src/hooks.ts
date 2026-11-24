@@ -73,14 +73,21 @@ export function useSelection(): Selection {
   return useValue(useTimeline().state.selection);
 }
 
-export function useView(): View {
+/** The View that a hook reads: the one it was given, or else the one of the Root above. */
+function useViewOr(given: View | undefined, hook: string): View {
   const context = use(ViewContext);
-  if (!context) {
-    throw new Error('useView needs a <Timeline.Root> above it.');
+  const view = given ?? context?.view;
+  if (!view) {
+    throw new Error(`${hook} needs a <Timeline.Root> above it.`);
   }
-  return context.view;
+  return view;
 }
 
-export function useViewport(): Viewport {
-  return useValue(useView().state.viewport);
+export function useView(): View {
+  return useViewOr(undefined, 'useView');
+}
+
+/** The Viewport of the Root above, or of `view` for a component outside the Root. */
+export function useViewport(view?: View): Viewport {
+  return useValue(useViewOr(view, 'useViewport').state.viewport);
 }
