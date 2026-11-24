@@ -13,7 +13,7 @@ function setup(options: TimelineOptions = {}) {
   });
   const view = createView(timeline, { defaultViewport: { zoom: 1 } });
   view.setWidth(100);
-  const press = (key: string, mods: Partial<typeof noMods> = {}): boolean =>
+  const press = (key: string, mods: Partial<typeof noMods & { code: string }> = {}): boolean =>
     view.input({ type: 'key', key, ...noMods, ...mods });
   return { timeline, view, press };
 }
@@ -222,5 +222,75 @@ describe('a key that moves the Focus to an Item outside the visible times', () =
     press('ArrowLeft');
 
     expect(view.state.viewport.get()).toBe(before);
+  });
+});
+
+describe('a Binding for a physical key, named as in KeyboardEvent.code', () => {
+  it('matches the key at that place whatever character the layout gives it', () => {
+    // The key right of P on a German keyboard.
+    const { press } = setup({ bindings: [{ key: 'BracketLeft', command: 'play' }] });
+
+    expect(press('ü', { code: 'BracketLeft' })).toBe(true);
+  });
+
+  it('matches with modifier keys that change the character', () => {
+    // Option and the key right of P give a quotation mark on a Mac.
+    const { press } = setup({ bindings: [{ key: 'Alt+BracketLeft', command: 'play' }] });
+
+    expect(press('“', { code: 'BracketLeft', alt: true })).toBe(true);
+  });
+
+  it('does not match a press without a code', () => {
+    const { press } = setup({ bindings: [{ key: 'BracketLeft', command: 'play' }] });
+
+    expect(press('[')).toBe(false);
+  });
+});
+
+describe('a Binding for a character', () => {
+  it('matches the physical key of a US keyboard when the layout gives no ASCII character there', () => {
+    // Mod and the key of Z on a Russian keyboard.
+    const { press } = setup({ bindings: [{ key: 'Mod+z', command: 'play' }] });
+
+    expect(press('я', { code: 'KeyZ', mod: true })).toBe(true);
+  });
+
+  it('matches the character and not the place when the layout gives an ASCII character', () => {
+    // On a French keyboard the key at the place of Z on a US keyboard gives w.
+    const { press } = setup({ bindings: [{ key: 'Mod+z', command: 'play' }] });
+
+    expect([press('w', { code: 'KeyZ', mod: true }), press('z', { code: 'KeyW', mod: true })]).toEqual([false, true]);
+  });
+
+  it('matches the physical key of a US keyboard when the modifier keys change the character', () => {
+    const { press } = setup({ bindings: [{ key: 'Alt+[', command: 'play' }] });
+
+    expect(press('“', { code: 'BracketLeft', alt: true })).toBe(true);
+  });
+
+  it('matches the physical key of a US keyboard for a dead key', () => {
+    const { press } = setup({ bindings: [{ key: '[', command: 'play' }] });
+
+    expect(press('Dead', { code: 'BracketLeft' })).toBe(true);
+  });
+});
+
+describe('a Binding for a symbol', () => {
+  it('matches with Shift, which some layouts need for it, without naming Shift', () => {
+    const { press } = setup({ bindings: [{ key: '?', command: 'play' }] });
+
+    expect([press('?', { shift: true }), press('?')]).toEqual([true, true]);
+  });
+
+  it('matches a symbol outside ASCII too, such as the pound sign that Shift and 3 give on a UK keyboard', () => {
+    const { press } = setup({ bindings: [{ key: '\u00a3', command: 'play' }] });
+
+    expect(press('\u00a3', { shift: true })).toBe(true);
+  });
+
+  it('still needs the other modifier keys it names', () => {
+    const { press } = setup({ bindings: [{ key: 'Mod+?', command: 'play' }] });
+
+    expect(press('?', { shift: true })).toBe(false);
   });
 });

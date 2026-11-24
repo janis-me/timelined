@@ -3,8 +3,13 @@ import type { CommandCall } from './commands';
 /**
  * A key and the Command it runs. The key is the `key` of a keyboard event, with the modifier keys before it:
  * `ArrowRight`, `Mod+a`, `Shift+Alt+ArrowUp`. `Mod` is the Command key on Apple devices and Ctrl elsewhere.
- * The space bar is `Space`, and the plus key is `+`, as in `Mod++`. The case of a letter does not matter, and Shift
- * only matches when the Binding names it.
+ * The space bar is `Space`, and the plus key is `+`, as in `Mod++`. The case of a letter does not matter.
+ *
+ * A key can also be a place on the keyboard, named as the `code` of a keyboard event: `BracketLeft`, `KeyZ`, `Digit1`.
+ * That matches whatever character the layout gives there. A character matches the place it has on a US keyboard when
+ * the press gives no ASCII character, as on a Russian layout, with Option on a Mac, or for a dead key.
+ *
+ * Shift only matches when the Binding names it, except for a symbol such as `?`, which some layouts need Shift for.
  */
 export type Binding = CommandCall & {
   key: string;
@@ -16,6 +21,8 @@ export type Binding = CommandCall & {
 export interface KeyPress {
   /** As `KeyboardEvent.key`. */
   key: string;
+  /** As `KeyboardEvent.code`. Without it, a press matches no place on the keyboard. */
+  code?: string | undefined;
   shift: boolean;
   alt: boolean;
   /** The Command key on Apple devices and Ctrl elsewhere. */
@@ -43,15 +50,53 @@ export const defaultBindings: readonly Binding[] = [
   { key: 'Escape', command: 'cancel' },
 ];
 
+/** The character of each place on a US keyboard that gives one. */
+const US_CHARACTERS: Readonly<Record<string, string>> = {
+  BracketLeft: '[',
+  BracketRight: ']',
+  Backslash: '\\',
+  Semicolon: ';',
+  Quote: "'",
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+  Backquote: '`',
+  Minus: '-',
+  Equal: '=',
+};
+
+function usCharacter(code: string): string | undefined {
+  const letterOrDigit = /^(?:Key([A-Z])|Digit(\d))$/.exec(code);
+  return letterOrDigit ? (letterOrDigit[1] ?? letterOrDigit[2])?.toLowerCase() : US_CHARACTERS[code];
+}
+
+const isPlace = (key: string): boolean => usCharacter(key) !== undefined;
+
+/** One printable character from Space to the tilde. */
+const isAscii = (key: string): boolean => key.length === 1 && key >= ' ' && key <= '~';
+
+function sameKey(key: string, press: KeyPress): boolean {
+  if (isPlace(key)) {
+    return key === press.code;
+  }
+  if (key.toLowerCase() === press.key.toLowerCase()) {
+    return true;
+  }
+  const typed = press.key === 'Dead' || (press.key.length === 1 && !isAscii(press.key));
+  return typed && press.code !== undefined && usCharacter(press.code) === key.toLowerCase();
+}
+
 function matches(binding: Binding, press: KeyPress): boolean {
   // The plus sign separates the parts, so a key that is itself a plus is the end of the string.
   const isPlus = binding.key.endsWith('+');
   const parts = (isPlus ? binding.key.slice(0, -1) : binding.key).split('+');
   const last = isPlus ? '+' : (parts.pop() as string);
   const key = last === 'Space' ? ' ' : last;
+  // Punctuation and symbols of every script, such as ? or £, and not letters, digits or the space bar.
+  const symbol = key.length === 1 && /[\p{P}\p{S}]/u.test(key);
   return (
-    key.toLowerCase() === press.key.toLowerCase() &&
-    parts.includes('Shift') === press.shift &&
+    sameKey(key, press) &&
+    (symbol || parts.includes('Shift') === press.shift) &&
     parts.includes('Alt') === press.alt &&
     parts.includes('Mod') === press.mod
   );

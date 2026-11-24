@@ -58,8 +58,11 @@ export function listenForKeys(
   const onKeyDown = (event: KeyboardEvent): void => {
     // A key in a control of the app is typed into the control, unless the control is an Item element.
     const control = event.target instanceof Element ? event.target.closest(CONTROLS) : null;
+    // AltGr types a character on Windows and Linux, and the browser reports it as Ctrl and Alt. Firefox on a Mac
+    // reports Option as AltGraph, and there it stays Alt.
+    const altGraph = !apple && event.getModifierState('AltGraph');
     // With the other of the two keys held, the press is a shortcut of the system or the browser.
-    const other = apple ? event.ctrlKey : event.metaKey;
+    const other = !altGraph && (apple ? event.ctrlKey : event.metaKey);
     if ((control && !registry.itemIds.has(control)) || other || event.isComposing) {
       return;
     }
@@ -71,9 +74,10 @@ export function listenForKeys(
     const handled = view.input({
       type: 'key',
       key: event.key,
+      code: event.code,
       shift: event.shiftKey,
-      alt: event.altKey,
-      mod: apple ? event.metaKey : event.ctrlKey,
+      alt: event.altKey && !altGraph,
+      mod: apple ? event.metaKey : event.ctrlKey && !altGraph,
       repeat: event.repeat,
     });
     if (handled) {
