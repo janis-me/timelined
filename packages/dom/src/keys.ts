@@ -1,5 +1,6 @@
 import type { View } from '@timelined/core';
 import { type Cleanup, listen } from './cleanup';
+import { isApple } from './platform';
 import { CONTROLS, type Registry } from './registry';
 
 // Which Timeline gets a key is a question about all the Timelines of a page, so this state is shared by them.
@@ -50,8 +51,7 @@ export function listenForKeys(
   registry: Registry,
   initialTarget: HTMLElement | Document | null,
 ): KeyListener {
-  /** Apple devices have the Command key where others have Ctrl. Read here, so a test can set the platform. */
-  const isApple = /Mac|iPhone|iPad/.test(navigator.platform);
+  const apple = isApple();
   const page = root.ownerDocument;
   let target = initialTarget;
 
@@ -59,7 +59,7 @@ export function listenForKeys(
     // A key in a control of the app is typed into the control, unless the control is an Item element.
     const control = event.target instanceof Element ? event.target.closest(CONTROLS) : null;
     // With the other of the two keys held, the press is a shortcut of the system or the browser.
-    const other = isApple ? event.ctrlKey : event.metaKey;
+    const other = apple ? event.ctrlKey : event.metaKey;
     if ((control && !registry.itemIds.has(control)) || other || event.isComposing) {
       return;
     }
@@ -73,7 +73,7 @@ export function listenForKeys(
       key: event.key,
       shift: event.shiftKey,
       alt: event.altKey,
-      mod: isApple ? event.metaKey : event.ctrlKey,
+      mod: apple ? event.metaKey : event.ctrlKey,
       repeat: event.repeat,
     });
     if (handled) {

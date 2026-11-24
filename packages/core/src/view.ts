@@ -309,11 +309,11 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     | { kind: 'resize'; time: number; edge: 'start' | 'end' }
     | null = null;
   // The last place of the pointer of the drag. A pan or a zoom moves the time under a pointer that stands still.
-  let pointer: { x: number; trackIndex: number | null } | null = null;
+  let pointer: { x: number; trackIndex: number | null; mod: boolean } | null = null;
 
   function startDrag({ target, x, trackIndex }: Extract<ViewInput, { type: 'dragStart' }>): boolean {
     drag = null;
-    pointer = { x, trackIndex };
+    pointer = { x, trackIndex, mod: false };
     if (target.kind === 'ruler') {
       drag = { kind: 'seek' };
       timeline.commands.seek({ time: pxToTime(x) });
@@ -364,13 +364,14 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   const snap = computed(() => (timeline.state.gesture.get() ? lastSnap.get() : null));
 
   /** Changes the Gesture, snapped when the View snaps. The snap time counts only when the Constraints left it in reach. */
-  function changeGesture(next: GestureChange): void {
+  function changeGesture(next: GestureChange, mod: boolean): void {
     const current = timeline.state.gesture.get();
     const all = timeline.state.items.get();
     const items = current ? current.ids.flatMap(id => all.get(id) ?? []) : [];
     const reach = (options.snapPx ?? 8) / currentZoom.get();
     const result =
-      options.snap === false
+      // The Mod key turns snapping around while it is held, as in tldraw.
+      (options.snap !== false) === mod
         ? { change: next, snap: null }
         : snapped(timeline.getSnapSources(), next, reach, { timeline, view, items });
     batch(() => {
@@ -410,17 +411,20 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       endDrag(event.cancelled);
       return true;
     }
-    pointer = { x: event.x, trackIndex: event.trackIndex };
+    pointer = { x: event.x, trackIndex: event.trackIndex, mod: event.mod === true };
     if (drag.kind === 'seek') {
       timeline.commands.seek({ time: pxToTime(event.x) });
     } else if (drag.kind === 'resize') {
-      changeGesture({ kind: 'resize', edge: drag.edge, delta: Math.round(pxToTime(event.x) - drag.time) });
+      changeGesture(
+        { kind: 'resize', edge: drag.edge, delta: Math.round(pxToTime(event.x) - drag.time) },
+        event.mod === true,
+      );
     } else {
       if (event.trackIndex !== null && drag.trackIndex !== null) {
         drag.trackDelta = event.trackIndex - drag.trackIndex;
       }
       const delta = Math.round(pxToTime(event.x) - drag.time);
-      changeGesture({ kind: 'move', delta, trackDelta: drag.trackDelta });
+      changeGesture({ kind: 'move', delta, trackDelta: drag.trackDelta }, event.mod === true);
     }
     return true;
   }
