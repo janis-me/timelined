@@ -2,16 +2,70 @@ import type { View } from '@timelined/core';
 import { type Cleanup, listen } from './cleanup';
 import { CONTROLS, type Registry } from './registry';
 
-/** Sends the keys that are pressed inside the root to the View. A key that a Binding handled is not left to the browser. */
-export function listenForKeys(root: HTMLElement, view: View, registry: Registry): Cleanup {
+// Which Timeline gets a key is a question about all the Timelines of a page, so this state is shared by them.
+/** The roots that listen, in the order they registered. */
+const activeRoots = new Set<HTMLElement>();
+/** The root that last got a press or the focus of the browser, and the same while nothing outside it got one since. */
+let lastUsedRoot: HTMLElement | null = null;
+let rootInUse: HTMLElement | null = null;
+
+function forgetRoot(root: HTMLElement): void {
+  activeRoots.delete(root);
+  if (lastUsedRoot === root) {
+    lastUsedRoot = null;
+  }
+  if (rootInUse === root) {
+    rootInUse = null;
+  }
+}
+
+/**
+ * Whether a key pressed on `node` is for the Timeline of `root`: inside the root, or outside every Timeline while
+ * this one is in use. With a key target, being the one that was used last is enough.
+ */
+function ownsKey(root: HTMLElement, node: EventTarget | null, hasKeyTarget: boolean): boolean {
+  if (node instanceof Node && root.contains(node)) {
+    return true;
+  }
+  const connected = [...activeRoots].filter(other => other.isConnected);
+  if (!root.isConnected || connected.some(other => node instanceof Node && other.contains(node))) {
+    return false;
+  }
+  if (!hasKeyTarget) {
+    return rootInUse === root;
+  }
+  return (lastUsedRoot?.isConnected ? lastUsedRoot : connected[0]) === root;
+}
+
+export interface KeyListener {
+  /** Listens on the key target from now on, or on the page for `null`. */
+  setTarget(target: HTMLElement | Document | null): void;
+  stop(): void;
+}
+
+/** Sends the keys of the Timeline of `root` to the View. A key that a Binding handled is not left to the browser. */
+export function listenForKeys(
+  root: HTMLElement,
+  view: View,
+  registry: Registry,
+  initialTarget: HTMLElement | Document | null,
+): KeyListener {
   /** Apple devices have the Command key where others have Ctrl. Read here, so a test can set the platform. */
   const isApple = /Mac|iPhone|iPad/.test(navigator.platform);
-  return listen(root, 'keydown', event => {
+  const page = root.ownerDocument;
+  let target = initialTarget;
+
+  const onKeyDown = (event: KeyboardEvent): void => {
     // A key in a control of the app is typed into the control, unless the control is an Item element.
     const control = event.target instanceof Element ? event.target.closest(CONTROLS) : null;
     // With the other of the two keys held, the press is a shortcut of the system or the browser.
     const other = isApple ? event.ctrlKey : event.metaKey;
     if ((control && !registry.itemIds.has(control)) || other || event.isComposing) {
+      return;
+    }
+    // A key from outside the root that another listener cancelled is that listener's key.
+    const outside = !(event.target instanceof Node && root.contains(event.target));
+    if ((outside && event.defaultPrevented) || !ownsKey(root, event.target, target !== null)) {
       return;
     }
     const handled = view.input({
@@ -25,5 +79,36 @@ export function listenForKeys(root: HTMLElement, view: View, registry: Registry)
     if (handled) {
       event.preventDefault();
     }
-  });
+  };
+  let stopKeys = listen(target ?? page, 'keydown', onKeyDown);
+
+  activeRoots.add(root);
+  const onUse = (event: Event): void => {
+    if (event.target instanceof Node && root.contains(event.target)) {
+      lastUsedRoot = root;
+      rootInUse = root;
+    } else if (rootInUse === root) {
+      rootInUse = null;
+    }
+  };
+  // In the capture phase, so that a listener that stops the event does not hide the press.
+  const stopUse: Cleanup[] = [
+    listen(page, 'pointerdown', onUse, { capture: true }),
+    listen(page, 'focusin', onUse, { capture: true }),
+  ];
+
+  return {
+    setTarget(next) {
+      stopKeys();
+      target = next;
+      stopKeys = listen(target ?? page, 'keydown', onKeyDown);
+    },
+    stop() {
+      stopKeys();
+      for (const stop of stopUse) {
+        stop();
+      }
+      forgetRoot(root);
+    },
+  };
 }
