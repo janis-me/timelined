@@ -123,6 +123,7 @@ function StressTimeline({ size, controlled }: { size: Size; controlled: boolean 
 export function Stress(): ReactNode {
   const [size, setSize] = useState<Size>(sizes[0]);
   const [controlled, setControlled] = useState(false);
+  const [inPanel, setInPanel] = useState(false);
   return (
     <main>
       <h1>timelined: stress test</h1>
@@ -139,10 +140,16 @@ export function Stress(): ReactNode {
           <input type="checkbox" checked={controlled} onChange={event => setControlled(event.target.checked)} />
           Controlled Items
         </label>
+        <label>
+          <input type="checkbox" checked={inPanel} onChange={event => setInPanel(event.target.checked)} />
+          In a panel that scrolls
+        </label>
         <Stats />
       </div>
       {/* The key makes a new Timeline for each size and mode. */}
-      <StressTimeline key={`${size.label} ${controlled}`} size={size} controlled={controlled} />
+      <div className={inPanel ? 'panel' : undefined} key={`${size.label} ${controlled} ${inPanel}`}>
+        <StressTimeline size={size} controlled={controlled} />
+      </div>
     </main>
   );
 }

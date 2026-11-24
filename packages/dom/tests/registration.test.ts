@@ -18,7 +18,7 @@ describe('registering an Item element', () => {
   it('makes the cleanup of the replaced element do nothing', async () => {
     const { timeline, dom, root, lane, a, b } = mount();
     dom.root(root);
-    dom.trackLane(lane);
+    dom.trackLane(undefined, lane);
     const cleanupOfReplaced = dom.item('a', a);
     dom.item('a', b);
 

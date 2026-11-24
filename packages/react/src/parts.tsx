@@ -203,7 +203,8 @@ export function TrackLane(divProps: Omit<DivProps, 'children'>): ReactNode {
   const visibleTrack = useVisibleTrack('TrackLane');
   const items = useItems();
   const ids = useValue(view.visibleItems(visibleTrack.trackId));
-  const ref = useCallback((element: HTMLDivElement) => dom.trackLane(element), [dom]);
+  const { trackId } = visibleTrack;
+  const ref = useCallback((element: HTMLDivElement) => dom.trackLane(trackId, element), [dom, trackId]);
   const contentRef = useCallback((element: HTMLDivElement) => dom.content(element), [dom]);
   return (
     <div {...divProps} data-timelined="track-lane" ref={ref}>

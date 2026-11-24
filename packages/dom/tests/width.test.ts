@@ -24,7 +24,7 @@ describe('the width of the View', () => {
     const { view, dom, root, lane } = mount();
     dom.root(root);
 
-    dom.trackLane(lane);
+    dom.trackLane(undefined, lane);
     await afterResize();
 
     expect(view.state.width.get()).toBe(400);
@@ -74,7 +74,7 @@ describe('the width of the View', () => {
 
   it('stays as it is when the lane changes after the cleanup of the lane ran', async () => {
     const { view, dom, lane } = mountRegistered();
-    const unregister = dom.trackLane(lane);
+    const unregister = dom.trackLane(undefined, lane);
     await afterResize();
 
     unregister();

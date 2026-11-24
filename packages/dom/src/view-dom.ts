@@ -1,6 +1,7 @@
 import type { View } from '@timelined/core';
 import { type Cleanup, register } from './cleanup';
 import { createInputFrame } from './frame';
+import { type LaneWatcher, watchLanes } from './lanes';
 import { listenForPointer } from './pointer';
 import { createRegistry } from './registry';
 import { listenForWheel } from './wheel';
@@ -10,8 +11,12 @@ import { createWriter } from './writer';
 export interface ViewDom {
   /** Receives input and starts everything. Until it registers, nothing listens and nothing is written. */
   root(element: HTMLElement): Cleanup;
-  /** Holds the Items of one Track, inside a content element. Only input inside a lane reaches the Timeline. */
-  trackLane(element: HTMLElement): Cleanup;
+  /**
+   * Holds the Items of one Track, inside a content element. Only input inside a lane reaches the Timeline.
+   * One lane per Track: the View is told whether the lane is near the visible part of the page.
+   * `undefined` is the lane of a Timeline without Tracks.
+   */
+  trackLane(trackId: string | undefined, element: HTMLElement): Cleanup;
   item(id: string, element: HTMLElement): Cleanup;
   /**
    * An element around positioned elements: the Items of a lane, or the ticks of a Ruler.
@@ -25,32 +30,20 @@ export interface ViewDom {
 export function createViewDom(view: View): ViewDom {
   const registry = createRegistry();
   const writer = createWriter(view, registry);
-  let sizes: ResizeObserver | null = null;
+  let lanes: LaneWatcher | null = null;
   let activeRoot: { element: HTMLElement; stop: Cleanup } | null = null;
 
   function start(root: HTMLElement): Cleanup {
     const frame = createInputFrame(view);
-    // Every lane is as wide as the content area, so each of them can report the width.
-    // A lane that is hidden or not in the document has no width and is skipped.
-    const observer = new ResizeObserver(entries => {
-      for (const entry of entries) {
-        const width = entry.contentBoxSize[0]?.inlineSize;
-        if (width) {
-          view.setWidth(width);
-        }
-      }
-    });
-    sizes = observer;
-    for (const lane of registry.lanes.keys()) {
-      observer.observe(lane);
-    }
+    const watcher = watchLanes(root, view, registry);
+    lanes = watcher;
     const cleanups = [
       listenForPointer(root, view, registry, frame),
       listenForWheel(root, registry, frame),
       frame.stop,
       () => {
-        observer.disconnect();
-        sizes = null;
+        watcher.stop();
+        lanes = null;
       },
       writer.start(),
     ];
@@ -75,9 +68,13 @@ export function createViewDom(view: View): ViewDom {
       };
     },
 
-    trackLane(element) {
-      sizes?.observe(element);
-      return register(registry.lanes, element, {}, () => sizes?.unobserve(element));
+    trackLane(trackId, element) {
+      const cleanup = register(registry.lanes, element, { trackId }, () => {
+        lanes?.unwatch(element);
+        view.setTrackOnScreen(trackId, true);
+      });
+      lanes?.watch(element, trackId);
+      return cleanup;
     },
 
     item(id, element) {
