@@ -1,4 +1,4 @@
-import { checkFinite, checkItem } from './check';
+import { checkAtMost, checkFinite, checkItem } from './check';
 import type { BaselineCommands, CommandCall, CommandDef, CommandDefs, CommandFunctions } from './commands';
 import { createReported } from './controlled';
 import { createEmitter } from './emitter';
@@ -281,6 +281,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     queryRange(trackId, start, end) {
       checkFinite('The start of queryRange', start);
       checkFinite('The end of queryRange', end);
+      checkAtMost('The start of queryRange', start, 'its end', end);
       return rangeIndex.query(trackId, start, end);
     },
     timeModel: options.timeModel ?? milliseconds(),

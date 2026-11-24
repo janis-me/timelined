@@ -182,6 +182,7 @@ describe('queryRange', () => {
   it.for([
     ['a start that is not a number', Number.NaN, 0],
     ['an end that is not a number', 0, Number.NaN],
+    ['a start after the end', 900, 100],
   ] as const)('throws for %s', ([, start, end]) => {
     expect(() => createTimeline().queryRange(undefined, start, end)).toThrow(invalid);
   });
