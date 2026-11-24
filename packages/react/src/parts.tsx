@@ -18,7 +18,6 @@ import {
   use,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useState,
 } from 'react';
@@ -83,22 +82,40 @@ const noItemComponents: Record<string, ItemComponent> = {};
  * One View. `defaultViewport` is read once.
  * Items and ticks render once the lanes have a width, so a Root that is not displayed renders none.
  */
+/** Every option of a View. The type fails when a View gets an option that is not here, so Root passes each one on. */
+const VIEW_OPTIONS = {
+  viewport: true,
+  onViewportChange: true,
+  defaultViewport: true,
+  overscan: true,
+  minTickPx: true,
+  minLabelPx: true,
+  minZoom: true,
+  maxZoom: true,
+  snap: true,
+  snapPx: true,
+} satisfies Record<keyof ViewOptions, true>;
+
+/** The props of Root that are options of its View, and the others, which go to the element. */
+function splitViewOptions(props: Record<string, unknown>): { viewOptions: ViewOptions; divProps: DivProps } {
+  const viewOptions: Record<string, unknown> = {};
+  const divProps: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(props)) {
+    (Object.hasOwn(VIEW_OPTIONS, key) ? viewOptions : divProps)[key] = value;
+  }
+  // The casts: the keys were sorted by the list of View options.
+  return { viewOptions: viewOptions as ViewOptions, divProps: divProps as DivProps };
+}
+
 export function Root({
   timeline: external,
   view: externalView,
   itemComponents = noItemComponents,
   keyTarget,
-  defaultViewport,
-  minZoom,
-  maxZoom,
-  minTickPx,
-  minLabelPx,
-  overscan,
-  viewport,
-  onViewportChange,
   children,
-  ...divProps
+  ...props
 }: RootProps): ReactNode {
+  const { viewOptions, divProps } = splitViewOptions(props);
   const provided = use(TimelineContext);
   const [own] = useState(() => (externalView || external || provided ? null : createTimeline()));
   const timeline = externalView?.timeline ?? external ?? provided ?? own;
@@ -107,29 +124,16 @@ export function Root({
   }
 
   const [instances] = useState(() => {
-    const view =
-      externalView ??
-      createView(timeline, {
-        defaultViewport,
-        minZoom,
-        maxZoom,
-        minTickPx,
-        minLabelPx,
-        overscan,
-        viewport,
-        onViewportChange,
-      });
+    const view = externalView ?? createView(timeline, viewOptions);
     return { view, ownsView: !externalView, dom: createViewDom(view) };
   });
   if (externalView ? externalView !== instances.view : !instances.ownsView) {
     throw new Error('<Timeline.Root> got another View: its view prop has to stay the same.');
   }
   // After every render, so the View has the controlled Viewport, the callback and the other options of this render.
-  useLayoutEffect(() => {
-    if (instances.ownsView) {
-      instances.view.setOptions({ minZoom, maxZoom, minTickPx, minLabelPx, overscan, viewport, onViewportChange });
-    }
-  });
+  // A prop that is removed goes back to the default of the View.
+  const { defaultViewport: _readOnce, ...ownViewOptions } = viewOptions;
+  useSetOptions(instances.ownsView ? instances.view : null, ownViewOptions);
   const context = useMemo(
     () => ({ view: instances.view, dom: instances.dom, itemComponents }),
     [instances, itemComponents],
