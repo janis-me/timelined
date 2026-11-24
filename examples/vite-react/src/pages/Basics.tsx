@@ -148,11 +148,12 @@ export function Basics(): ReactNode {
     <main>
       <h1>Basics</h1>
       <p>
-        Click an Item to select it. Click the empty part of a lane to clear the Selection. Scroll sideways over a lane
-        or drag with the middle button to pan, and pinch or hold Ctrl and scroll to zoom. Click or drag on the ruler to
-        move the playhead. With the focus on an Item, the arrow keys go to its neighbours, Enter adds it to the
-        Selection or takes it out, Alt with the up or down arrow moves the selected Items to the Track above or below,
-        Delete removes them, and Space plays and pauses.
+        Click an Item to select it, and drag it to move it in time or to another Track. Escape cancels the drag. Click
+        the empty part of a lane to clear the Selection. Scroll sideways over a lane or drag with the middle button to
+        pan, and pinch or hold Ctrl and scroll to zoom. Click or drag on the ruler to move the playhead. With the focus
+        on an Item, the arrow keys go to its neighbours, Enter adds it to the Selection or takes it out, Alt with the up
+        or down arrow moves the selected Items to the Track above or below, Delete removes them, and Space plays and
+        pauses.
       </p>
       <Timeline.Provider items={items} onItemsChange={setItems} defaultTracks={tracks}>
         <Toolbar />
