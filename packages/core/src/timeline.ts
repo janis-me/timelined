@@ -1,4 +1,5 @@
 import { type Binding, defaultBindings } from './bindings';
+import { changed } from './change';
 import { checkAtMost, checkFinite, checkInteger, checkItem } from './check';
 import { type Clock, createClock, followClock } from './clock';
 import type { BaselineCommands, CommandCall, CommandDef, CommandDefs, CommandFunctions } from './commands';
@@ -7,7 +8,6 @@ import { createReported } from './controlled';
 import { createEmitter } from './emitter';
 import { TimelinedError } from './errors';
 import { neighbourOf } from './focus';
-import { moved } from './move';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
 import type { AnyItem, AnyTrack, Focus, Gesture, GestureChange, Selection, VisibleTrack } from './records';
@@ -158,6 +158,19 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
+function samePlace(a: AnyItem | undefined, b: AnyItem | undefined): boolean {
+  return (
+    a !== undefined && b !== undefined && a.start === b.start && a.duration === b.duration && a.trackId === b.trackId
+  );
+}
+
+function sameChange(a: GestureChange, b: GestureChange): boolean {
+  if (a.kind === 'move') {
+    return b.kind === 'move' && a.delta === b.delta && a.trackDelta === b.trackDelta;
+  }
+  return b.kind === 'resize' && a.delta === b.delta && a.edge === b.edge;
+}
+
 function toVisibleTracks(tracks: ReadonlyMap<string, AnyTrack>): VisibleTrack[] {
   if (tracks.size === 0) {
     return [{ trackId: undefined, level: 1 }];
@@ -208,8 +221,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     return new Map(
       (current?.ids ?? []).flatMap(id => {
         const item = all.get(id);
-        const change = item && current ? moved(visibleTracks.get(), item, current.delta, current.trackDelta) : null;
-        return item && change ? [[id, { ...item, ...change }]] : [];
+        return item && current ? [[id, { ...item, ...changed(visibleTracks.get(), item, current) }]] : [];
       }),
     );
   });
@@ -226,7 +238,8 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
-  function pruneSelection(): void {
+  /** After new Items: drops what points at an Item that is gone. */
+  function pruneSelection(before: ReadonlyMap<string, TItem>): void {
     const { kind, ids } = selection.get();
     const all = items.get();
     setSelection({ kind, ids: ids.filter(id => all.has(id)) });
@@ -234,7 +247,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     if (focused && !all.has(focused.id)) {
       focus.set(null);
     }
-    if (gesture.get()?.ids.some(id => !all.has(id))) {
+    // Also when one of its Items changed in time or Track: its change went through the Constraints with the Items as they
+    // were. The values and not the objects, because an owner of controlled Items may pass new objects on every render.
+    if (gesture.get()?.ids.some(id => !samePlace(all.get(id), before.get(id)))) {
       gesture.set(null);
     }
   }
@@ -243,13 +258,36 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     return selection.get().ids.flatMap(id => items.get().get(id) ?? []);
   }
 
-  /** Moves the selected Items in one Transaction. The change has been through the Constraints already. */
-  function moveSelected(delta: number, trackDelta: number): Transaction<TItem> | null {
+  /** The selected Items that a change is about: for a resize, the ones that have a duration. */
+  function groupFor(change: GestureChange): TItem[] {
+    const selected = selectedItems();
+    return change.kind === 'resize' ? selected.filter(item => item.duration !== undefined) : selected;
+  }
+
+  /** Makes a change in one Transaction, or none when it changes nothing. It has been through the Constraints already. */
+  function makeChange(change: GestureChange, group: readonly TItem[]): Transaction<TItem> | null {
+    if (change.delta === 0 && (change.kind !== 'move' || change.trackDelta === 0)) {
+      return null;
+    }
     return timeline.transact(tx => {
-      for (const item of selectedItems()) {
-        tx.updateItem(item.id, moved(visibleTracks.get(), item, delta, trackDelta) as Partial<Omit<TItem, 'id'>>);
+      for (const item of group) {
+        tx.updateItem(item.id, changed(visibleTracks.get(), item, change) as Partial<Omit<TItem, 'id'>>);
       }
     });
+  }
+
+  /** What the move and resize Commands do. With a group the key is taken also when it cannot change further. */
+  function runChange(change: GestureChange): boolean {
+    const group = groupFor(change);
+    const next = group.length > 0 ? constrainedChange(change, group) : null;
+    batch(() => {
+      // A Gesture shows what its commit would do, and that is no longer true after its Items changed.
+      gesture.set(null);
+      if (next) {
+        makeChange(next, group);
+      }
+    });
+    return group.length > 0;
   }
 
   function setFocus(id: string): void {
@@ -293,7 +331,11 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
     const next = constrained(constraints.list, { ...change, items: group }, { timeline });
     // A group moves to other Tracks only when every Item has one to go to, also without the Track rule.
-    if (next?.trackDelta && limitedTrackDelta(visibleTracks.get(), group, next.trackDelta) !== next.trackDelta) {
+    if (
+      next?.kind === 'move' &&
+      next.trackDelta !== 0 &&
+      limitedTrackDelta(visibleTracks.get(), group, next.trackDelta) !== next.trackDelta
+    ) {
       return { ...next, trackDelta: 0 };
     }
     return next;
@@ -345,17 +387,13 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       run(_, { delta = 0, trackDelta = 0 }) {
         checkFinite('The delta of a move', delta);
         checkInteger('The Track delta of a move', trackDelta);
-        const group = selectedItems();
-        const change = group.length > 0 ? constrainedChange({ kind: 'move', delta, trackDelta }, group) : null;
-        batch(() => {
-          // A Gesture shows what its commit would do, and that is no longer true after its Items moved.
-          gesture.set(null);
-          if (change && (change.delta !== 0 || change.trackDelta !== 0)) {
-            moveSelected(change.delta, change.trackDelta);
-          }
-        });
-        // With a Selection the key is taken also when the Items cannot move further, as an arrow key at the last Item is.
-        return group.length > 0;
+        return runChange({ kind: 'move', delta, trackDelta });
+      },
+    },
+    resize: {
+      run(_, { edge, delta }) {
+        checkFinite('The delta of a resize', delta);
+        return runChange({ kind: 'resize', edge, delta });
       },
     },
     cancel: {
@@ -436,8 +474,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         if (itemsChanged && options.items === undefined) {
           // Before the Items, so that nothing reads the new Items with the old index.
           rangeIndex.apply(transaction.items, nextItems.values());
+          const before = items.get();
           items.set(nextItems);
-          pruneSelection();
+          pruneSelection(before);
         }
         if (tracksChanged && options.tracks === undefined) {
           tracks.set(nextTracks);
@@ -469,9 +508,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       batch(() => {
         if (options.items !== undefined && options.items !== previous.items) {
           const nextItems = byId(options.items);
-          rangeIndex.apply(diffOf(items.get(), nextItems), nextItems.values());
+          const before = items.get();
+          rangeIndex.apply(diffOf(before, nextItems), nextItems.values());
           items.set(nextItems);
-          pruneSelection();
+          pruneSelection(before);
         }
         if (options.tracks !== undefined && options.tracks !== previous.tracks) {
           tracks.set(byId(options.tracks));
@@ -508,13 +548,15 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       Object.keys(defs).map(command => [command, (args?: unknown) => timeline.run({ command, args } as CommandCall)]),
     ) as unknown as CommandFunctions,
     setGesture(change) {
-      const group = selectedItems();
+      const group = change ? groupFor(change) : [];
       if (!change || group.length === 0) {
         gesture.set(null);
         return;
       }
       checkFinite('The delta of a Gesture', change.delta);
-      checkInteger('The Track delta of a Gesture', change.trackDelta);
+      if (change.kind === 'move') {
+        checkInteger('The Track delta of a Gesture', change.trackDelta);
+      }
       const next = constrainedChange(change, group);
       // A rejected change keeps the last one that was allowed.
       if (!next) {
@@ -523,11 +565,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       const ids = group.map(item => item.id);
       const current = gesture.get();
       // An equal Gesture keeps its object, as an equal Selection does.
-      if (
-        !(current && sameIds(current.ids, ids)) ||
-        current.delta !== next.delta ||
-        current.trackDelta !== next.trackDelta
-      ) {
+      if (!(current && sameIds(current.ids, ids) && sameChange(current, next))) {
         gesture.set({ ...next, ids });
       }
     },
@@ -536,12 +574,14 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       if (!current) {
         return null;
       }
+      const all = items.get();
       let transaction: Transaction<TItem> | null = null;
       batch(() => {
         gesture.set(null);
-        if (current.delta !== 0 || current.trackDelta !== 0) {
-          transaction = moveSelected(current.delta, current.trackDelta);
-        }
+        transaction = makeChange(
+          current,
+          current.ids.flatMap(id => all.get(id) ?? []),
+        );
       });
       return transaction;
     },

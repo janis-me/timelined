@@ -1,4 +1,5 @@
-import { checkFinite, checkInteger } from './check';
+import { checkAboveZero, checkAtMost, checkFinite, checkInteger, checkNotNegative } from './check';
+import { TimelinedError } from './errors';
 import type { AnyItem, GestureChange, VisibleTrack } from './records';
 import type { TimelineInstance } from './timeline';
 
@@ -10,7 +11,7 @@ export interface ConstraintContext<TItem extends AnyItem = AnyItem> {
 }
 
 /**
- * A rule for every move of a group of Items, by a Command or by a Gesture. It returns the change unchanged,
+ * A rule for every move and resize of a group of Items, by a Command or by a Gesture. It returns the change unchanged,
  * a narrower one, or `null` to reject it. It cannot change which Items move, so no Item ever moves alone.
  */
 export interface Constraint<TItem extends AnyItem = AnyItem> {
@@ -50,14 +51,57 @@ export function limitedTrackDelta(
 export function tracksConstraint(): Constraint {
   return {
     key: 'tracks',
-    apply: (proposal, { timeline }) => ({
-      ...proposal,
-      trackDelta: limitedTrackDelta(timeline.state.visibleTracks.get(), proposal.items, proposal.trackDelta),
-    }),
+    apply: (proposal, { timeline }) =>
+      proposal.kind === 'move'
+        ? {
+            ...proposal,
+            trackDelta: limitedTrackDelta(timeline.state.visibleTracks.get(), proposal.items, proposal.trackDelta),
+          }
+        : proposal,
   };
 }
 
-export const defaultConstraints: readonly Constraint[] = [tracksConstraint()];
+/**
+ * A resize keeps every Item between `min` and `max` long, in the unit of the TimeModel: the Item that reaches a limit
+ * first stops the group. An Item that is outside the limits already is not made longer or shorter to reach them.
+ * `min` is 1 without it, so the start stays before the end.
+ */
+export function durationConstraint({
+  min = 1,
+  max = Number.POSITIVE_INFINITY,
+}: {
+  min?: number;
+  max?: number;
+} = {}): Constraint {
+  checkNotNegative('The min of durationConstraint', min);
+  // Infinity is no limit, and NaN would make every resize fail later.
+  checkAboveZero('The max of durationConstraint', max);
+  checkAtMost('The min of durationConstraint', min, 'its max', max);
+  return {
+    key: 'duration',
+    apply(proposal) {
+      if (proposal.kind !== 'resize') {
+        return proposal;
+      }
+      // The duration grows by the delta at the end, and shrinks by it at the start.
+      const sign = proposal.edge === 'end' ? 1 : -1;
+      let lowest = Number.NEGATIVE_INFINITY;
+      let highest = Number.POSITIVE_INFINITY;
+      for (const { duration } of proposal.items) {
+        if (duration !== undefined) {
+          const shrink = (min - duration) * sign;
+          const grow = (max - duration) * sign;
+          lowest = Math.max(lowest, Math.min(shrink, grow));
+          highest = Math.min(highest, Math.max(shrink, grow));
+        }
+      }
+      // A limit on the other side of 0 would move an edge the other way: such an Item only keeps its duration.
+      return { ...proposal, delta: Math.min(Math.max(proposal.delta, Math.min(lowest, 0)), Math.max(highest, 0)) };
+    },
+  };
+}
+
+export const defaultConstraints: readonly Constraint[] = [tracksConstraint(), durationConstraint()];
 
 /** The change after every Constraint, or `null` when one of them rejected it. */
 export function constrained<TItem extends AnyItem>(
@@ -65,15 +109,30 @@ export function constrained<TItem extends AnyItem>(
   proposal: Proposal<TItem>,
   context: ConstraintContext<TItem>,
 ): GestureChange | null {
-  let change: GestureChange = { kind: proposal.kind, delta: proposal.delta, trackDelta: proposal.trackDelta };
+  const { items, ...rest } = proposal;
+  let change: GestureChange = rest;
   for (const constraint of constraints) {
-    const next = constraint.apply({ ...change, items: proposal.items }, context);
+    const next = constraint.apply({ ...change, items }, context);
     if (!next) {
       return null;
     }
-    checkFinite(`The delta from the Constraint "${constraint.key}"`, next.delta);
-    checkInteger(`The Track delta from the Constraint "${constraint.key}"`, next.trackDelta);
-    change = { kind: change.kind, delta: next.delta, trackDelta: next.trackDelta };
+    change = narrowed(constraint.key, change, next);
   }
   return change;
+}
+
+/** The numbers of what a Constraint returned. The rest, such as the edge, stays as it was. */
+function narrowed(key: string, change: GestureChange, next: GestureChange): GestureChange {
+  checkFinite(`The delta from the Constraint "${key}"`, next.delta);
+  if (change.kind === 'resize' && next.kind === 'resize') {
+    return { ...change, delta: next.delta };
+  }
+  if (change.kind === 'move' && next.kind === 'move') {
+    checkInteger(`The Track delta from the Constraint "${key}"`, next.trackDelta);
+    return { ...change, delta: next.delta, trackDelta: next.trackDelta };
+  }
+  throw new TimelinedError(
+    'invalid-argument',
+    `The Constraint "${key}" has to return a change of the kind "${change.kind}", and returned "${next.kind}".`,
+  );
 }

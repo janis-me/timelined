@@ -5,7 +5,7 @@ export type { Clock } from './clock';
 export { createClock } from './clock';
 export type { CommandCall, CommandContext, CommandDef, CommandDefs, CommandFunctions, Commands } from './commands';
 export type { Constraint, ConstraintContext, Proposal } from './constraints';
-export { defaultConstraints, tracksConstraint } from './constraints';
+export { defaultConstraints, durationConstraint, tracksConstraint } from './constraints';
 export type { TimelinedErrorCode } from './errors';
 export { TimelinedError } from './errors';
 export type { Target, ViewInput } from './input';

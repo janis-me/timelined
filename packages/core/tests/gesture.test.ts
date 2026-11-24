@@ -45,7 +45,7 @@ describe('setGesture', () => {
 
     timeline.setGesture({ kind: 'move', delta: 0, trackDelta: 5 });
 
-    expect(timeline.state.gesture.get()?.trackDelta).toBe(1);
+    expect(timeline.state.gesture.get()).toMatchObject({ trackDelta: 1 });
   });
 
   it('makes no Gesture without a Selection', () => {
@@ -205,7 +205,7 @@ describe('a drag', () => {
     view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 150, trackIndex: 0 });
     view.input({ type: 'dragMove', x: 150, trackIndex: 2 });
 
-    expect(timeline.state.gesture.get()?.trackDelta).toBe(2);
+    expect(timeline.state.gesture.get()).toMatchObject({ trackDelta: 2 });
   });
 
   it('keeps its Tracks while the pointer is over no Track', () => {

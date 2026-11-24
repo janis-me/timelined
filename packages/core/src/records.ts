@@ -33,14 +33,12 @@ export interface Selection {
 }
 
 /**
- * What a Gesture would change. A move takes the selected Items by `delta` in time and by `trackDelta` Tracks,
- * as the `move` Command does.
+ * What a Gesture would change, as the Command of the same name does. A move takes the selected Items by `delta` in time
+ * and by `trackDelta` Tracks. A resize moves one edge of each selected Item that has a duration by `delta`.
  */
-export interface GestureChange {
-  kind: 'move';
-  delta: number;
-  trackDelta: number;
-}
+export type GestureChange =
+  | { kind: 'move'; delta: number; trackDelta: number }
+  | { kind: 'resize'; edge: 'start' | 'end'; delta: number };
 
 /**
  * What an input in progress, such as a drag, would change, with the Items it is about. It is shown as a Preview
