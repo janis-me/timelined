@@ -44,6 +44,18 @@ export interface KeyListener {
   stop(): void;
 }
 
+const BACK_AND_FORWARD = new Set(['ArrowLeft', 'ArrowRight']);
+
+/**
+ * Browsers go back or forward with Alt or Cmd and a left or right arrow, which would leave the page of a Timeline for a
+ * key that missed its Binding, such as a nudge without a Selection.
+ */
+function keepPage(event: KeyboardEvent): void {
+  if (BACK_AND_FORWARD.has(event.key) && (event.altKey || event.metaKey || event.ctrlKey)) {
+    event.preventDefault();
+  }
+}
+
 /** Sends the keys of the Timeline of `root` to the View. A key that a Binding handled is not left to the browser. */
 export function listenForKeys(
   root: HTMLElement,
@@ -66,8 +78,11 @@ export function listenForKeys(
     if ((control && !registry.itemIds.has(control)) || other || event.isComposing) {
       return;
     }
-    // A key from outside the root that another listener cancelled is that listener's key.
     const outside = !(event.target instanceof Node && root.contains(event.target));
+    if (!outside) {
+      keepPage(event);
+    }
+    // A key from outside the root that another listener cancelled is that listener's key.
     if ((outside && event.defaultPrevented) || !ownsKey(root, event.target, target !== null)) {
       return;
     }

@@ -43,6 +43,10 @@ export interface ViewOptions {
   snap?: boolean | undefined;
   /** How close on screen an edge that moves has to come to a time to snap to it, in px. 8 without it. */
   snapPx?: number | undefined;
+  /** The step of a key, in time units. Without it, the fixed step of the TimeModel, or else the next line of the grid. */
+  step?: number | undefined;
+  /** The large step of a key, as `step`, with the major lines of the grid. */
+  largeStep?: number | undefined;
 }
 
 export interface TimeRange {
@@ -104,6 +108,11 @@ export interface View {
    * For an Item of the Gesture in progress it is the place of its Preview.
    */
   geometry(item: AnyItem): ItemGeometry;
+  /**
+   * The time one key step from `time`: the next line of the grid in that direction, or `time` plus or minus a fixed
+   * step of the options or the TimeModel. A large step goes to the next major line, or by the large fixed step.
+   */
+  stepFrom(time: number, direction: 'earlier' | 'later', large?: boolean): number;
   /** Multiplies the zoom by `factor`. The time at `anchor`, in px from the left edge, stays where it is. */
   zoomBy(factor: number, anchor?: number): void;
   /** Moves the Viewport by `px`. A positive value moves it to later times. */
@@ -160,6 +169,12 @@ function checkOptions(options: ViewOptions): void {
   }
   if (options.snapPx !== undefined) {
     checkNotNegative('snapPx', options.snapPx);
+  }
+  for (const name of ['step', 'largeStep'] as const) {
+    const value = options[name];
+    if (value !== undefined) {
+      checkPositive(name, value);
+    }
   }
   if (options.viewport) {
     checkFinite('The start of the viewport', options.viewport.start);
@@ -437,6 +452,22 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   const visibleItems = new Map<string | undefined, Readable<readonly string[]>>();
 
+  /**
+   * The distance of two lines of the grid, or of two major lines. With fewer than two major lines, as in a very narrow
+   * View, the large step is the small one, and one time unit while there are not two ticks at all.
+   */
+  function gridStep(major: boolean): number {
+    const times = ticks
+      .get()
+      .filter(tick => !major || tick.level === 'major')
+      .map(tick => tick.time);
+    const [first, second] = times;
+    if (first !== undefined && second !== undefined) {
+      return second - first;
+    }
+    return major ? gridStep(false) : 1;
+  }
+
   function keyInput(event: KeyPress): boolean {
     const binding = findBinding(timeline.getBindings(), event);
     if (!binding) {
@@ -502,6 +533,16 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       const { start, duration } = timeline.state.previews.get().get(item.id) ?? item;
       const x = timeToLayoutPx(start);
       return { x, width: duration === undefined ? 0 : timeToLayoutPx(start + duration) - x };
+    },
+    stepFrom(time, direction, large = false) {
+      const sign = direction === 'later' ? 1 : -1;
+      const steps = timeline.timeModel.steps;
+      const fixed = large ? (options.largeStep ?? steps?.large) : (options.step ?? steps?.small);
+      if (fixed !== undefined) {
+        return time + sign * fixed;
+      }
+      const line = gridStep(large);
+      return sign > 0 ? Math.floor(time / line) * line + line : Math.ceil(time / line) * line - line;
     },
     zoomBy,
     panBy,

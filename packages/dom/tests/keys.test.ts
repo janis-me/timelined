@@ -133,3 +133,24 @@ describe('a character typed with AltGr', () => {
     },
   );
 });
+
+describe('the keys that browsers use for going back and forward', () => {
+  it.for([
+    ['Alt', { altKey: true }],
+    ['Mod', /Mac|iPhone|iPad/.test(navigator.platform) ? { metaKey: true } : { ctrlKey: true }],
+  ] as const)('are cancelled inside the root with %s, also when no Command took them', ([, init]) => {
+    const { timeline, a } = mountRegistered();
+    timeline.setOptions({ bindings: [] });
+    a.focus();
+
+    expect(keydown(a, 'ArrowLeft', init).defaultPrevented).toBe(true);
+  });
+
+  it('are left alone outside the root', () => {
+    mountRegistered();
+    const outside = document.createElement('div');
+    document.body.append(outside);
+
+    expect(keydown(outside, 'ArrowLeft', { altKey: true }).defaultPrevented).toBe(false);
+  });
+});

@@ -29,6 +29,8 @@ export interface TimeModel {
   toSeconds(time: number): number;
   /** The time of real seconds. It has fractions: the Clock is not held to whole times. */
   fromSeconds(seconds: number): number;
+  /** Fixed steps for keys, in time units. Without them a View steps from one line of its grid to the next. */
+  readonly steps?: { small: number; large: number } | undefined;
 }
 
 const MAX_TICKS = 10_000;
@@ -125,6 +127,8 @@ export function frames({ fps }: { fps: number }): TimeModel {
   const divisors = Array.from({ length: fps - 1 }, (_, index) => index + 1).filter(step => fps % step === 0);
   const ladder = [...divisors, ...SECONDS.map(seconds => seconds * fps)];
   return {
+    // As video editors: one frame, and ten as a large step.
+    steps: { small: 1, large: 10 },
     ticks: request => ticksFromLadder(ladder, request, format),
     format,
     toSeconds: time => time / fps,

@@ -24,6 +24,13 @@ export interface BaselineCommands {
    * Constraints allow: by default each one stays at least 1 long. It ends the Gesture in progress.
    */
   resize: { edge: 'start' | 'end'; delta: number };
+  /**
+   * Moves the selected Items by one key step, in one Transaction, as far as the Constraints allow: the Item with the
+   * Focus, or else the first selected one, starts one step from where it started. With the View of a key the step goes
+   * to the next line of its grid or is its fixed step (`View.stepFrom`); without a View it is the fixed step of the
+   * TimeModel, or one time unit.
+   */
+  nudge: { direction: 'earlier' | 'later'; large?: boolean };
   /** Ends the Gesture in progress without a change. A key bound to it is left to the page when there is no Gesture. */
   cancel: undefined;
   /** Moves the Focus to an Item. The Selection stays as it is. */
