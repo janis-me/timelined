@@ -214,7 +214,7 @@ export function RootWithSwappedView(): ReactNode {
 }
 
 /** A Root of 400 px at 0.1 px per ms, with a Ruler, a Playhead and buttons that use the Commands. */
-export function Player({ style }: { style?: CSSProperties }): ReactNode {
+export function Player({ style, keyTarget }: { style?: CSSProperties; keyTarget?: Document }): ReactNode {
   const timeline = useCreateTimeline();
   return (
     <Timeline.Provider timeline={timeline}>
@@ -225,7 +225,7 @@ export function Player({ style }: { style?: CSSProperties }): ReactNode {
         Toggle
       </button>
       <Readout />
-      <Timeline.Root defaultViewport={{ zoom: 0.1 }} style={{ width: 400, ...style }}>
+      <Timeline.Root defaultViewport={{ zoom: 0.1 }} style={{ width: 400, ...style }} keyTarget={keyTarget}>
         <Timeline.Ruler style={{ height: 20 }} />
         <Timeline.Tracks />
         <Timeline.Playhead />
