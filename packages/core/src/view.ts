@@ -104,8 +104,8 @@ export interface View {
   setTrackOnScreen(trackId: string | undefined, onScreen: boolean): void;
   /** Sets the given options and keeps the others. An option set to `undefined` is no longer given. */
   setOptions(options: ViewOptions): void;
-  /** The entry for neutral input events. */
-  input(event: ViewInput): void;
+  /** The entry for neutral input events. Returns whether the input did something. */
+  input(event: ViewInput): boolean;
 }
 
 /** 100 px of a wheel, one notch of most mice, doubles or halves the zoom. */
@@ -269,6 +269,24 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   const offScreen = atom<ReadonlySet<string | undefined>>(new Set());
 
+  // The drag in progress. A drag on the Ruler moves the Clock.
+  let drag: { kind: 'seek' } | null = null;
+
+  function dragInput(event: Extract<ViewInput, { type: 'dragStart' | 'dragMove' | 'dragEnd' }>): boolean {
+    if (event.type === 'dragStart') {
+      drag = event.target.kind === 'ruler' ? { kind: 'seek' } : null;
+    }
+    if (!drag) {
+      return false;
+    }
+    if (event.type === 'dragEnd') {
+      drag = null;
+    } else {
+      timeline.commands.seek({ time: pxToTime(event.x) });
+    }
+    return true;
+  }
+
   const visibleItems = new Map<string | undefined, Readable<readonly string[]>>();
 
   return {
@@ -344,6 +362,9 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       }
     },
     input(event) {
+      if (event.type === 'dragStart' || event.type === 'dragMove' || event.type === 'dragEnd') {
+        return dragInput(event);
+      }
       if (event.type === 'pan') {
         panBy(event.px);
       } else if (event.type === 'zoom') {
@@ -355,6 +376,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       } else {
         timeline.commands.clearSelection();
       }
+      return true;
     },
   };
 }

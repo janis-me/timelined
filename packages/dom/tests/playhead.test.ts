@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { mountRegistered } from './fixtures/mount';
 
@@ -190,5 +190,114 @@ describe('a native click on the Ruler', () => {
     await userEvent.click(ruler, { position: { x: 100, y: 5 } });
 
     expect(timeline.now()).toBe(0);
+  });
+});
+
+describe('a drag on the Ruler', () => {
+  function mountRuler(options?: { seekOnDrag: boolean }) {
+    const fixture = mountRegistered();
+    const ruler = document.createElement('div');
+    ruler.style.cssText = 'width: 400px; height: 20px';
+    fixture.root.prepend(ruler);
+    fixture.dom.ruler(ruler, options);
+    return { ...fixture, ruler };
+  }
+
+  /** `x` is in px from the left edge of the Ruler. Without `init`, the main button is down. */
+  function pointer(type: string, ruler: HTMLElement, x: number, init: PointerEventInit = { button: 0, buttons: 1 }) {
+    const event = new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      clientX: ruler.getBoundingClientRect().left + x,
+      ...init,
+    });
+    ruler.dispatchEvent(event);
+  }
+
+  it('moves the Clock to the time under the pointer when the button goes down', () => {
+    const { timeline, ruler } = mountRuler();
+
+    pointer('pointerdown', ruler, 100);
+
+    expect(timeline.now()).toBe(1000);
+  });
+
+  it('moves the Clock with the pointer, once per frame', async () => {
+    const { timeline, ruler } = mountRuler();
+    pointer('pointerdown', ruler, 100);
+
+    pointer('pointermove', ruler, 150);
+    pointer('pointermove', ruler, 250);
+    const before = timeline.now();
+    await frames(1);
+
+    expect([before, timeline.now()]).toEqual([1000, 2500]);
+  });
+
+  it('captures the pointer on the root, so the moves arrive when the pointer leaves the Ruler', () => {
+    const { root, ruler } = mountRuler();
+    const capture = vi.spyOn(root, 'setPointerCapture');
+
+    pointer('pointerdown', ruler, 100);
+
+    expect(capture).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it('ends when the button is released', async () => {
+    const { timeline, ruler } = mountRuler();
+    pointer('pointerdown', ruler, 100);
+    pointer('pointerup', ruler, 100, { button: 0, buttons: 0 });
+
+    pointer('pointermove', ruler, 250);
+    await frames(1);
+
+    expect(timeline.now()).toBe(1000);
+  });
+
+  it('ends when the button was released where no event reported it', async () => {
+    const { timeline, ruler } = mountRuler();
+    pointer('pointerdown', ruler, 100);
+
+    pointer('pointermove', ruler, 250, { button: -1, buttons: 0 });
+    await frames(1);
+
+    expect(timeline.now()).toBe(1000);
+  });
+
+  it('does not start on a control of the app inside the Ruler', () => {
+    const { timeline, ruler } = mountRuler();
+    const button = document.createElement('button');
+    ruler.append(button);
+
+    button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, buttons: 1, clientX: 100 }));
+
+    expect(timeline.now()).toBe(0);
+  });
+
+  it('does not start with another button', () => {
+    const { timeline, ruler } = mountRuler();
+
+    pointer('pointerdown', ruler, 100, { button: 2, buttons: 2 });
+
+    expect(timeline.now()).toBe(0);
+  });
+
+  it('does nothing on a Ruler that registered with seekOnDrag off', async () => {
+    const { timeline, ruler } = mountRuler({ seekOnDrag: false });
+
+    pointer('pointerdown', ruler, 100);
+    pointer('pointermove', ruler, 250);
+    await frames(1);
+
+    expect(timeline.now()).toBe(0);
+  });
+
+  it('still lets a click seek on a Ruler that registered with seekOnDrag off', async () => {
+    const { timeline, ruler } = mountRuler({ seekOnDrag: false });
+
+    await userEvent.click(ruler, { position: { x: 100, y: 5 } });
+
+    expect(timeline.now()).toBe(1000);
   });
 });

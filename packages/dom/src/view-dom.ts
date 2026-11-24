@@ -18,8 +18,11 @@ export interface ViewDom {
    */
   trackLane(trackId: string | undefined, element: HTMLElement): Cleanup;
   item(id: string, element: HTMLElement): Cleanup;
-  /** The time scale. A click on it moves the Clock to the time under the pointer. */
-  ruler(element: HTMLElement): Cleanup;
+  /**
+   * The time scale. A click on it moves the Clock to the time under the pointer, and so does a drag with the main
+   * button, from the press on. `seekOnDrag: false` leaves only the click.
+   */
+  ruler(element: HTMLElement, options?: { seekOnDrag?: boolean | undefined }): Cleanup;
   /**
    * The line at the current time. It is outside every content element, so its place is measured from the left edge
    * of the Viewport, and it is marked with `data-hidden` when its time is not visible.
@@ -96,8 +99,8 @@ export function createViewDom(view: View): ViewDom {
       return register(registry.items, id, { element }, () => registry.itemIds.delete(element));
     },
 
-    ruler(element) {
-      return register(registry.rulers, element, {});
+    ruler(element, options) {
+      return register(registry.rulers, element, { seekOnDrag: options?.seekOnDrag ?? true });
     },
 
     playhead(element) {
