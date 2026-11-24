@@ -10,7 +10,7 @@ import {
   type ViewOptions,
   type VisibleTrack,
 } from '@timelined/core';
-import { createViewDom } from '@timelined/dom';
+import { createViewDom, followTime } from '@timelined/dom';
 import {
   type ComponentProps,
   type ContextType,
@@ -244,15 +244,18 @@ export function Item(divProps: DivProps): ReactNode {
 export interface RulerProps extends Omit<DivProps, 'children'> {
   /** Has to render a `Tick`, which is what positions itself at the time of the tick. */
   children?: (tick: TickData) => ReactNode;
+  /** Whether a drag on the Ruler moves the Clock with the pointer. True without it. A click always moves it. */
+  seekOnDrag?: boolean | undefined;
 }
 
-/** The time scale. Hidden from assistive technology, which gets times from the Items. */
-export function Ruler({ children, ...divProps }: RulerProps): ReactNode {
+/** The time scale. A click or a drag on it moves the Clock there. Hidden from assistive technology, which gets times from the Items. */
+export function Ruler({ children, seekOnDrag, ...divProps }: RulerProps): ReactNode {
   const { dom } = useViewContext('Ruler');
   const ticks = useTicks();
+  const ref = useCallback((element: HTMLDivElement) => dom.ruler(element, { seekOnDrag }), [dom, seekOnDrag]);
   const contentRef = useCallback((element: HTMLDivElement) => dom.content(element), [dom]);
   return (
-    <div aria-hidden="true" {...divProps} data-timelined="ruler">
+    <div aria-hidden="true" {...divProps} data-timelined="ruler" ref={ref}>
       <div data-timelined="ruler-content" ref={contentRef}>
         {ticks.map(tick => (
           <TickContext key={tick.time} value={tick}>
@@ -280,4 +283,21 @@ export function Tick({ children, ...divProps }: DivProps): ReactNode {
       {content}
     </div>
   );
+}
+
+/** The line at the current time, over the lanes of the Root. Hidden from assistive technology until it can be moved with keys. */
+export function Playhead(divProps: DivProps): ReactNode {
+  const { dom } = useViewContext('Playhead');
+  const ref = useCallback((element: HTMLDivElement) => dom.playhead(element), [dom]);
+  return <div aria-hidden="true" {...divProps} data-timelined="playhead" ref={ref} />;
+}
+
+/**
+ * The current time as text, in the format of the TimeModel. The DOM package writes the text, in every frame while
+ * the Clock is playing, so this Part does not render again for it.
+ */
+export function Time(spanProps: Omit<ComponentProps<'span'>, 'children'>): ReactNode {
+  const timeline = useTimeline();
+  const ref = useCallback((element: HTMLSpanElement) => followTime(timeline, element), [timeline]);
+  return <span {...spanProps} data-timelined="time" ref={ref} />;
 }

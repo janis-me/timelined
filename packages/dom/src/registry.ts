@@ -7,10 +7,20 @@ export interface Registry {
   readonly lanes: Map<Element, { trackId: string | undefined }>;
   readonly ticks: Map<HTMLElement, { time: number }>;
   readonly contents: Map<HTMLElement, object>;
+  readonly rulers: Map<Element, { seekOnDrag: boolean }>;
+  readonly playheads: Map<HTMLElement, object>;
 }
 
 export function createRegistry(): Registry {
-  return { items: new Map(), itemIds: new WeakMap(), lanes: new Map(), ticks: new Map(), contents: new Map() };
+  return {
+    items: new Map(),
+    itemIds: new WeakMap(),
+    lanes: new Map(),
+    ticks: new Map(),
+    contents: new Map(),
+    rulers: new Map(),
+    playheads: new Map(),
+  };
 }
 
 /**
@@ -38,13 +48,23 @@ export function laneOf(registry: Registry, root: HTMLElement, node: EventTarget 
   return closestIn(registry.lanes, root, node);
 }
 
-/** What a node inside a registered lane hit, or `null` for a node outside every lane or inside a control. */
-export function targetOf(registry: Registry, root: HTMLElement, node: EventTarget | null): Target | null {
+export interface Hit {
+  target: Target;
+  /** The element that the px of a pointer are counted from: its left edge is the left edge of the Viewport. */
+  area: Element;
+}
+
+/** What a node hit, or `null` for a node outside every lane and Ruler, or inside a control. */
+export function hitOf(registry: Registry, root: HTMLElement, node: EventTarget | null): Hit | null {
+  const ruler = closestIn(registry.rulers, root, node);
+  if (ruler) {
+    return node instanceof Element && node.closest(CONTROLS) ? null : { target: { kind: 'ruler' }, area: ruler };
+  }
   const lane = laneOf(registry, root, node);
   for (let element = node instanceof Element ? node : null; lane && element && element !== lane; ) {
     const id = registry.itemIds.get(element);
     if (id !== undefined) {
-      return { kind: 'item', id };
+      return { target: { kind: 'item', id }, area: lane };
     }
     // Checked after the Item, because an Item element may be a control itself.
     if (element.matches(CONTROLS)) {
@@ -52,5 +72,10 @@ export function targetOf(registry: Registry, root: HTMLElement, node: EventTarge
     }
     element = element.parentElement;
   }
-  return lane ? { kind: 'empty' } : null;
+  return lane ? { target: { kind: 'empty' }, area: lane } : null;
+}
+
+/** The px of a pointer from the left edge of the area of a hit. */
+export function xOf(hit: Hit, event: MouseEvent): number {
+  return event.clientX - hit.area.getBoundingClientRect().left;
 }

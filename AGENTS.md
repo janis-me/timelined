@@ -49,6 +49,7 @@ Packages defined in `pnpm-workspace.yaml`.
 - **End-to-end tests** (browser) come later, in `e2e/` as `*.spec.ts`
 - **Test style**: one behavior per test, literal expected values, no snapshots, no retries. Spies (`vi.fn`) are fine; `vi.mock` needs a comment that says why passing the dependency in does not work
 - **Words**: use the terms of the glossary in names, comments and test names
+- **Where a value is written, and how often**: a framework renders from the state of the core, which changes once per input, and `state.time` ten times a second while playing. What follows the pointer or the Clock in every frame (the place of an Item, the pan offset, the Playhead, the text of `Timeline.Time`) is written to registered elements by `@timelined/dom` and never rendered. `@timelined/dom` collects wheel and pointer moves and sends them to the View once per frame. The core throttles nothing
 
 ## Do not touch
 
