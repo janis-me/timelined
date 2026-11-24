@@ -2,13 +2,15 @@ export type Cleanup = () => void;
 
 /** Listens to an event and returns the cleanup that stops it. */
 export function listen<TType extends keyof GlobalEventHandlersEventMap>(
-  target: HTMLElement,
+  target: HTMLElement | Document,
   type: TType,
   listener: (event: GlobalEventHandlersEventMap[TType]) => void,
   options?: AddEventListenerOptions,
 ): Cleanup {
-  target.addEventListener(type, listener, options);
-  return () => target.removeEventListener(type, listener, options);
+  // The cast: an element and a document have different event maps, and the events of this map are in both.
+  const node = target as HTMLElement;
+  node.addEventListener(type, listener, options);
+  return () => node.removeEventListener(type, listener, options);
 }
 
 /**

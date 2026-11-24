@@ -1,5 +1,6 @@
 import type { View } from '@timelined/core';
 import { type Cleanup, register } from './cleanup';
+import { createFocusFollower } from './focus';
 import { createInputFrame } from './frame';
 import { type LaneWatcher, watchLanes } from './lanes';
 import { listenForPointer } from './pointer';
@@ -40,6 +41,7 @@ export interface ViewDom {
 export function createViewDom(view: View): ViewDom {
   const registry = createRegistry();
   const writer = createWriter(view, registry);
+  const focus = createFocusFollower(view, registry);
   let lanes: LaneWatcher | null = null;
   let activeRoot: { element: HTMLElement; stop: Cleanup } | null = null;
 
@@ -56,6 +58,8 @@ export function createViewDom(view: View): ViewDom {
         lanes = null;
       },
       writer.start(),
+      // After the writer, so the element that gets the focus of the browser is a stop of the Tab key by then.
+      focus.listen(root),
     ];
     return () => {
       for (const cleanup of cleanups) {
@@ -93,10 +97,20 @@ export function createViewDom(view: View): ViewDom {
         registry.itemIds.delete(replaced.element);
       }
       registry.itemIds.set(element, id);
+      const cleanup = register(registry.items, id, { element }, () => {
+        registry.itemIds.delete(element);
+        focus.removed(element);
+        // Without a Focus the first Item is the stop of the Tab key, and that was perhaps this one.
+        const first = registry.items.entries().next().value;
+        if (activeRoot && first && !view.timeline.state.focus.get()) {
+          writer.item(first[0], first[1].element);
+        }
+      });
       if (activeRoot) {
         writer.item(id, element);
+        focus.follow();
       }
-      return register(registry.items, id, { element }, () => registry.itemIds.delete(element));
+      return cleanup;
     },
 
     ruler(element, options) {
