@@ -200,6 +200,9 @@ catalogs:
     '@vitest/coverage-v8':
       specifier: ^5.1.1
       version: 5.1.1
+    axe-core:
+      specifier: ^4.14.1
+      version: 4.14.1
     playwright:
       specifier: ^1.65.1
       version: 1.65.1
@@ -346,6 +349,9 @@ importers:
       '@vitest/browser-playwright':
         specifier: catalog:testing
         version: 5.1.1(playwright@1.65.1)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.1)
+      axe-core:
+        specifier: catalog:testing
+        version: 4.14.1
       playwright:
         specifier: catalog:testing
         version: 1.65.1
@@ -1181,6 +1187,10 @@ packages:
 
   ast-v8-to-istanbul@1.0.8:
     resolution: {integrity: sha512-lPdpagk13ANXV+HClJEpCZM7kUsl5XcvgqKzZhaj6Ve1ZFICcY2sGhAN1n1vT0tML6EclT7bfVgTxqL57Gkpow==}
+
+  axe-core@4.14.1:
+    resolution: {integrity: sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==}
+    engines: {node: '>=4'}
 
   cac@7.1.1:
     resolution: {integrity: sha512-8zc+h51HxpodKsA7L4PpBNd+9qlrfuUcyUDE5a793BJfN4NZgwk7v9NmrY3ptZ+Sk0+ToigxSzkb47AsEgyizw==}
@@ -2356,6 +2366,8 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
       estree-walker: 3.0.3
       js-tokens: 10.0.1
+
+  axe-core@4.14.1: {}
 
   cac@7.1.1: {}
 

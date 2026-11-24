@@ -21,6 +21,7 @@ Packages defined in `pnpm-workspace.yaml`.
 - TypeScript 7, strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `erasableSyntaxOnly`). Published packages also set `isolatedDeclarations`, so every export needs an explicit type
 - Biome for lint + format + import sort (root `biome.json`: `recommended` plus strict extras, no warnings; a `biome-ignore` always says why)
 - Vitest for tests. The root `vitest.config.ts` makes every folder in `packages/` a project, named after the package. It finds every `*.test.ts`: unit tests in `src/**/__tests__/` and integration tests in `tests/`. The core runs in Node. `packages/dom` and `packages/react` have their own `vitest.config.ts` and run in a real browser (Vitest browser mode, Playwright driving the installed Chrome, headless)
+- axe-core (dev dependency of `packages/react`, `testing` catalog) checks the ARIA structure of a rendered Timeline in several states, in `tests/accessibility.test.tsx`. It does not check keyboard behavior or announcements; tests do that directly
 - `@tanstack/store` is the core's only runtime dependency, pinned to an exact version and imported only in `packages/core/src/reactive.ts`
 - Relative imports have no file extension
 - tsdown builds published packages to `dist/`. In the workspace a package's `exports` point at `src/`, so nothing needs a build to be used or tested; `publishConfig.exports` points at `dist/`
