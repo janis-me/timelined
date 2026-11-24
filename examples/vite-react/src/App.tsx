@@ -1,9 +1,7 @@
 import {
   type AnyItem,
   type AnyTrack,
-  applyDiffToArray,
   Timeline,
-  type Transaction,
   useCreateView,
   useSelection,
   useTimeline,
@@ -137,9 +135,6 @@ function Editor(): ReactNode {
 
 export function App(): ReactNode {
   const [items, setItems] = useState(initialItems);
-  // Applies the diff to the latest Items, so two Transactions before the next render both arrive.
-  const onItemsChange = (_next: AnyItem[], transaction: Transaction) =>
-    setItems(current => applyDiffToArray(current, transaction.items));
   return (
     <main>
       <h1>timelined</h1>
@@ -147,7 +142,7 @@ export function App(): ReactNode {
         Click an Item to select it. Click the empty part of a lane to clear the Selection. Scroll sideways over a lane
         to pan, and pinch or hold Ctrl and scroll to zoom.
       </p>
-      <Timeline.Provider items={items} onItemsChange={onItemsChange} defaultTracks={tracks}>
+      <Timeline.Provider items={items} onItemsChange={setItems} defaultTracks={tracks}>
         <Toolbar />
         <Editor />
       </Timeline.Provider>
