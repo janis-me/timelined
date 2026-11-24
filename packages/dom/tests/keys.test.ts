@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { mountRegistered } from './fixtures/mount';
+
+/** Dispatches a keydown event on the element and returns it. */
+function keydown(element: HTMLElement, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+  element.dispatchEvent(event);
+  return event;
+}
+
+describe('a key with a Binding, pressed on an Item element', () => {
+  it('runs the Command of the Binding', () => {
+    const { timeline, a } = mountRegistered();
+    a.focus();
+
+    keydown(a, 'ArrowRight');
+
+    expect(timeline.state.focus.get()?.id).toBe('b');
+  });
+
+  it('moves the focus of the browser with the Focus', () => {
+    const { a, b } = mountRegistered();
+    a.focus();
+
+    keydown(a, 'ArrowRight');
+
+    expect(document.activeElement).toBe(b);
+  });
+
+  it('is cancelled, so the browser does not scroll the page', () => {
+    const { a } = mountRegistered();
+    a.focus();
+
+    expect(keydown(a, 'ArrowRight').defaultPrevented).toBe(true);
+  });
+
+  it('counts the Command key on an Apple device, and the Ctrl key elsewhere, as Mod', () => {
+    const { timeline, a } = mountRegistered();
+    a.focus();
+    timeline.commands.select({ ids: ['a'] });
+
+    keydown(a, 'ArrowRight', /Mac|iPhone|iPad/.test(navigator.platform) ? { metaKey: true } : { ctrlKey: true });
+
+    expect(timeline.state.selection.get().ids).toEqual(['a']);
+  });
+
+  it('is left to the browser when the Command key and the Ctrl key are both held', () => {
+    const { a } = mountRegistered();
+    a.focus();
+
+    expect(keydown(a, 'ArrowRight', { metaKey: true, ctrlKey: true }).defaultPrevented).toBe(false);
+  });
+
+  it('is left to the browser while text is being composed', () => {
+    const { a } = mountRegistered();
+    a.focus();
+
+    expect(keydown(a, 'ArrowRight', { isComposing: true }).defaultPrevented).toBe(false);
+  });
+});
+
+describe('a key without a Binding, pressed on an Item element', () => {
+  it('is left to the browser', () => {
+    const { a } = mountRegistered();
+    a.focus();
+
+    expect(keydown(a, 'x').defaultPrevented).toBe(false);
+  });
+});
+
+describe('a key pressed in a control of the app inside a lane', () => {
+  it('is left to the control', () => {
+    const { timeline, a } = mountRegistered();
+    timeline.commands.focus({ id: 'a' });
+    const input = document.createElement('input');
+    a.append(input);
+
+    const event = keydown(input, 'ArrowRight');
+
+    expect([event.defaultPrevented, timeline.state.focus.get()?.id]).toEqual([false, 'a']);
+  });
+});
+
+describe('a key pressed after the cleanup of the root ran', () => {
+  it('does nothing', () => {
+    const { timeline, dom, root, a } = mountRegistered();
+    const stop = dom.root(root);
+    a.focus();
+
+    stop();
+    keydown(a, 'ArrowRight');
+
+    expect(timeline.state.focus.get()?.id).toBe('a');
+  });
+});

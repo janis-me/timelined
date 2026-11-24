@@ -1,4 +1,4 @@
-import { type CommandCall, createTimeline, createView } from '@timelined/core';
+import { type CommandCall, createTimeline, createView, defaultBindings } from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
 
 declare module '@timelined/core' {
@@ -101,5 +101,43 @@ describe('a Command that is not registered', () => {
     expect(() => timeline.run({ command: 'notRegistered' })).toThrow(
       expect.objectContaining({ code: 'unknown-command' }),
     );
+  });
+});
+
+describe('a Command that a key runs', () => {
+  const press = { type: 'key', key: 'f', shift: false, alt: false, mod: false, repeat: false } as const;
+
+  it('gets the View that the key came through', () => {
+    const run = vi.fn();
+    const timeline = createTimeline({
+      commands: { selectFirst: { run } },
+      bindings: [{ key: 'f', command: 'selectFirst', args: { count: 1 } }],
+    });
+    const view = createView(timeline);
+
+    view.input(press);
+
+    expect(run).toHaveBeenCalledWith({ timeline, view }, { count: 1 });
+  });
+
+  it('leaves the key to the page when it returns false', () => {
+    const timeline = createTimeline({
+      commands: { selectFirst: { run: () => false } },
+      bindings: [{ key: 'f', command: 'selectFirst', args: { count: 1 } }],
+    });
+
+    expect(createView(timeline).input(press)).toBe(false);
+  });
+});
+
+describe('getBindings', () => {
+  it('gives the default Bindings without the option', () => {
+    expect(createTimeline().getBindings()).toBe(defaultBindings);
+  });
+
+  it('gives what the function of the option made of the defaults', () => {
+    const timeline = createTimeline({ bindings: defaults => [...defaults, { key: 'x', command: 'remove' }] });
+
+    expect(timeline.getBindings().at(-1)).toEqual({ key: 'x', command: 'remove' });
   });
 });

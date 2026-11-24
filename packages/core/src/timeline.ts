@@ -1,3 +1,4 @@
+import { type Binding, defaultBindings } from './bindings';
 import { checkAtMost, checkFinite, checkItem } from './check';
 import { type Clock, createClock, followClock } from './clock';
 import type { BaselineCommands, CommandCall, CommandDef, CommandDefs, CommandFunctions } from './commands';
@@ -44,6 +45,11 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
    * Read once, when the Timeline is created.
    */
   commands?: Partial<CommandDefs<TItem>> | undefined;
+  /**
+   * The keys and their Commands. A list replaces `defaultBindings`. A function gets them and returns the list to use,
+   * which is the way to add to them. When two Bindings have the same key, the later one runs.
+   */
+  bindings?: readonly Binding[] | ((defaults: readonly Binding[]) => readonly Binding[]) | undefined;
   /** The authority on the current time. A Clock that counts real time without it. Read once, when the Timeline is created. */
   clock?: Clock | undefined;
   /** The unit of every time. `milliseconds()` without it. Read once, when the Timeline is created. */
@@ -80,6 +86,8 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
   readonly timeModel: TimeModel;
   /** The exact current time, in the unit of the TimeModel, with fractions. */
   now(): number;
+  /** The Bindings in use: the defaults, or what the `bindings` option made of them. */
+  getBindings(): readonly Binding[];
   getItem(id: string): TItem | undefined;
   /** The Items of a Track that overlap a range of times, in time order. `undefined` asks for the Items without a Track. */
   queryRange(trackId: string | undefined, start: number, end: number): TItem[];
@@ -215,6 +223,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
 
   const emitter = createEmitter<TimelineEvents<TItem>>(callSafely);
 
+  /** The Bindings in use, with the option they were made from, so a function is called once per option. */
+  let bindings: { from: TimelineOptions<TItem>['bindings']; list: readonly Binding[] } | null = null;
+
   let draft: Draft<TItem> | null = null;
 
   const reportedItems = createReported<ReadonlyMap<string, TItem>>();
@@ -229,6 +240,32 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     clearSelection: {
       run() {
         setSelection({ kind: 'item', ids: [] });
+      },
+    },
+    selectAll: {
+      run() {
+        setSelection({ kind: 'item', ids: [...items.get().keys()] });
+      },
+    },
+    toggleSelection: {
+      run() {
+        const id = focus.get()?.id;
+        const { ids } = selection.get();
+        if (id === undefined) {
+          return false;
+        }
+        setSelection({ kind: 'item', ids: ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id] });
+        return true;
+      },
+    },
+    remove: {
+      run() {
+        const { ids } = selection.get();
+        timeline.transact(tx => {
+          for (const id of ids) {
+            tx.removeItem(id);
+          }
+        });
       },
     },
     focus: {
@@ -351,6 +388,14 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     },
     timeModel,
     now,
+    getBindings() {
+      if (!bindings || bindings.from !== options.bindings) {
+        const given = options.bindings;
+        const list = typeof given === 'function' ? given(defaultBindings) : (given ?? defaultBindings);
+        bindings = { from: given, list };
+      }
+      return bindings.list;
+    },
     run(call, view = null) {
       // The cast: the registry holds a definition per name, and the call pairs a name with the argument of that name.
       const def = defs[call.command] as CommandDef<unknown, TItem> | undefined;
