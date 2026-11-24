@@ -10,7 +10,7 @@ import {
   type ViewOptions,
   type VisibleTrack,
 } from '@timelined/core';
-import { createViewDom } from '@timelined/dom';
+import { createViewDom, followTime } from '@timelined/dom';
 import {
   type ComponentProps,
   type ContextType,
@@ -29,7 +29,7 @@ import {
   ViewContext,
   VisibleTrackContext,
 } from './context';
-import { useItems, useSetOptions, useTicks, useTime, useTimeline, useValue } from './hooks';
+import { useItems, useSetOptions, useTicks, useTimeline, useValue } from './hooks';
 
 type DivProps = Omit<ComponentProps<'div'>, 'ref'>;
 
@@ -292,14 +292,12 @@ export function Playhead(divProps: DivProps): ReactNode {
   return <div aria-hidden="true" {...divProps} data-timelined="playhead" ref={ref} />;
 }
 
-/** The current time as text, in the format of the TimeModel. */
+/**
+ * The current time as text, in the format of the TimeModel. The DOM package writes the text, in every frame while
+ * the Clock is playing, so this Part does not render again for it.
+ */
 export function Time(spanProps: Omit<ComponentProps<'span'>, 'children'>): ReactNode {
-  const { timeModel } = useTimeline();
-  // The format takes whole times, and the Clock has fractions.
-  const time = Math.trunc(useTime());
-  return (
-    <span {...spanProps} data-timelined="time">
-      {timeModel.format(time)}
-    </span>
-  );
+  const timeline = useTimeline();
+  const ref = useCallback((element: HTMLSpanElement) => followTime(timeline, element), [timeline]);
+  return <span {...spanProps} data-timelined="time" ref={ref} />;
 }
