@@ -30,15 +30,15 @@ function setup(snapSources: TimelineOptions['snapSources'] = [itemsSnap()], view
   });
   const view = createView(timeline, { defaultViewport: { zoom: 1 }, ...viewOptions });
   view.setWidth(2000);
-  /** A drag on `a` from 150 px by `px`. */
-  const dragBy = (px: number, target: 'item' | 'start' | 'end' = 'item') => {
+  /** A drag on `a` from 150 px by `px`. `mod` is whether the Mod key is held during the move. */
+  const dragBy = (px: number, target: 'item' | 'start' | 'end' = 'item', mod = false) => {
     view.input({
       type: 'dragStart',
       target: target === 'item' ? { kind: 'item', id: 'a' } : { kind: 'itemEdge', id: 'a', edge: target },
       x: 150,
       trackIndex: 0,
     });
-    view.input({ type: 'dragMove', x: 150 + px, trackIndex: 0 });
+    view.input({ type: 'dragMove', x: 150 + px, trackIndex: 0, mod });
   };
   const delta = () => timeline.state.gesture.get()?.delta;
   return { timeline, view, dragBy, delta };
@@ -355,5 +355,42 @@ describe('the built-in snap sources', () => {
     dragBy(505);
 
     expect(delta()).toBe(500);
+  });
+});
+
+describe('the Mod key during a drag', () => {
+  it('turns snapping off while it is held', () => {
+    const { dragBy, delta } = setup();
+
+    dragBy(295, 'item', true);
+
+    expect(delta()).toBe(295);
+  });
+
+  it('turns snapping on while it is held, when the View does not snap', () => {
+    const { dragBy, delta } = setup(undefined, { snap: false });
+
+    dragBy(295, 'item', true);
+
+    expect(delta()).toBe(300);
+  });
+
+  it('stays held through a zoom during the drag, as with Cmd and the wheel', () => {
+    const { view, dragBy, delta } = setup();
+    dragBy(295, 'item', true);
+
+    // Around the pointer, so the time under it stays, and a little out, so the edge of `b` stays in reach.
+    view.zoomBy(0.98, 445);
+
+    expect(delta()).toBe(295);
+  });
+
+  it('snaps again once it is released', () => {
+    const { view, dragBy, delta } = setup();
+    dragBy(295, 'item', true);
+
+    view.input({ type: 'dragMove', x: 445, trackIndex: 0, mod: false });
+
+    expect(delta()).toBe(300);
   });
 });

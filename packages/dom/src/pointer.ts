@@ -1,6 +1,7 @@
 import type { View } from '@timelined/core';
 import { type Cleanup, listen } from './cleanup';
 import type { InputFrame } from './frame';
+import { isApple } from './platform';
 import { type Hit, hitOf, type Registry, trackIndexAt, xOf } from './registry';
 
 const MAIN_BUTTON = 0;
@@ -28,6 +29,10 @@ interface Drag {
    * release, so the click that follows it does nothing.
    */
   dropped: boolean;
+  /** The last place of the pointer, sent again when the Mod key changes. */
+  last: MouseEvent;
+  /** Whether the Mod key is held, from the last pointer or key event. */
+  mod: boolean;
 }
 
 /** What the pointer that is down does. `buttonDown` is the bit of its button. */
@@ -41,6 +46,8 @@ type Active =
  */
 export function listenForPointer(root: HTMLElement, view: View, registry: Registry, frame: InputFrame): Cleanup {
   let active: Active | null = null;
+  const apple = isApple();
+  const modOf = (event: MouseEvent | KeyboardEvent): boolean => (apple ? event.metaKey : event.ctrlKey);
   // The browser sends a click after a drag, which must not do anything more.
   let skipClick = false;
   let skipTimer: ReturnType<typeof setTimeout> | undefined;
@@ -65,7 +72,7 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
       const { moved } = active;
       active.moved = null;
       // The View no longer has the drag when its Gesture was cancelled, for example with a key.
-      if (!view.input({ type: 'dragMove', ...placeOf(active, moved) })) {
+      if (!view.input({ type: 'dragMove', ...placeOf(active, moved), mod: active.mod })) {
         active.dropped = true;
       }
     }
@@ -145,6 +152,8 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
           started: false,
           moved: null,
           dropped: false,
+          last: event,
+          mod: modOf(event),
         };
         // A drag on the Ruler starts with the press. A press on an Item can still be a click.
         if (onItem || start(drag)) {
@@ -164,12 +173,24 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
         active.x = event.clientX;
       } else if (!active.dropped && (active.started || startAfter(active, event))) {
         active.moved = event;
+        active.last = event;
+        active.mod = modOf(event);
         frame.schedule(sendMove);
       }
     }),
     listen(root, 'pointerup', endOf(false)),
     listen(root, 'pointercancel', endOf(true)),
     listen(root, 'lostpointercapture', endOf(true)),
+    // The Mod key changes the snapping of a drag also while the pointer stands still.
+    ...(['keydown', 'keyup'] as const).map(type =>
+      listen(root.ownerDocument, type, event => {
+        if (active?.kind === 'drag' && active.started && !active.dropped && modOf(event) !== active.mod) {
+          active.mod = modOf(event);
+          active.moved = active.last;
+          frame.schedule(sendMove);
+        }
+      }),
+    ),
   ];
 
   /** Starts the drag of a press once the pointer is far enough from where it went down. */
