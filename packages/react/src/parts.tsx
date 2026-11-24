@@ -17,6 +17,7 @@ import {
   type ReactNode,
   use,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useState,
@@ -63,6 +64,13 @@ type WithoutViewOptions = { [TName in keyof ViewOptions]?: undefined };
 export type RootProps = DivProps & {
   /** The component for each Item type. An Item without a type has the type `default`. */
   itemComponents?: Record<string, ItemComponent>;
+  /**
+   * Without it, keys work while the Timeline is in use: from a press or the focus inside the Root until a press or
+   * the focus outside it. With it, every key that reaches the target counts: an element around the Root, or
+   * `document` for keys that work in the whole page. Keys pressed in a control, such as an input or a button,
+   * are left to it.
+   */
+  keyTarget?: HTMLElement | Document | null | undefined;
 } & (
     | (ViewOptions & { view?: undefined; timeline?: TimelineInstance })
     /** A View from `useCreateView`, for components outside the Root that need it. */
@@ -79,6 +87,7 @@ export function Root({
   timeline: external,
   view: externalView,
   itemComponents = noItemComponents,
+  keyTarget,
   defaultViewport,
   minZoom,
   maxZoom,
@@ -126,6 +135,7 @@ export function Root({
     [instances, itemComponents],
   );
   const ref = useCallback((element: HTMLDivElement) => instances.dom.root(element), [instances]);
+  useEffect(() => (keyTarget ? instances.dom.keys(keyTarget) : undefined), [instances, keyTarget]);
 
   return (
     <TimelineContext value={timeline}>
