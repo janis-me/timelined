@@ -13,6 +13,8 @@ import type { CommandCall } from './commands';
  */
 export type Binding = CommandCall & {
   key: string;
+  /** The mode it applies in. A Binding without it applies only outside every mode. */
+  when?: 'grab' | undefined;
   /** Whether the Command runs again and again while the key is held down. Without it, it runs once per press. */
   repeat?: boolean;
 };
@@ -58,6 +60,23 @@ export const defaultBindings: readonly Binding[] = [
   { key: 'Backspace', command: 'remove' },
   { key: 'Space', command: 'togglePlay' },
   { key: 'Escape', command: 'cancel' },
+  // The grab mode. Alt+Enter, because Enter toggles the Selection, as in React Aria.
+  { key: 'Alt+Enter', command: 'grab', args: {} },
+  { key: 'F2', command: 'grab', args: {} },
+  { key: 'BracketLeft', command: 'grab', args: { part: 'start' }, when: 'grab' },
+  { key: 'BracketRight', command: 'grab', args: { part: 'end' }, when: 'grab' },
+  { key: 'Backslash', command: 'grab', args: { part: 'item' }, when: 'grab' },
+  ...(['ArrowLeft', 'ArrowRight'] as const).flatMap((key, later): Binding[] => {
+    const direction = later ? 'later' : 'earlier';
+    return [
+      { key, command: 'grabStep', args: { direction }, when: 'grab', repeat: true },
+      { key: `Shift+${key}`, command: 'grabStep', args: { direction, large: true }, when: 'grab', repeat: true },
+    ];
+  }),
+  { key: 'ArrowUp', command: 'grabStep', args: { direction: 'up' }, when: 'grab' },
+  { key: 'ArrowDown', command: 'grabStep', args: { direction: 'down' }, when: 'grab' },
+  { key: 'Enter', command: 'drop', when: 'grab' },
+  { key: 'Escape', command: 'cancel', when: 'grab' },
 ];
 
 /** The character of each place on a US keyboard that gives one. */
@@ -112,7 +131,11 @@ function matches(binding: Binding, press: KeyPress): boolean {
   );
 }
 
-/** The last Binding with the key of the press, so that a Binding added later wins. */
-export function findBinding(bindings: readonly Binding[], press: KeyPress): Binding | undefined {
-  return bindings.findLast(binding => matches(binding, press));
+/** The last Binding of the mode with the key of the press, so that a Binding added later wins. */
+export function findBinding(
+  bindings: readonly Binding[],
+  press: KeyPress,
+  mode: 'grab' | undefined,
+): Binding | undefined {
+  return bindings.findLast(binding => binding.when === mode && matches(binding, press));
 }

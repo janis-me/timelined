@@ -156,7 +156,9 @@ export function VideoEditor(): ReactNode {
         moves the playhead, and a new title starts there. A drag on the edge of a clip resizes it: clips stay at least
         half a second long, and nothing starts before the first frame. A drag snaps to the edges of other clips, the
         playhead and the ruler&apos;s ticks; holding Cmd or Ctrl turns that around while it is held. Alt with the left
-        or right arrow key nudges the selected clips by a frame, and by ten frames with Shift.
+        or right arrow key nudges the selected clips by a frame, and by ten frames with Shift. Alt+Enter or F2 grabs
+        them: then [ and ] pick the start or the end, \ the whole clip, the arrow keys move it, Enter drops it and
+        Escape puts it back.
       </p>
       <Timeline.Provider timeline={timeline}>
         <Transport view={view} />

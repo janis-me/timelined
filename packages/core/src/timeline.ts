@@ -10,7 +10,17 @@ import { TimelinedError } from './errors';
 import { neighbourOf } from './focus';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
-import type { AnyItem, AnyTrack, Focus, Gesture, GestureChange, Selection, VisibleTrack } from './records';
+import type {
+  AnyItem,
+  AnyTrack,
+  Focus,
+  Gesture,
+  GestureChange,
+  Grab,
+  GrabPart,
+  Selection,
+  VisibleTrack,
+} from './records';
 import { defaultSnapSources, type SnapSource } from './snapping';
 import { milliseconds, type TimeModel } from './time-model';
 import {
@@ -95,6 +105,11 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
     readonly gesture: Readable<Gesture | null>;
     /** The Preview: each Item of the Gesture as the Gesture would leave it, by id. Empty without a Gesture. */
     readonly previews: Readable<ReadonlyMap<string, TItem>>;
+    /**
+     * The part of the selected Items that keys grabbed, while the grab mode is on: Bindings with `when: 'grab'` apply
+     * then, and no others. `null` without a grab, also during a Gesture of a drag.
+     */
+    readonly grab: Readable<Grab | null>;
     /** The current time, updated ten times a second while playing. For text such as a timecode. `now()` is exact. */
     readonly time: Readable<number>;
     readonly playing: Readable<boolean>;
@@ -226,6 +241,15 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const selection = atom<Selection>(options.defaultSelection ?? { kind: 'item', ids: [] });
   const focus = atom<Focus | null>(null);
   const gesture = atom<Gesture | null>(null);
+  // The part that keys grabbed. It counts only while there is a Gesture, which a drag or the app replaces.
+  const grabPart = atom<GrabPart | null>(null);
+  const grab = computed(
+    (): Grab | null => {
+      const part = grabPart.get();
+      return part && gesture.get() ? { part } : null;
+    },
+    (current, next) => current?.part === next?.part,
+  );
   const previews = computed((): ReadonlyMap<string, TItem> => {
     const current = gesture.get();
     const all = items.get();
@@ -285,6 +309,41 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         tx.updateItem(item.id, changed(visibleTracks.get(), item, change) as Partial<Omit<TItem, 'id'>>);
       }
     });
+  }
+
+  function changeGesture(change: GestureChange | null): void {
+    const group = change ? groupFor(change) : [];
+    if (!change || group.length === 0) {
+      gesture.set(null);
+      return;
+    }
+    checkFinite('The delta of a Gesture', change.delta);
+    if (change.kind === 'move') {
+      checkInteger('The Track delta of a Gesture', change.trackDelta);
+    }
+    const next = constrainedChange(change, group);
+    // A rejected change keeps the last one that was allowed.
+    if (!next) {
+      return;
+    }
+    const ids = group.map(item => item.id);
+    const current = gesture.get();
+    // An equal Gesture keeps its object, as an equal Selection does.
+    if (!(current && sameIds(current.ids, ids) && sameChange(current, next))) {
+      gesture.set({ ...next, ids });
+    }
+  }
+
+  /** The time of the grabbed part of the Item with the Focus, or else the first one, in the Preview. */
+  function grabbedTime(current: Gesture): number | null {
+    const focused = focus.get()?.id;
+    const id = current.ids.find(other => other === focused) ?? current.ids[0];
+    const shown = id === undefined ? undefined : (previews.get().get(id) ?? items.get().get(id));
+    if (!shown) {
+      return null;
+    }
+    const isEnd = current.kind === 'resize' && current.edge === 'end';
+    return isEnd ? shown.start + (shown.duration ?? 0) : shown.start;
   }
 
   /** What the move and resize Commands do. With a group the key is taken also when it cannot change further. */
@@ -402,6 +461,76 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         return runChange({ kind: 'move', delta, trackDelta });
       },
     },
+    grab: {
+      run(_, { part = 'item' }) {
+        const change: GestureChange =
+          part === 'item' ? { kind: 'move', delta: 0, trackDelta: 0 } : { kind: 'resize', edge: part, delta: 0 };
+        const focused = focus.get()?.id;
+        const { ids } = selection.get();
+        // The grab is about the Item with the Focus, as a drag is about the Item under the pointer.
+        const grabbed = focused !== undefined && !ids.includes(focused) ? [focused] : ids;
+        const all = items.get();
+        // A resize is about Items with a duration. Nothing changes, not even the Selection, when there is none.
+        const canGrab = grabbed.some(id => {
+          const item = all.get(id);
+          return item !== undefined && (part === 'item' || item.duration !== undefined);
+        });
+        if (!canGrab) {
+          return false;
+        }
+        const before = selection.get();
+        batch(() => {
+          setSelection({ kind: 'item', ids: [...grabbed] });
+          // One Gesture cannot move and resize, so the part grabbed before is committed.
+          if (grab.get()) {
+            timeline.commitGesture();
+          } else {
+            // A Gesture of a drag or of the app is not part of the grab, and a rejected grab must not keep it.
+            timeline.setGesture(null);
+          }
+          grabPart.set(part);
+          changeGesture(change);
+          if (!gesture.get()) {
+            grabPart.set(null);
+            setSelection(before);
+          }
+        });
+        return grab.get() !== null;
+      },
+    },
+    grabStep: {
+      run({ view }, { direction, large = false }) {
+        const current = gesture.get();
+        if (!(current && grab.get())) {
+          return false;
+        }
+        if (direction === 'up' || direction === 'down') {
+          if (current.kind === 'move') {
+            changeGesture({ ...current, trackDelta: current.trackDelta + (direction === 'down' ? 1 : -1) });
+          }
+          return true;
+        }
+        const from = grabbedTime(current);
+        if (from === null) {
+          return true;
+        }
+        const steps = timeModel.steps;
+        const to = view
+          ? view.stepFrom(from, direction, large)
+          : from + (direction === 'later' ? 1 : -1) * ((large ? steps?.large : steps?.small) ?? 1);
+        changeGesture({ ...current, delta: current.delta + Math.round(to - from) });
+        return true;
+      },
+    },
+    drop: {
+      run() {
+        if (!grab.get()) {
+          return false;
+        }
+        timeline.commitGesture();
+        return true;
+      },
+    },
     nudge: {
       run({ view }, { direction, large = false }) {
         const group = groupFor({ kind: 'move', delta: 0, trackDelta: 0 });
@@ -470,7 +599,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const defs: Partial<CommandDefs<TItem>> = { ...baseline, ...options.commands };
 
   const timeline: TimelineInstance<TItem> = {
-    state: { items, tracks, visibleTracks, selection, focus, gesture, previews, time, playing },
+    state: { items, tracks, visibleTracks, selection, focus, gesture, grab, previews, time, playing },
     transact(write) {
       if (draft) {
         write(draft.writer);
@@ -584,26 +713,11 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       Object.keys(defs).map(command => [command, (args?: unknown) => timeline.run({ command, args } as CommandCall)]),
     ) as unknown as CommandFunctions,
     setGesture(change) {
-      const group = change ? groupFor(change) : [];
-      if (!change || group.length === 0) {
-        gesture.set(null);
-        return;
-      }
-      checkFinite('The delta of a Gesture', change.delta);
-      if (change.kind === 'move') {
-        checkInteger('The Track delta of a Gesture', change.trackDelta);
-      }
-      const next = constrainedChange(change, group);
-      // A rejected change keeps the last one that was allowed.
-      if (!next) {
-        return;
-      }
-      const ids = group.map(item => item.id);
-      const current = gesture.get();
-      // An equal Gesture keeps its object, as an equal Selection does.
-      if (!(current && sameIds(current.ids, ids) && sameChange(current, next))) {
-        gesture.set({ ...next, ids });
-      }
+      batch(() => {
+        // A Gesture of the app or a drag is not a grab.
+        grabPart.set(null);
+        changeGesture(change);
+      });
     },
     commitGesture() {
       const current = gesture.get();

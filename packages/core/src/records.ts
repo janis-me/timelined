@@ -46,6 +46,13 @@ export type GestureChange =
  */
 export type Gesture = GestureChange & { ids: readonly string[] };
 
+/** What keys grab of the selected Items: their start edge, their end edge, or the whole Items. */
+export type GrabPart = 'start' | 'end' | 'item';
+
+export interface Grab {
+  part: GrabPart;
+}
+
 /** The one thing that keys act on. It is separate from the Selection, which follows it by default. */
 export interface Focus {
   kind: 'item';
