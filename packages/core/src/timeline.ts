@@ -4,6 +4,7 @@ import { createEmitter } from './emitter';
 import { TimelinedError } from './errors';
 import { atom, batch, computed, type Readable } from './reactive';
 import type { AnyItem, AnyTrack, Selection, VisibleTrack } from './records';
+import { milliseconds, type TimeModel } from './time-model';
 import { createDraft, type Draft, type DraftResult, type Transaction, type TransactionWriter } from './transaction';
 import type { View } from './view';
 
@@ -31,6 +32,8 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
    * Read once, when the Timeline is created.
    */
   commands?: Partial<CommandDefs<TItem>> | undefined;
+  /** The unit of every time. `milliseconds()` without it. Read once, when the Timeline is created. */
+  timeModel?: TimeModel | undefined;
   /** Gets an error that a change callback or a listener of an event threw. Without it, the error surfaces as an unhandled rejection. */
   onError?: ((error: unknown) => void) | undefined;
 }
@@ -56,6 +59,7 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
    * `view` is the View that the Command gets in its context: the one that the input came through.
    */
   run(call: CommandCall, view?: View | null): boolean;
+  readonly timeModel: TimeModel;
   getItem(id: string): TItem | undefined;
   /** Sets the given options and keeps the others. An option set to `undefined` is no longer given. */
   setOptions(options: TimelineOptions<TItem>): void;
@@ -227,6 +231,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       });
     },
     on: emitter.on,
+    timeModel: options.timeModel ?? milliseconds(),
     run(call, view = null) {
       // The cast: the registry holds a definition per name, and the call pairs a name with the argument of that name.
       const def = defs[call.command] as CommandDef<unknown, TItem> | undefined;

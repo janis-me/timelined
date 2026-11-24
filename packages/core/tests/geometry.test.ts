@@ -48,3 +48,11 @@ describe('the geometry of an Item', () => {
     expect(view.geometry({ id: 'b', start: 1000, duration: 1500 })).toEqual({ x: 33, width: 50 });
   });
 });
+
+describe('timeToPx', () => {
+  it('gives the px of a time from the left edge of the Viewport, rounded', () => {
+    const view = createView(createTimeline(), { defaultViewport: { start: 500, zoom: 0.1 } });
+
+    expect(view.timeToPx(1004)).toBe(50);
+  });
+});
