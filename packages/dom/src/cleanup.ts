@@ -1,0 +1,31 @@
+export type Cleanup = () => void;
+
+/** Listens to an event and returns the cleanup that stops it. */
+export function listen<TType extends keyof GlobalEventHandlersEventMap>(
+  target: HTMLElement,
+  type: TType,
+  listener: (event: GlobalEventHandlersEventMap[TType]) => void,
+  options?: AddEventListenerOptions,
+): Cleanup {
+  target.addEventListener(type, listener, options);
+  return () => target.removeEventListener(type, listener, options);
+}
+
+/**
+ * Adds a registration and returns the cleanup that removes it. A later registration with the same key replaces it,
+ * and its cleanup then does nothing. `onRemove` runs when the cleanup removed its registration.
+ */
+export function register<TKey, TValue extends object>(
+  registrations: Map<TKey, TValue>,
+  key: TKey,
+  value: TValue,
+  onRemove?: () => void,
+): Cleanup {
+  registrations.set(key, value);
+  return () => {
+    if (registrations.get(key) === value) {
+      registrations.delete(key);
+      onRemove?.();
+    }
+  };
+}

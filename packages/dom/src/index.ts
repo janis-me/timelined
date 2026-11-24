@@ -1,2 +1,3 @@
-export type { Cleanup, ViewDom } from './view-dom';
+export type { Cleanup } from './cleanup';
+export type { ViewDom } from './view-dom';
 export { createViewDom } from './view-dom';
