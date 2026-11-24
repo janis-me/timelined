@@ -82,7 +82,7 @@ export function Player(): ReactNode {
       </p>
       <Timeline.Provider timeline={timeline}>
         <Controls view={view} />
-        <Timeline.Root className="timeline" view={view} itemComponents={itemComponents}>
+        <Timeline.Root className="timeline" view={view} itemComponents={itemComponents} keyTarget={document}>
           <Timeline.Ruler />
           <Timeline.Tracks />
           <Timeline.Playhead />

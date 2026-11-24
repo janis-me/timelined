@@ -153,7 +153,7 @@ export function Basics(): ReactNode {
         pan, and pinch or hold Ctrl and scroll to zoom. Click or drag on the ruler to move the playhead. With the focus
         on an Item, the arrow keys go to its neighbours, Enter adds it to the Selection or takes it out, Alt with the up
         or down arrow moves the selected Items to the Track above or below, Delete removes them, and Space plays and
-        pauses.
+        pauses. The keys work from a click inside the Timeline until a click outside it.
       </p>
       <Timeline.Provider items={items} onItemsChange={setItems} defaultTracks={tracks}>
         <Toolbar />
