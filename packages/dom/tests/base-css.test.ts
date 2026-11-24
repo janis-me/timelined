@@ -53,6 +53,21 @@ describe('with base.css', () => {
     expect(itemBox.height).toBe(40);
   });
 
+  it('an Item of a Gesture is above an Item after it in the lane', () => {
+    const lane = part('track-lane');
+    lane.style.cssText = 'position: relative; width: 500px; height: 40px';
+    const dragged = part('item');
+    dragged.dataset.dragging = '';
+    dragged.style.width = '100px';
+    const after = part('item');
+    after.style.width = '100px';
+    lane.append(dragged, after);
+    document.body.replaceChildren(lane);
+    const box = lane.getBoundingClientRect();
+
+    expect(document.elementFromPoint(box.left + 50, box.top + 20)).toBe(dragged);
+  });
+
   it('a Playhead that is far after the visible times does not make the page wider', () => {
     const timeline = createTimeline();
     const view = createView(timeline);

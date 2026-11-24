@@ -39,6 +39,7 @@ export function createWriter(view: View, registry: Registry): Writer {
     setAttribute(element, 'aria-selected', String(selected));
     const focusedId = timeline.state.focus.get()?.id;
     setAttribute(element, 'data-focused', focusedId === id ? '' : null);
+    setAttribute(element, 'data-dragging', timeline.state.gesture.get()?.ids.includes(id) ? '' : null);
     // One Item element is a stop of the Tab key: the one with the Focus, or else the first that registered.
     const tabStop = focusedId === undefined ? registry.items.keys().next().value === id : focusedId === id;
     setAttribute(element, 'tabindex', tabStop ? '0' : '-1');
@@ -104,6 +105,8 @@ export function createWriter(view: View, registry: Registry): Writer {
         timeline.state.selection.subscribe(forItems(writeState)),
         timeline.state.focus.subscribe(forItems(writeState)),
         timeline.state.items.subscribe(forItems(writeGeometry)),
+        timeline.state.gesture.subscribe(forItems(writeState)),
+        timeline.state.previews.subscribe(forItems(writeGeometry)),
         view.state.layout.subscribe(forItems(writeGeometry)),
         view.state.layout.subscribe(writeTicks),
         view.state.offset.subscribe(writeOffsets),

@@ -84,4 +84,9 @@
   [data-timelined="item"][data-point] {
     translate: -50%;
   }
+
+  /* The Items of a Gesture are above the others, wherever they are in the order of the lane. */
+  [data-timelined="item"][data-dragging] {
+    z-index: 1;
+  }
 }
