@@ -208,3 +208,14 @@ describe('a snap guide with base.css', () => {
     expect(getComputedStyle(guide).display).toBe('none');
   });
 });
+
+describe('an announcer with base.css', () => {
+  it('takes no room on the page, and is not hidden from screen readers', () => {
+    const announcer = part('announcer');
+    announcer.textContent = 'Dropped.';
+    document.body.replaceChildren(announcer);
+
+    const box = announcer.getBoundingClientRect();
+    expect([box.width, box.height, getComputedStyle(announcer).display]).toEqual([1, 1, 'block']);
+  });
+});

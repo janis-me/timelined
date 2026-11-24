@@ -1,3 +1,5 @@
+export type { Messages, StepMessageContext } from './announcements';
+export { defaultMessages } from './announcements';
 export { applyDiffToArray } from './apply-diff';
 export type { Binding, KeyPress } from './bindings';
 export { defaultBindings } from './bindings';

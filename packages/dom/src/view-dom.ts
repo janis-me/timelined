@@ -1,4 +1,5 @@
 import type { View } from '@timelined/core';
+import { writeAnnouncements } from './announcer';
 import { type Cleanup, register } from './cleanup';
 import { createFocusFollower } from './focus';
 import { createInputFrame } from './frame';
@@ -50,6 +51,11 @@ export interface ViewDom {
    */
   snapGuide(element: HTMLElement): Cleanup;
   /**
+   * A live region, `role="status"` with `aria-live="polite"`, for what screen readers announce while keys edit Items.
+   * It should be on the page from the start and empty: a region that appears with its text is often not announced.
+   */
+  announcer(element: HTMLElement): Cleanup;
+  /**
    * Without a key target, keys reach the Timeline while it is in use: from a press or the focus of the browser
    * inside the root until a press or the focus outside it. A key target makes keys work without that: every key
    * that reaches it counts, so an element around the root gives keys to a part of the page, and the document
@@ -80,6 +86,7 @@ export function createViewDom(view: View): ViewDom {
       listenForPointer(root, view, registry, frame),
       listenForWheel(root, registry, frame),
       cancelGrabOnLeave(root, view),
+      writeAnnouncements(view.timeline, registry.announcers),
       () => {
         keyListener.stop();
         keys = null;
@@ -174,6 +181,10 @@ export function createViewDom(view: View): ViewDom {
           keys?.setTarget(null);
         }
       };
+    },
+
+    announcer(element) {
+      return register(registry.announcers, element, {});
     },
 
     snapGuide(element) {

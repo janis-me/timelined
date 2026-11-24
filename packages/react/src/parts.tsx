@@ -141,6 +141,7 @@ export function Root({
     [instances, itemComponents],
   );
   const ref = useCallback((element: HTMLDivElement) => instances.dom.root(element), [instances]);
+  const announcerRef = useCallback((element: HTMLDivElement) => instances.dom.announcer(element), [instances]);
   useEffect(() => (keyTarget ? instances.dom.keys(keyTarget) : undefined), [instances, keyTarget]);
 
   return (
@@ -149,6 +150,8 @@ export function Root({
         <div role="treegrid" {...divProps} data-timelined="root" ref={ref}>
           {children}
         </div>
+        {/* Outside the treegrid, which may only hold rows. On the page from the start, so its texts are announced. */}
+        <div role="status" aria-live="polite" aria-atomic="true" data-timelined="announcer" ref={announcerRef} />
       </ViewContext>
     </TimelineContext>
   );

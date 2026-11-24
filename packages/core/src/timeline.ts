@@ -1,3 +1,4 @@
+import { defaultMessages, type Messages } from './announcements';
 import { type Binding, defaultBindings } from './bindings';
 import { changed } from './change';
 import { checkAtMost, checkFinite, checkInteger, checkItem } from './check';
@@ -79,6 +80,8 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
     | readonly SnapSource<TItem>[]
     | ((defaults: readonly SnapSource<TItem>[]) => readonly SnapSource<TItem>[])
     | undefined;
+  /** The texts that screen readers announce while keys edit Items, in place of the ones of `defaultMessages`. */
+  messages?: Partial<Messages<TItem>> | undefined;
   /** The authority on the current time. A Clock that counts real time without it. Read once, when the Timeline is created. */
   clock?: Clock | undefined;
   /** The unit of every time. `milliseconds()` without it. Read once, when the Timeline is created. */
@@ -91,6 +94,8 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
 export interface TimelineEvents<TItem extends AnyItem = AnyItem> {
   /** After a Transaction committed. */
   transaction: Transaction<TItem>;
+  /** A text for screen readers about what keys did, such as a step of a grab. An adapter puts it in a live region. */
+  announce: { message: string };
 }
 
 export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
@@ -334,11 +339,16 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
-  /** The time of the grabbed part of the Item with the Focus, or else the first one, in the Preview. */
-  function grabbedTime(current: Gesture): number | null {
+  /** The Item with the Focus among the Items of a Gesture, or else the first one: what a grab is said about. */
+  function grabbedItem(current: Gesture, preview: boolean): TItem | undefined {
     const focused = focus.get()?.id;
     const id = current.ids.find(other => other === focused) ?? current.ids[0];
-    const shown = id === undefined ? undefined : (previews.get().get(id) ?? items.get().get(id));
+    return id === undefined ? undefined : ((preview ? previews.get().get(id) : undefined) ?? items.get().get(id));
+  }
+
+  /** The time of the grabbed part of that Item, in the Preview or as the Item is. */
+  function grabbedTime(current: Gesture, preview = true): number | null {
+    const shown = grabbedItem(current, preview);
     if (!shown) {
       return null;
     }
@@ -346,8 +356,73 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     return isEnd ? shown.start + (shown.duration ?? 0) : shown.start;
   }
 
+  /** The time one key step away: from the View of the key, or without one by the fixed step of the TimeModel or 1. */
+  function keyStepFrom(view: View | null, from: number, direction: 'earlier' | 'later', large: boolean): number {
+    if (view) {
+      return view.stepFrom(from, direction, large);
+    }
+    const steps = timeModel.steps;
+    return from + (direction === 'later' ? 1 : -1) * ((large ? steps?.large : steps?.small) ?? 1);
+  }
+
+  /** The Gesture of a grab after one key step, or `null` when the step cannot apply, such as up for an edge. */
+  function steppedGesture(
+    current: Gesture,
+    direction: 'earlier' | 'later' | 'up' | 'down',
+    large: boolean,
+    view: View | null,
+  ): GestureChange | null {
+    if (direction === 'up' || direction === 'down') {
+      const trackStep = direction === 'down' ? 1 : -1;
+      return current.kind === 'move' ? { ...current, trackDelta: current.trackDelta + trackStep } : null;
+    }
+    const from = grabbedTime(current);
+    return from === null
+      ? null
+      : { ...current, delta: current.delta + Math.round(keyStepFrom(view, from, direction, large) - from) };
+  }
+
+  // Whether the last step changed nothing, so the limit is said once.
+  let atLimit = false;
+
+  function announce<TName extends keyof Messages>(name: TName, context: Parameters<Messages<TItem>[TName]>[0]): void {
+    // The casts: each message gets the context of its own name.
+    const message = (options.messages?.[name] ?? defaultMessages[name]) as (context: unknown) => string;
+    const text = message(context);
+    if (text) {
+      emitter.emit('announce', { message: text });
+    }
+  }
+
+  function groupOf(current: Gesture): TItem[] {
+    const all = items.get();
+    return current.ids.flatMap(id => all.get(id) ?? []);
+  }
+
+  /** Says what a grab is now: its start, or the part that was picked, or its step. */
+  function announceGrab(kind: 'grab' | 'part' | 'step', trackChanged = false): void {
+    const current = gesture.get();
+    const part = grabPart.get();
+    const at = current ? grabbedTime(current) : null;
+    if (!(current && part && at !== null)) {
+      return;
+    }
+    const formatted = formatTime(at);
+    if (kind === 'grab') {
+      const item = grabbedItem(current, false);
+      announce('grab', { items: groupOf(current), name: item?.label ?? item?.id ?? '', part });
+    } else if (kind === 'part') {
+      announce('part', { part, time: at, formatted });
+    } else {
+      const trackId = grabbedItem(current, true)?.trackId;
+      const trackIndex = visibleTracks.get().findIndex(visibleTrack => visibleTrack.trackId === trackId);
+      announce('step', { items: groupOf(current), part, time: at, formatted, trackIndex, trackChanged });
+    }
+  }
+
   /** What the move and resize Commands do. With a group the key is taken also when it cannot change further. */
-  function runChange(change: GestureChange): boolean {
+  /** Returns the change after the Constraints, `null` when they rejected it, or `false` without Items to change. */
+  function runChange(change: GestureChange): GestureChange | null | false {
     const group = groupFor(change);
     const next = group.length > 0 ? constrainedChange(change, group) : null;
     batch(() => {
@@ -357,7 +432,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         makeChange(next, group);
       }
     });
-    return group.length > 0;
+    return group.length > 0 ? next : false;
   }
 
   function setFocus(id: string): void {
@@ -412,6 +487,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     return next;
   }
 
+  // The format takes whole times, and Items and steps can have fractions.
+  const formatTime = (at: number): string => timeModel.format(Math.trunc(at));
+
   let draft: Draft<TItem> | null = null;
 
   const reportedItems = createReported<ReadonlyMap<string, TItem>>();
@@ -458,7 +536,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       run(_, { delta = 0, trackDelta = 0 }) {
         checkFinite('The delta of a move', delta);
         checkInteger('The Track delta of a move', trackDelta);
-        return runChange({ kind: 'move', delta, trackDelta });
+        return runChange({ kind: 'move', delta, trackDelta }) !== false;
       },
     },
     grab: {
@@ -479,10 +557,11 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
           return false;
         }
         const before = selection.get();
+        const switched = grab.get() !== null;
         batch(() => {
           setSelection({ kind: 'item', ids: [...grabbed] });
           // One Gesture cannot move and resize, so the part grabbed before is committed.
-          if (grab.get()) {
+          if (switched) {
             timeline.commitGesture();
           } else {
             // A Gesture of a drag or of the app is not part of the grab, and a rejected grab must not keep it.
@@ -495,7 +574,12 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
             setSelection(before);
           }
         });
-        return grab.get() !== null;
+        if (!grab.get()) {
+          return false;
+        }
+        atLimit = false;
+        announceGrab(switched ? 'part' : 'grab');
+        return true;
       },
     },
     grabStep: {
@@ -504,30 +588,33 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         if (!(current && grab.get())) {
           return false;
         }
-        if (direction === 'up' || direction === 'down') {
-          if (current.kind === 'move') {
-            changeGesture({ ...current, trackDelta: current.trackDelta + (direction === 'down' ? 1 : -1) });
+        const next = steppedGesture(current, direction, large, view);
+        if (next) {
+          changeGesture(next);
+        }
+        const after = gesture.get();
+        // The Gesture keeps its object when nothing changed.
+        if (after === current) {
+          if (!atLimit) {
+            announce('limit', undefined);
           }
-          return true;
+          atLimit = true;
+        } else {
+          atLimit = false;
+          announceGrab('step', after?.kind === 'move' && after.trackDelta !== 0);
         }
-        const from = grabbedTime(current);
-        if (from === null) {
-          return true;
-        }
-        const steps = timeModel.steps;
-        const to = view
-          ? view.stepFrom(from, direction, large)
-          : from + (direction === 'later' ? 1 : -1) * ((large ? steps?.large : steps?.small) ?? 1);
-        changeGesture({ ...current, delta: current.delta + Math.round(to - from) });
         return true;
       },
     },
     drop: {
       run() {
-        if (!grab.get()) {
+        const current = gesture.get();
+        if (!(current && grab.get())) {
           return false;
         }
+        const group = groupOf(current);
         timeline.commitGesture();
+        announce('drop', { items: group });
         return true;
       },
     },
@@ -539,26 +626,44 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         if (!reference) {
           return false;
         }
-        const steps = timeModel.steps;
-        const sign = direction === 'later' ? 1 : -1;
-        const to = view
-          ? view.stepFrom(reference.start, direction, large)
-          : reference.start + sign * ((large ? steps?.large : steps?.small) ?? 1);
-        return runChange({ kind: 'move', delta: to - reference.start, trackDelta: 0 });
+        const to = keyStepFrom(view, reference.start, direction, large);
+        const done = runChange({ kind: 'move', delta: to - reference.start, trackDelta: 0 });
+        // Said from the change and not from the Items, which an owner of controlled Items passes back later.
+        if (done && done.delta !== 0) {
+          const at = reference.start + done.delta;
+          const trackIndex = visibleTracks.get().findIndex(visibleTrack => visibleTrack.trackId === reference.trackId);
+          announce('step', {
+            items: group,
+            part: 'item',
+            time: at,
+            formatted: formatTime(at),
+            trackIndex,
+            trackChanged: false,
+          });
+        } else {
+          announce('limit', undefined);
+        }
+        return true;
       },
     },
     resize: {
       run(_, { edge, delta }) {
         checkFinite('The delta of a resize', delta);
-        return runChange({ kind: 'resize', edge, delta });
+        return runChange({ kind: 'resize', edge, delta }) !== false;
       },
     },
     cancel: {
       run() {
-        if (!gesture.get()) {
+        const current = gesture.get();
+        if (!current) {
           return false;
         }
+        const grabbed = grab.get() !== null;
+        const at = grabbedTime(current, false);
         gesture.set(null);
+        if (grabbed && at !== null) {
+          announce('cancel', { time: at, formatted: formatTime(at) });
+        }
         return true;
       },
     },

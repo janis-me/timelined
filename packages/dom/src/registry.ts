@@ -11,6 +11,7 @@ export interface Registry {
   readonly playheads: Map<HTMLElement, object>;
   readonly resizeHandles: Map<Element, { edge: 'start' | 'end' }>;
   readonly snapGuides: Map<HTMLElement, object>;
+  readonly announcers: Map<HTMLElement, object>;
 }
 
 export function createRegistry(): Registry {
@@ -24,6 +25,7 @@ export function createRegistry(): Registry {
     playheads: new Map(),
     resizeHandles: new Map(),
     snapGuides: new Map(),
+    announcers: new Map(),
   };
 }
 
