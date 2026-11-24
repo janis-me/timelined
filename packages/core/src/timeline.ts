@@ -4,9 +4,10 @@ import type { BaselineCommands, CommandCall, CommandDef, CommandDefs, CommandFun
 import { createReported } from './controlled';
 import { createEmitter } from './emitter';
 import { TimelinedError } from './errors';
+import { neighbourOf } from './focus';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
-import type { AnyItem, AnyTrack, Selection, VisibleTrack } from './records';
+import type { AnyItem, AnyTrack, Focus, Selection, VisibleTrack } from './records';
 import { milliseconds, type TimeModel } from './time-model';
 import {
   createDraft,
@@ -64,6 +65,7 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
     /** The Tracks in display order, without the Tracks below a collapsed one. */
     readonly visibleTracks: Readable<readonly VisibleTrack[]>;
     readonly selection: Readable<Selection>;
+    readonly focus: Readable<Focus | null>;
     /** The current time, updated ten times a second while playing. For text such as a timecode. `now()` is exact. */
     readonly time: Readable<number>;
     readonly playing: Readable<boolean>;
@@ -165,6 +167,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   rangeIndex.reset(items.get().values());
   const visibleTracks = computed(() => toVisibleTracks(tracks.get()));
   const selection = atom<Selection>(options.defaultSelection ?? { kind: 'item', ids: [] });
+  const focus = atom<Focus | null>(null);
 
   // An equal Selection keeps its object, so nothing that reads it updates.
   function setSelection(next: Selection): void {
@@ -178,6 +181,23 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     const { kind, ids } = selection.get();
     const all = items.get();
     setSelection({ kind, ids: ids.filter(id => all.has(id)) });
+    const focused = focus.get();
+    if (focused && !all.has(focused.id)) {
+      focus.set(null);
+    }
+  }
+
+  function setFocus(id: string): void {
+    if (!items.get().has(id)) {
+      throw new TimelinedError('unknown-item', `The Item "${id}" does not exist.`);
+    }
+    if (focus.get()?.id !== id) {
+      focus.set({ kind: 'item', id });
+    }
+  }
+
+  function itemsOf(trackId: string | undefined): TItem[] {
+    return rangeIndex.query(trackId, -Number.MAX_VALUE, Number.MAX_VALUE);
   }
 
   /** Runs code of the app. An error in it must not stop the Timeline. */
@@ -211,6 +231,30 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         setSelection({ kind: 'item', ids: [] });
       },
     },
+    focus: {
+      run(_, { id }) {
+        setFocus(id);
+      },
+    },
+    focusNext: {
+      run(_, { direction, select = true }) {
+        const focused = focus.get();
+        const next = neighbourOf(
+          visibleTracks.get(),
+          itemsOf,
+          focused ? items.get().get(focused.id) : undefined,
+          direction,
+        );
+        if (next) {
+          batch(() => {
+            setFocus(next.id);
+            if (select) {
+              setSelection({ kind: 'item', ids: [next.id] });
+            }
+          });
+        }
+      },
+    },
     seek: {
       run(_, args) {
         checkFinite('The time of a seek', args.time);
@@ -224,7 +268,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const defs: Partial<CommandDefs<TItem>> = { ...baseline, ...options.commands };
 
   const timeline: TimelineInstance<TItem> = {
-    state: { items, tracks, visibleTracks, selection, time, playing },
+    state: { items, tracks, visibleTracks, selection, focus, time, playing },
     transact(write) {
       if (draft) {
         write(draft.writer);

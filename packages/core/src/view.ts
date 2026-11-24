@@ -1,7 +1,7 @@
 import { checkAboveZero, checkAtMost, checkFinite, checkNotNegative, checkPositive } from './check';
 import { createReported } from './controlled';
 import type { ViewInput } from './input';
-import { atom, computed, type Readable } from './reactive';
+import { atom, batch, computed, type Readable } from './reactive';
 import type { AnyItem } from './records';
 import type { Tick } from './time-model';
 import type { TimelineInstance } from './timeline';
@@ -299,12 +299,18 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
         ids = computed(
           () => {
             const range = renderWindow.get();
-            if (!range || offScreen.get().has(trackId)) {
-              return [];
-            }
             // Read for the dependency: the index holds the same Items, but is not state.
-            timeline.state.items.get();
-            return timeline.queryRange(trackId, range.start, range.end).map(item => item.id);
+            const all = timeline.state.items.get();
+            const found =
+              range && !offScreen.get().has(trackId) ? timeline.queryRange(trackId, range.start, range.end) : [];
+            // The Item with the Focus is always there, so that it has an element that the browser can focus.
+            const focused = all.get(timeline.state.focus.get()?.id ?? '');
+            if (focused && focused.trackId === trackId && !found.includes(focused)) {
+              found.push(focused);
+              // The order of the range index: by start, and by id for the same start.
+              found.sort((a, b) => a.start - b.start || Number(a.id > b.id) - Number(a.id < b.id));
+            }
+            return found.map(item => item.id);
           },
           (current, next) => current.length === next.length && current.every((id, index) => id === next[index]),
         );
@@ -372,7 +378,14 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       } else if (event.target.kind === 'ruler') {
         timeline.commands.seek({ time: pxToTime(event.x) });
       } else if (event.target.kind === 'item') {
-        timeline.commands.select({ ids: [event.target.id] });
+        const { id } = event.target;
+        // The Item can be gone by now, for example when its element is still on the page for a moment.
+        if (timeline.getItem(id)) {
+          batch(() => {
+            timeline.commands.focus({ id });
+            timeline.commands.select({ ids: [id] });
+          });
+        }
       } else {
         timeline.commands.clearSelection();
       }

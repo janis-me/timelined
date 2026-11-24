@@ -6,6 +6,14 @@ import type { View } from './view';
 export interface BaselineCommands {
   select: { ids: readonly string[] };
   clearSelection: undefined;
+  /** Moves the Focus to an Item. The Selection stays as it is. */
+  focus: { id: string };
+  /**
+   * Moves the Focus to a neighbour of the Item that has it: the Item before or after it in time on its Track,
+   * or the Item at the same time, or else the closest one, in the next Track above or below that has Items.
+   * Without a Focus it goes to the first Item. The Item is selected, unless `select` is false.
+   */
+  focusNext: { direction: 'previous' | 'next' | 'up' | 'down'; select?: boolean };
   /** Moves the Clock to a time, in the unit of the TimeModel. */
   seek: { time: number };
   play: undefined;
