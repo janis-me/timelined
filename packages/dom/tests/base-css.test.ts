@@ -186,3 +186,25 @@ describe('a ResizeHandle with base.css', () => {
     expect(handle.getBoundingClientRect().width).toBe(12);
   });
 });
+
+describe('a snap guide with base.css', () => {
+  it('starts where the lanes start, after the header column', () => {
+    const root = part('root');
+    const track = part('track');
+    const guide = part('snap-guide');
+    root.style.cssText = 'width: 500px; --tl-header-width: 100px';
+    track.append(part('track-header'), part('track-lane'));
+    root.append(track, guide);
+    document.body.replaceChildren(root);
+
+    expect(guide.getBoundingClientRect().left - root.getBoundingClientRect().left).toBe(100);
+  });
+
+  it('is not shown while it is marked as hidden', () => {
+    const guide = part('snap-guide');
+    guide.dataset.hidden = '';
+    document.body.replaceChildren(guide);
+
+    expect(getComputedStyle(guide).display).toBe('none');
+  });
+});

@@ -15,8 +15,9 @@
     --tl-header-column: var(--tl-header-width, 150px);
   }
 
-  /* A line over the lanes. The DOM package moves it with `transform`, measured from where the lanes start. */
-  [data-timelined="playhead"] {
+  /* Lines over the lanes. The DOM package moves them with `transform`, measured from where the lanes start. */
+  [data-timelined="playhead"],
+  [data-timelined="snap-guide"] {
     position: absolute;
     inset-block: 0;
     /* The lanes start after the header column, which is on the right in a page that reads right to left. */
@@ -25,7 +26,8 @@
     pointer-events: none;
   }
 
-  [data-timelined="playhead"][data-hidden] {
+  [data-timelined="playhead"][data-hidden],
+  [data-timelined="snap-guide"][data-hidden] {
     display: none;
   }
 

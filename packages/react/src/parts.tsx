@@ -327,6 +327,13 @@ export function Playhead(divProps: DivProps): ReactNode {
   return <div aria-hidden="true" {...divProps} data-timelined="playhead" ref={ref} />;
 }
 
+/** The line at the time that a drag snapped to, over the lanes of the Root. It is a visual cue only. */
+export function SnapGuide(divProps: DivProps): ReactNode {
+  const { dom } = useViewContext('SnapGuide');
+  const ref = useCallback((element: HTMLDivElement) => dom.snapGuide(element), [dom]);
+  return <div aria-hidden="true" {...divProps} data-timelined="snap-guide" ref={ref} />;
+}
+
 /**
  * The current time as text, in the format of the TimeModel. The DOM package writes the text, in every frame while
  * the Clock is playing, so this Part does not render again for it.

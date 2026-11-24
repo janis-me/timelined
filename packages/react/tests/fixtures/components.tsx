@@ -290,8 +290,8 @@ function ClipWithHandles({ item }: { item: AnyItem }): ReactNode {
   );
 }
 
-/** One Track with a lane of 400 by 40 px, and Items whose component has a handle at each edge. */
-export function Clips({ items }: { items: AnyItem[] }): ReactNode {
+/** One Track with a lane of 400 by 40 px, and Items whose component has a handle at each edge. `snapGuide` adds one. */
+export function Clips({ items, snapGuide }: { items: AnyItem[]; snapGuide?: boolean }): ReactNode {
   return (
     <Timeline.Provider defaultItems={items}>
       <Timeline.Root style={{ width: 400 }} itemComponents={{ default: ClipWithHandles }}>
@@ -302,6 +302,7 @@ export function Clips({ items }: { items: AnyItem[] }): ReactNode {
             </Timeline.Track>
           )}
         </Timeline.Tracks>
+        {snapGuide ? <Timeline.SnapGuide /> : null}
       </Timeline.Root>
     </Timeline.Provider>
   );

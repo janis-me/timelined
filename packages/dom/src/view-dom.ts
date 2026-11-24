@@ -43,6 +43,12 @@ export interface ViewDom {
    */
   resizeHandle(edge: 'start' | 'end', element: HTMLElement): Cleanup;
   /**
+   * The line at the time that a drag snapped to. Like the Playhead it is outside every content element, and it is
+   * marked with `data-hidden` while no drag snaps. `data-source` is the key of the snap source that it snapped to, such
+   * as `grid`, so CSS can style or hide the guide for each source.
+   */
+  snapGuide(element: HTMLElement): Cleanup;
+  /**
    * Without a key target, keys reach the Timeline while it is in use: from a press or the focus of the browser
    * inside the root until a press or the focus outside it. A key target makes keys work without that: every key
    * that reaches it counts, so an element around the root gives keys to a part of the page, and the document
@@ -166,6 +172,14 @@ export function createViewDom(view: View): ViewDom {
           keys?.setTarget(null);
         }
       };
+    },
+
+    snapGuide(element) {
+      const cleanup = register(registry.snapGuides, element, {});
+      if (activeRoot) {
+        writer.snapGuides();
+      }
+      return cleanup;
     },
 
     resizeHandle(edge, element) {
