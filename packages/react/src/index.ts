@@ -7,11 +7,12 @@ export {
   useCreateView,
   useItems,
   useSelection,
+  useTicks,
   useTimeline,
   useValue,
   useView,
   useViewport,
 } from './hooks';
-export type { ProviderProps, RootProps, TracksProps } from './parts';
+export type { ProviderProps, RootProps, RulerProps, TracksProps } from './parts';
 // The instance type is `TimelineInstance`, so it does not clash with this name.
 export * as Timeline from './parts';

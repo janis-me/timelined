@@ -18,6 +18,28 @@ body {
   border-radius: 8px;
 }
 
+[data-timelined="ruler"] {
+  height: 28px;
+  border-block-end: 1px solid light-dark(#c8c8c8, #555);
+  font-size: 0.75rem;
+  user-select: none;
+}
+
+/* A tick is a line at its time, with the label of a major tick beside it. */
+[data-timelined="tick"] {
+  top: auto;
+  height: 6px;
+  padding-inline-start: 4px;
+  border-inline-start: 1px solid light-dark(#b0b0b0, #666);
+  line-height: 0;
+  white-space: nowrap;
+}
+
+[data-timelined="tick"][data-level="major"] {
+  height: 100%;
+  line-height: 20px;
+}
+
 [data-timelined="track"] {
   height: 48px;
   border-block-end: 1px solid light-dark(#e4e4e4, #333);

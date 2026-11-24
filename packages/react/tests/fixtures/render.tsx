@@ -33,3 +33,14 @@ export async function click(element: Element, position?: { x: number; y: number 
 export function itemElements(container: HTMLElement): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>('[data-timelined="item"]')];
 }
+
+/** Waits until the browser has laid out the page and the View has its width, with React's updates applied. */
+export async function layout(): Promise<void> {
+  await act(async () => {
+    for (let frames = 0; frames < 2; frames++) {
+      await new Promise(resolve => {
+        requestAnimationFrame(resolve);
+      });
+    }
+  });
+}

@@ -1,4 +1,4 @@
-import type { AnyItem, TimelineInstance, View, VisibleTrack } from '@timelined/core';
+import type { AnyItem, Tick, TimelineInstance, View, VisibleTrack } from '@timelined/core';
 import type { ViewDom } from '@timelined/dom';
 import { type ComponentType, type Context, createContext } from 'react';
 
@@ -22,3 +22,6 @@ export const VisibleTrackContext: Context<VisibleTrack | null> = createContext<V
 
 /** The Item that the Parts below render. */
 export const ItemContext: Context<AnyItem | null> = createContext<AnyItem | null>(null);
+
+/** The tick that the Parts below render. */
+export const TickContext: Context<Tick | null> = createContext<Tick | null>(null);
