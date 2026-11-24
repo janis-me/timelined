@@ -2,11 +2,12 @@ import { type Binding, defaultBindings } from './bindings';
 import { checkAtMost, checkFinite, checkInteger, checkItem } from './check';
 import { type Clock, createClock, followClock } from './clock';
 import type { BaselineCommands, CommandCall, CommandDef, CommandDefs, CommandFunctions } from './commands';
+import { type Constraint, constrained, defaultConstraints, limitedTrackDelta } from './constraints';
 import { createReported } from './controlled';
 import { createEmitter } from './emitter';
 import { TimelinedError } from './errors';
 import { neighbourOf } from './focus';
-import { limitedTrackDelta, moved } from './move';
+import { moved } from './move';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
 import type { AnyItem, AnyTrack, Focus, Gesture, GestureChange, Selection, VisibleTrack } from './records';
@@ -51,6 +52,14 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
    * which is the way to add to them. When two Bindings have the same key, the later one runs.
    */
   bindings?: readonly Binding[] | ((defaults: readonly Binding[]) => readonly Binding[]) | undefined;
+  /**
+   * The rules for every move of a group of Items. A list replaces `defaultConstraints`. A function gets them and returns
+   * the list to use, which is the way to add to them or to replace one by its key. They run in order.
+   */
+  constraints?:
+    | readonly Constraint<TItem>[]
+    | ((defaults: readonly Constraint<TItem>[]) => readonly Constraint<TItem>[])
+    | undefined;
   /** The authority on the current time. A Clock that counts real time without it. Read once, when the Timeline is created. */
   clock?: Clock | undefined;
   /** The unit of every time. `milliseconds()` without it. Read once, when the Timeline is created. */
@@ -234,7 +243,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     return selection.get().ids.flatMap(id => items.get().get(id) ?? []);
   }
 
-  /** Moves the selected Items in one Transaction. The Track delta has to be limited already. */
+  /** Moves the selected Items in one Transaction. The change has been through the Constraints already. */
   function moveSelected(delta: number, trackDelta: number): Transaction<TItem> | null {
     return timeline.transact(tx => {
       for (const item of selectedItems()) {
@@ -273,6 +282,22 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
 
   /** The Bindings in use, with the option they were made from, so a function is called once per option. */
   let bindings: { from: TimelineOptions<TItem>['bindings']; list: readonly Binding[] } | null = null;
+  let constraints: { from: TimelineOptions<TItem>['constraints']; list: readonly Constraint<TItem>[] } | null = null;
+
+  /** The change after the Constraints, for the selected Items. `null` when one of them rejected it. */
+  function constrainedChange(change: GestureChange, group: readonly TItem[]): GestureChange | null {
+    if (!constraints || constraints.from !== options.constraints) {
+      const given = options.constraints;
+      const list = typeof given === 'function' ? given(defaultConstraints) : (given ?? defaultConstraints);
+      constraints = { from: given, list };
+    }
+    const next = constrained(constraints.list, { ...change, items: group }, { timeline });
+    // A group moves to other Tracks only when every Item has one to go to, also without the Track rule.
+    if (next?.trackDelta && limitedTrackDelta(visibleTracks.get(), group, next.trackDelta) !== next.trackDelta) {
+      return { ...next, trackDelta: 0 };
+    }
+    return next;
+  }
 
   let draft: Draft<TItem> | null = null;
 
@@ -321,12 +346,12 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         checkFinite('The delta of a move', delta);
         checkInteger('The Track delta of a move', trackDelta);
         const group = selectedItems();
-        const limitedDelta = limitedTrackDelta(visibleTracks.get(), group, trackDelta);
+        const change = group.length > 0 ? constrainedChange({ kind: 'move', delta, trackDelta }, group) : null;
         batch(() => {
           // A Gesture shows what its commit would do, and that is no longer true after its Items moved.
           gesture.set(null);
-          if (delta !== 0 || limitedDelta !== 0) {
-            moveSelected(delta, limitedDelta);
+          if (change && (change.delta !== 0 || change.trackDelta !== 0)) {
+            moveSelected(change.delta, change.trackDelta);
           }
         });
         // With a Selection the key is taken also when the Items cannot move further, as an arrow key at the last Item is.
@@ -490,16 +515,20 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       }
       checkFinite('The delta of a Gesture', change.delta);
       checkInteger('The Track delta of a Gesture', change.trackDelta);
-      const trackDelta = limitedTrackDelta(visibleTracks.get(), group, change.trackDelta);
+      const next = constrainedChange(change, group);
+      // A rejected change keeps the last one that was allowed.
+      if (!next) {
+        return;
+      }
       const ids = group.map(item => item.id);
       const current = gesture.get();
       // An equal Gesture keeps its object, as an equal Selection does.
       if (
         !(current && sameIds(current.ids, ids)) ||
-        current.delta !== change.delta ||
-        current.trackDelta !== trackDelta
+        current.delta !== next.delta ||
+        current.trackDelta !== next.trackDelta
       ) {
-        gesture.set({ kind: 'move', ids, delta: change.delta, trackDelta });
+        gesture.set({ ...next, ids });
       }
     },
     commitGesture() {

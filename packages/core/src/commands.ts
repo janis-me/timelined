@@ -14,8 +14,8 @@ export interface BaselineCommands {
   remove: undefined;
   /**
    * Moves the selected Items, in one Transaction: by `delta` in time, in the unit of the TimeModel, and by `trackDelta`
-   * Tracks, where a positive number is down. The Items move as a group. It stops at the first and the last Track,
-   * and stays on its Tracks when one of the Items is on a Track that is not visible. It ends the Gesture in progress.
+   * Tracks, where a positive number is down. The Items move as a group, as far as the Constraints allow: by default it
+   * stops at the first and the last Track. It ends the Gesture in progress.
    */
   move: { delta?: number; trackDelta?: number };
   /** Ends the Gesture in progress without a change. A key bound to it is left to the page when there is no Gesture. */

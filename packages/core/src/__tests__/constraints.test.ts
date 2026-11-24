@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { limitedTrackDelta } from '../move';
+import { limitedTrackDelta } from '../constraints';
 
 const tracks = [
   { trackId: 't1', level: 1 },
