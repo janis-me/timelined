@@ -71,7 +71,10 @@ export type RootProps = DivProps & {
 
 const noItemComponents: Record<string, ItemComponent> = {};
 
-/** One View. `defaultViewport` is read once. */
+/**
+ * One View. `defaultViewport` is read once.
+ * Items and ticks render once the lanes have a width, so a Root that is not displayed renders none.
+ */
 export function Root({
   timeline: external,
   view: externalView,
@@ -79,6 +82,9 @@ export function Root({
   defaultViewport,
   minZoom,
   maxZoom,
+  minTickPx,
+  minLabelPx,
+  overscan,
   viewport,
   onViewportChange,
   children,
@@ -93,16 +99,26 @@ export function Root({
 
   const [instances] = useState(() => {
     const view =
-      externalView ?? createView(timeline, { defaultViewport, minZoom, maxZoom, viewport, onViewportChange });
+      externalView ??
+      createView(timeline, {
+        defaultViewport,
+        minZoom,
+        maxZoom,
+        minTickPx,
+        minLabelPx,
+        overscan,
+        viewport,
+        onViewportChange,
+      });
     return { view, ownsView: !externalView, dom: createViewDom(view) };
   });
   if (externalView ? externalView !== instances.view : !instances.ownsView) {
     throw new Error('<Timeline.Root> got another View: its view prop has to stay the same.');
   }
-  // After every render, so the View has the controlled Viewport, the callback and the limits of this render.
+  // After every render, so the View has the controlled Viewport, the callback and the other options of this render.
   useLayoutEffect(() => {
     if (instances.ownsView) {
-      instances.view.setOptions({ minZoom, maxZoom, viewport, onViewportChange });
+      instances.view.setOptions({ minZoom, maxZoom, minTickPx, minLabelPx, overscan, viewport, onViewportChange });
     }
   });
   const context = useMemo(

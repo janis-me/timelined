@@ -58,6 +58,13 @@ describe('the Tracks of a Timeline', () => {
   });
 });
 
+/** A View that is wide enough to show every Item of these tests. */
+function wideView(timeline: ReturnType<typeof createTimeline>) {
+  const view = createView(timeline);
+  view.setWidth(1000);
+  return view;
+}
+
 describe('the visible Items of a Track', () => {
   const items = [
     { id: 'late', start: 5000, duration: 1000, trackId: 'video' },
@@ -67,25 +74,25 @@ describe('the visible Items of a Track', () => {
   ];
 
   it('are the ids of its Items in time order', () => {
-    const view = createView(createTimeline({ defaultItems: items, defaultTracks: [{ id: 'video' }, { id: 'audio' }] }));
+    const view = wideView(createTimeline({ defaultItems: items, defaultTracks: [{ id: 'video' }, { id: 'audio' }] }));
 
     expect(view.visibleItems('video').get()).toEqual(['early', 'late']);
   });
 
   it('are the Items without a Track for the implicit Track', () => {
-    const view = createView(createTimeline({ defaultItems: items }));
+    const view = wideView(createTimeline({ defaultItems: items }));
 
     expect(view.visibleItems(undefined).get()).toEqual(['loose']);
   });
 
   it('are empty for a Track without Items', () => {
-    const view = createView(createTimeline({ defaultItems: items, defaultTracks: [{ id: 'empty' }] }));
+    const view = wideView(createTimeline({ defaultItems: items, defaultTracks: [{ id: 'empty' }] }));
 
     expect(view.visibleItems('empty').get()).toEqual([]);
   });
 
   it('are the same Readable each time they are asked for, so a subscriber stays subscribed', () => {
-    const view = createView(createTimeline({ defaultItems: items }));
+    const view = wideView(createTimeline({ defaultItems: items }));
 
     expect(view.visibleItems('video')).toBe(view.visibleItems('video'));
   });

@@ -5,16 +5,17 @@ function tickTimes(view: ReturnType<typeof createView>): number[] {
   return view.state.ticks.get().map(tick => tick.time);
 }
 
-describe('the ticks of a View', () => {
+// Without overscan the window is the visible times.
+describe('the ticks of a View without overscan', () => {
   it('are empty before the width is known', () => {
-    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.1 } });
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.1 }, overscan: 0 });
 
     expect(view.state.ticks.get()).toEqual([]);
   });
 
-  it('cover the times from the start of the Viewport to the end of its width', () => {
+  it('cover the visible times', () => {
     // 100 px at 0.1 px per ms are 1000 ms.
-    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.1 } });
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.1 }, overscan: 0 });
 
     view.setWidth(100);
 
@@ -22,7 +23,7 @@ describe('the ticks of a View', () => {
   });
 
   it('follow a pan', () => {
-    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.1 } });
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.1 }, overscan: 0 });
     view.setWidth(100);
 
     view.panBy(50);
@@ -31,7 +32,7 @@ describe('the ticks of a View', () => {
   });
 
   it('are at least minTickPx apart', () => {
-    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.1 }, minTickPx: 20 });
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.1 }, overscan: 0, minTickPx: 20 });
 
     view.setWidth(100);
 
@@ -39,7 +40,7 @@ describe('the ticks of a View', () => {
   });
 
   it('are major at least minLabelPx apart', () => {
-    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.1 }, minLabelPx: 40 });
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.1 }, overscan: 0, minLabelPx: 40 });
 
     view.setWidth(100);
 
@@ -52,7 +53,7 @@ describe('the ticks of a View', () => {
   });
 
   it('follow a minTickPx that is set with setOptions', () => {
-    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.1 } });
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.1 }, overscan: 0 });
     view.setWidth(100);
     // With a subscriber the ticks are cached, so they only change when something notifies.
     view.state.ticks.subscribe(() => undefined);
@@ -64,7 +65,10 @@ describe('the ticks of a View', () => {
 
   it('come from the TimeModel of the Timeline', () => {
     // 40 px at 4 px per frame are 10 frames.
-    const view = createView(createTimeline({ timeModel: frames({ fps: 30 }) }), { defaultViewport: { zoom: 4 } });
+    const view = createView(createTimeline({ timeModel: frames({ fps: 30 }) }), {
+      defaultViewport: { zoom: 4 },
+      overscan: 0,
+    });
 
     view.setWidth(40);
 
