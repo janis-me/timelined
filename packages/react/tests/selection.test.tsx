@@ -1,39 +1,20 @@
-import { Timeline } from '@timelined/react';
 import { StrictMode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { EditorWithOwnTimeline, ProviderWithOwnTimeline, SelectedIds } from './fixtures/components';
+import { Editor } from './fixtures/components';
 import { click, itemElements, render } from './fixtures/render';
 
 const items = [
-  { id: 'a', start: 0, duration: 1000, label: 'Intro' },
+  { id: 'a', start: 0, duration: 1000 },
   { id: 'b', start: 2000, duration: 1000 },
 ];
 
-describe('Timeline.Lane', () => {
-  it('renders one gridcell per Item, with the label or else the id as its content', async () => {
-    const container = await render(
-      <Timeline.Provider defaultItems={items}>
-        <Timeline.Root>
-          <Timeline.Lane />
-        </Timeline.Root>
-      </Timeline.Provider>,
-    );
-
-    const elements = itemElements(container);
-    expect(elements.map(element => element.textContent)).toEqual(['Intro', 'b']);
-    expect(elements.map(element => element.getAttribute('role'))).toEqual(['gridcell', 'gridcell']);
-  });
-});
+function selectedIds(container: HTMLElement): string | null | undefined {
+  return container.querySelector('output')?.textContent;
+}
 
 describe('a click on an Item element', () => {
   it('marks that element as selected, and no other', async () => {
-    const container = await render(
-      <Timeline.Provider defaultItems={items}>
-        <Timeline.Root>
-          <Timeline.Lane />
-        </Timeline.Root>
-      </Timeline.Provider>,
-    );
+    const container = await render(<Editor items={items} />);
     const [a, b] = itemElements(container);
 
     await click(b as HTMLElement);
@@ -44,63 +25,44 @@ describe('a click on an Item element', () => {
   });
 
   it('updates useSelection in a component outside the Root', async () => {
-    const container = await render(
-      <Timeline.Provider defaultItems={items}>
-        <SelectedIds />
-        <Timeline.Root>
-          <Timeline.Lane />
-        </Timeline.Root>
-      </Timeline.Provider>,
-    );
+    const container = await render(<Editor items={items} />);
 
     await click(itemElements(container)[0] as HTMLElement);
 
-    expect(container.querySelector('output')?.textContent).toBe('a');
+    expect(selectedIds(container)).toBe('a');
   });
 
   it('selects the Item under StrictMode, which registers every element twice', async () => {
     const container = await render(
       <StrictMode>
-        <Timeline.Provider defaultItems={items}>
-          <SelectedIds />
-          <Timeline.Root>
-            <Timeline.Lane />
-          </Timeline.Root>
-        </Timeline.Provider>
+        <Editor items={items} />
       </StrictMode>,
     );
 
     await click(itemElements(container)[1] as HTMLElement);
 
-    expect(container.querySelector('output')?.textContent).toBe('b');
+    expect(selectedIds(container)).toBe('b');
     expect(itemElements(container)[1]?.hasAttribute('data-selected')).toBe(true);
   });
 });
 
-describe('Timeline.Provider', () => {
-  it('provides the Timeline from its timeline prop', async () => {
-    const container = await render(<ProviderWithOwnTimeline items={items} />);
+describe('a click on the empty part of a lane', () => {
+  it('clears the Selection', async () => {
+    const container = await render(<Editor items={items} selected />);
 
-    expect(container.querySelector('output')?.textContent).toBe('a');
+    // The Items are at 0 to 100 px and at 200 to 300 px.
+    await click(container.querySelector('[data-timelined="track-lane"]') as HTMLElement, { x: 150, y: 20 });
+
+    expect(selectedIds(container)).toBe('');
   });
 });
 
-describe('Timeline.Root', () => {
-  it('renders a treegrid and passes HTML props to it', async () => {
-    const container = await render(
-      <Timeline.Root className="editor">
-        <Timeline.Lane />
-      </Timeline.Root>,
-    );
+describe('a click on a button in a Track header', () => {
+  it('leaves the Selection alone', async () => {
+    const container = await render(<Editor items={items} selected />);
 
-    const root = container.querySelector('[data-timelined="root"]');
-    expect(root?.getAttribute('role')).toBe('treegrid');
-    expect(root?.className).toBe('editor');
-  });
+    await click(container.querySelector('button') as HTMLElement);
 
-  it('uses the Timeline from its timeline prop', async () => {
-    const container = await render(<EditorWithOwnTimeline items={items} />);
-
-    expect(itemElements(container)[0]?.hasAttribute('data-selected')).toBe(true);
+    expect(selectedIds(container)).toBe('a');
   });
 });

@@ -1,4 +1,4 @@
-import type { Selection, Target, View } from '@timelined/core';
+import type { Target, View } from '@timelined/core';
 
 export type Cleanup = () => void;
 
@@ -6,11 +6,10 @@ export type Cleanup = () => void;
 export interface ViewDom {
   /** Receives input and starts everything. Until it registers, nothing listens and nothing is written. */
   root(element: HTMLElement): Cleanup;
+  /** Holds the Items of one Track. Only input inside a lane reaches the Timeline. */
+  trackLane(element: HTMLElement): Cleanup;
   item(id: string, element: HTMLElement): Cleanup;
 }
-
-/** A press that moves further than this before it is released is not a click. */
-const CLICK_DISTANCE_PX = 4;
 
 function setAttribute(element: HTMLElement, name: string, value: string | null): void {
   if (element.getAttribute(name) === value) {
@@ -23,62 +22,146 @@ function setAttribute(element: HTMLElement, name: string, value: string | null):
   }
 }
 
-function writeItem(element: HTMLElement, id: string, selection: Selection): void {
-  const selected = selection.ids.includes(id);
-  setAttribute(element, 'data-selected', selected ? '' : null);
-  setAttribute(element, 'aria-selected', String(selected));
+function setStyle(element: HTMLElement, name: 'transform' | 'width', value: string): void {
+  if (element.style[name] !== value) {
+    element.style[name] = value;
+  }
 }
+
+/**
+ * Native controls. A click on one inside a lane is left to the control.
+ * A custom control (a `div` with a role) is not in the list: its own listener has to stop the event.
+ */
+const CONTROLS =
+  'button, a[href], input, select, textarea, label, summary, [contenteditable]:not([contenteditable="false" i])';
+
+const LINE_PX = 16;
 
 export function createViewDom(view: View): ViewDom {
   const { selection } = view.timeline.state;
   const items = new Map<string, { element: HTMLElement }>();
   const itemIds = new WeakMap<Element, string>();
+  const lanes = new WeakSet<Element>();
   let activeRoot: { element: HTMLElement; stop: Cleanup } | null = null;
 
-  function targetOf(root: HTMLElement, node: EventTarget | null): Target {
+  function writeState(element: HTMLElement, id: string): void {
+    const selected = selection.get().ids.includes(id);
+    setAttribute(element, 'data-selected', selected ? '' : null);
+    setAttribute(element, 'aria-selected', String(selected));
+  }
+
+  function writeGeometry(element: HTMLElement, id: string): void {
+    const item = view.timeline.getItem(id);
+    if (item) {
+      const { x, width } = view.geometry(item);
+      setStyle(element, 'transform', `translateX(${x}px)`);
+      if (item.duration !== undefined) {
+        setStyle(element, 'width', `${width}px`);
+      }
+    }
+  }
+
+  function laneOf(root: HTMLElement, node: EventTarget | null): Element | null {
     for (
       let element = node instanceof Element ? node : null;
       element && element !== root;
       element = element.parentElement
     ) {
+      if (lanes.has(element)) {
+        return element;
+      }
+    }
+    return null;
+  }
+
+  /** What a node inside a registered lane hit, or `null` for a node outside every lane or inside a control. */
+  function targetOf(root: HTMLElement, node: EventTarget | null): Target | null {
+    const lane = laneOf(root, node);
+    if (!lane) {
+      return null;
+    }
+    for (let element = node as Element; element !== lane; element = element.parentElement as Element) {
       const id = itemIds.get(element);
       if (id !== undefined) {
         return { kind: 'item', id };
+      }
+      // Checked after the Item, because an Item element may be a control itself.
+      if (element.matches(CONTROLS)) {
+        return null;
       }
     }
     return { kind: 'empty' };
   }
 
   function start(root: HTMLElement): Cleanup {
-    // Where the pointer went down. The browser also fires `click` after a press that moved, so the distance decides.
-    let press: { x: number; y: number } | null = null;
-    const onPointerDown = (event: PointerEvent): void => {
-      press = { x: event.clientX, y: event.clientY };
-    };
     const onClick = (event: MouseEvent): void => {
-      const moved = press ? Math.hypot(event.clientX - press.x, event.clientY - press.y) : 0;
-      press = null;
-      // `detail` is 0 for a click that no pointer made: a key, a script or assistive technology.
-      if (event.detail !== 0 && moved > CLICK_DISTANCE_PX) {
-        return;
+      const target = targetOf(root, event.target);
+      if (target) {
+        view.input({ type: 'click', target });
       }
-      view.input({ type: 'click', target: targetOf(root, event.target) });
     };
-    root.addEventListener('pointerdown', onPointerDown);
     root.addEventListener('click', onClick);
 
-    const writeAll = (current: Selection): void => {
-      for (const [id, { element }] of items) {
-        writeItem(element, id, current);
+    // Wheel events arrive more often than frames, so they are summed and sent once per frame.
+    let pan = 0;
+    let zoom = { delta: 0, x: 0 };
+    let frame: number | null = null;
+    const flush = (): void => {
+      const input = { pan, zoom };
+      frame = null;
+      pan = 0;
+      zoom = { delta: 0, x: 0 };
+      // The anchor of the zoom is in px, so it is still under the pointer after the pan.
+      if (input.pan !== 0) {
+        view.input({ type: 'pan', px: input.pan });
+      }
+      if (input.zoom.delta !== 0) {
+        view.input({ type: 'zoom', ...input.zoom });
       }
     };
-    const subscription = selection.subscribe(writeAll);
-    writeAll(selection.get());
+    const onWheel = (event: WheelEvent): void => {
+      const lane = laneOf(root, event.target);
+      if (!lane) {
+        return;
+      }
+      const px = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE_PX : 1;
+      if ((event.ctrlKey || event.metaKey) && event.deltaY !== 0) {
+        zoom = { delta: zoom.delta + event.deltaY * px, x: event.clientX - lane.getBoundingClientRect().left };
+      } else if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+        pan += event.deltaX * px;
+      } else if (event.shiftKey) {
+        // Chrome and Safari on macOS turn a wheel with Shift into a horizontal one themselves. Others keep it vertical.
+        pan += event.deltaY * px;
+      } else {
+        return;
+      }
+      event.preventDefault();
+      frame ??= requestAnimationFrame(flush);
+    };
+    root.addEventListener('wheel', onWheel, { passive: false });
+
+    const writeAll = (write: (element: HTMLElement, id: string) => void) => (): void => {
+      for (const [id, { element }] of items) {
+        write(element, id);
+      }
+    };
+    const subscriptions = [
+      selection.subscribe(writeAll(writeState)),
+      view.timeline.state.items.subscribe(writeAll(writeGeometry)),
+      view.state.viewport.subscribe(writeAll(writeGeometry)),
+    ];
+    writeAll(writeState)();
+    writeAll(writeGeometry)();
 
     return () => {
-      root.removeEventListener('pointerdown', onPointerDown);
       root.removeEventListener('click', onClick);
-      subscription.unsubscribe();
+      root.removeEventListener('wheel', onWheel);
+      if (frame !== null) {
+        cancelAnimationFrame(frame);
+      }
+      for (const unsubscribe of subscriptions) {
+        unsubscribe();
+      }
     };
   }
 
@@ -96,6 +179,13 @@ export function createViewDom(view: View): ViewDom {
       };
     },
 
+    trackLane(element) {
+      lanes.add(element);
+      return () => {
+        lanes.delete(element);
+      };
+    },
+
     item(id, element) {
       const replaced = items.get(id);
       if (replaced && replaced.element !== element) {
@@ -106,7 +196,8 @@ export function createViewDom(view: View): ViewDom {
       items.set(id, registration);
       itemIds.set(element, id);
       if (activeRoot) {
-        writeItem(element, id, selection.get());
+        writeState(element, id);
+        writeGeometry(element, id);
       }
       return () => {
         if (items.get(id) === registration) {

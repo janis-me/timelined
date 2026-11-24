@@ -5,9 +5,12 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./base.css": "./base.css"
   },
   "publishConfig": {
     "access": "public",
@@ -15,11 +18,13 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
-      }
+      },
+      "./base.css": "./base.css"
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "base.css"
   ],
   "scripts": {
     "build": "tsdown",

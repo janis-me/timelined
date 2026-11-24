@@ -38,3 +38,40 @@ describe('a click', () => {
     expect(timeline.state.selection.get()).toEqual({ kind: 'item', ids: [] });
   });
 });
+
+describe('a pan input', () => {
+  it('moves the Viewport by its px', () => {
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.125 } });
+
+    view.input({ type: 'pan', px: 100 });
+
+    expect(view.state.viewport.get().start).toBe(800);
+  });
+});
+
+describe('a zoom input', () => {
+  it('doubles the zoom for a delta of -100', () => {
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.125 } });
+
+    view.input({ type: 'zoom', delta: -100, x: 0 });
+
+    expect(view.state.viewport.get().zoom).toBe(0.25);
+  });
+
+  it('halves the zoom for a delta of 100', () => {
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.125 } });
+
+    view.input({ type: 'zoom', delta: 100, x: 0 });
+
+    expect(view.state.viewport.get().zoom).toBe(0.0625);
+  });
+
+  it('keeps the time under its x at the same px', () => {
+    // The time 800 is at 100 px before, and 100 px after a start of 400.
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.125 } });
+
+    view.input({ type: 'zoom', delta: -100, x: 100 });
+
+    expect(view.state.viewport.get().start).toBe(400);
+  });
+});

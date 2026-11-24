@@ -1,0 +1,109 @@
+import '@timelined/dom/base.css';
+import { createTimeline, createView } from '@timelined/core';
+import { createViewDom } from '@timelined/dom';
+import { describe, expect, it } from 'vitest';
+
+function part(name: string): HTMLElement {
+  const element = document.createElement('div');
+  element.dataset.timelined = name;
+  return element;
+}
+
+describe('with base.css', () => {
+  it('a Point is centered on its time', () => {
+    const view = createView(createTimeline({ defaultItems: [{ id: 'marker', start: 2000 }] }));
+    const dom = createViewDom(view);
+    const root = part('root');
+    const lane = part('track-lane');
+    const item = part('item');
+    item.dataset.point = '';
+    item.style.width = '20px';
+    lane.style.cssText = 'width: 500px; height: 40px';
+    lane.append(item);
+    root.append(lane);
+    document.body.replaceChildren(root);
+
+    dom.item('marker', item);
+    dom.root(root);
+
+    const itemBox = item.getBoundingClientRect();
+    expect(itemBox.left - lane.getBoundingClientRect().left).toBe(190);
+    expect(itemBox.width).toBe(20);
+  });
+
+  it('an Item is on screen where its geometry says, measured from the left edge of its lane', () => {
+    const view = createView(createTimeline({ defaultItems: [{ id: 'a', start: 2000, duration: 1000 }] }));
+    const dom = createViewDom(view);
+    const root = part('root');
+    const lane = part('track-lane');
+    const item = part('item');
+    lane.style.cssText = 'margin-left: 30px; width: 500px; height: 40px';
+    lane.append(item);
+    root.append(lane);
+    document.body.replaceChildren(root);
+
+    dom.item('a', item);
+    dom.trackLane(lane);
+    dom.root(root);
+
+    const laneBox = lane.getBoundingClientRect();
+    const itemBox = item.getBoundingClientRect();
+    expect(itemBox.left - laneBox.left).toBe(200);
+    expect(itemBox.width).toBe(100);
+    expect(itemBox.height).toBe(40);
+  });
+});
+
+function trackWithHeader(header: boolean): { root: HTMLElement; lane: HTMLElement } {
+  const root = part('root');
+  const track = part('track');
+  const lane = part('track-lane');
+  root.style.width = '500px';
+  if (header) {
+    track.append(part('track-header'));
+  }
+  track.append(lane);
+  root.append(track);
+  document.body.replaceChildren(root);
+  return { root, lane };
+}
+
+describe('the header column with base.css', () => {
+  it('has a width of its own when a Track has a header', () => {
+    const { root, lane } = trackWithHeader(true);
+
+    expect(lane.getBoundingClientRect().left - root.getBoundingClientRect().left).toBe(150);
+  });
+
+  it('is not there when no Track has a header', () => {
+    const { root, lane } = trackWithHeader(false);
+
+    expect(lane.getBoundingClientRect().left - root.getBoundingClientRect().left).toBe(0);
+  });
+
+  it('is not there without a header, even when --tl-header-width is set', () => {
+    const { root, lane } = trackWithHeader(false);
+    root.style.setProperty('--tl-header-width', '80px');
+
+    expect(lane.getBoundingClientRect().left - root.getBoundingClientRect().left).toBe(0);
+  });
+
+  it('is as wide as --tl-header-width on an element around the root', () => {
+    const { root, lane } = trackWithHeader(true);
+    document.body.style.setProperty('--tl-header-width', '80px');
+
+    try {
+      expect(lane.getBoundingClientRect().left - root.getBoundingClientRect().left).toBe(80);
+    } finally {
+      document.body.style.removeProperty('--tl-header-width');
+    }
+  });
+
+  it('does not follow the width of a header', () => {
+    const { root, lane } = trackWithHeader(true);
+    const header = root.querySelector<HTMLElement>('[data-timelined="track-header"]');
+    header?.append(Object.assign(document.createElement('div'), { style: 'width: 400px' }));
+
+    expect(lane.getBoundingClientRect().left - root.getBoundingClientRect().left).toBe(150);
+  });
+});

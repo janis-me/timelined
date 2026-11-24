@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atom } from '../reactive';
+import { atom, computed } from '../reactive';
 
 describe('atom', () => {
   it('returns its current value', () => {
@@ -34,11 +34,38 @@ describe('atom', () => {
   it('stops calling a subscriber after it unsubscribes', () => {
     const count = atom(1);
     const seen: number[] = [];
-    const subscription = count.subscribe(value => seen.push(value));
+    const unsubscribe = count.subscribe(value => seen.push(value));
 
-    subscription.unsubscribe();
+    unsubscribe();
     count.set(2);
 
     expect(seen).toEqual([]);
+  });
+});
+
+describe('computed', () => {
+  it('derives its value from the atoms it reads', () => {
+    const count = atom(2);
+    const double = computed(() => count.get() * 2);
+
+    expect(double.get()).toBe(4);
+  });
+
+  it('calls a subscriber when an atom it reads changes', () => {
+    const count = atom(2);
+    const double = computed(() => count.get() * 2);
+    const seen: number[] = [];
+    double.subscribe(value => seen.push(value));
+
+    count.set(5);
+
+    expect(seen).toEqual([10]);
+  });
+
+  it('keeps its value object while nothing it reads changed', () => {
+    const count = atom(2);
+    const list = computed(() => [count.get()]);
+
+    expect(list.get()).toBe(list.get());
   });
 });
