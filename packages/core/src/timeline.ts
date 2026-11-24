@@ -1,11 +1,12 @@
 import { type Binding, defaultBindings } from './bindings';
-import { checkAtMost, checkFinite, checkItem } from './check';
+import { checkAtMost, checkFinite, checkInteger, checkItem } from './check';
 import { type Clock, createClock, followClock } from './clock';
 import type { BaselineCommands, CommandCall, CommandDef, CommandDefs, CommandFunctions } from './commands';
 import { createReported } from './controlled';
 import { createEmitter } from './emitter';
 import { TimelinedError } from './errors';
 import { neighbourOf } from './focus';
+import { limitedTrackDelta, moved } from './move';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
 import type { AnyItem, AnyTrack, Focus, Selection, VisibleTrack } from './records';
@@ -266,6 +267,26 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
             tx.removeItem(id);
           }
         });
+      },
+    },
+    move: {
+      run(_, { delta = 0, trackDelta = 0 }) {
+        checkFinite('The delta of a move', delta);
+        checkInteger('The Track delta of a move', trackDelta);
+        const group = selection.get().ids.flatMap(id => items.get().get(id) ?? []);
+        const limitedDelta = limitedTrackDelta(visibleTracks.get(), group, trackDelta);
+        if (delta !== 0 || limitedDelta !== 0) {
+          timeline.transact(tx => {
+            for (const item of group) {
+              tx.updateItem(
+                item.id,
+                moved(visibleTracks.get(), item, delta, limitedDelta) as Partial<Omit<TItem, 'id'>>,
+              );
+            }
+          });
+        }
+        // With a Selection the key is taken also when the Items cannot move further, as an arrow key at the last Item is.
+        return group.length > 0;
       },
     },
     focus: {
