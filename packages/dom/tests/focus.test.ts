@@ -50,6 +50,37 @@ describe('the Item element of the Item with the Focus', () => {
 
     expect(document.activeElement).toBe(c);
   });
+
+  it('gets the focus of the browser back when another element replaces it while it had it', () => {
+    const { dom, lane, a } = mountRegistered();
+    a.focus();
+    const unregister = dom.item('a', a);
+    const next = document.createElement('div');
+
+    unregister();
+    a.remove();
+    lane.append(next);
+    dom.item('a', next);
+
+    expect(document.activeElement).toBe(next);
+  });
+
+  it('does not get the focus of the browser back when that went on to an element outside the root', () => {
+    const { dom, lane, a } = mountRegistered();
+    a.focus();
+    const unregister = dom.item('a', a);
+    const next = document.createElement('div');
+    const input = document.createElement('input');
+    document.body.append(input);
+
+    unregister();
+    a.remove();
+    input.focus();
+    lane.append(next);
+    dom.item('a', next);
+
+    expect(document.activeElement).toBe(input);
+  });
 });
 
 describe('an Item element without the Focus', () => {
