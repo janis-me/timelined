@@ -417,9 +417,9 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     timeToLayoutPx,
     // Each edge is rounded on its own and the width is the difference, so Items that touch in time share an edge.
     geometry(item) {
-      const start = timeline.state.previews.get().get(item.id)?.start ?? item.start;
+      const { start, duration } = timeline.state.previews.get().get(item.id) ?? item;
       const x = timeToLayoutPx(start);
-      return { x, width: item.duration === undefined ? 0 : timeToLayoutPx(start + item.duration) - x };
+      return { x, width: duration === undefined ? 0 : timeToLayoutPx(start + duration) - x };
     },
     zoomBy,
     panBy,

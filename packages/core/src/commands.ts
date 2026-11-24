@@ -18,6 +18,12 @@ export interface BaselineCommands {
    * stops at the first and the last Track. It ends the Gesture in progress.
    */
   move: { delta?: number; trackDelta?: number };
+  /**
+   * Moves one edge of each selected Item that has a duration by `delta`, in the unit of the TimeModel, in one
+   * Transaction. The other edge stays where it is. Points stay as they are. The Items change as a group, as far as the
+   * Constraints allow: by default each one stays at least 1 long. It ends the Gesture in progress.
+   */
+  resize: { edge: 'start' | 'end'; delta: number };
   /** Ends the Gesture in progress without a change. A key bound to it is left to the page when there is no Gesture. */
   cancel: undefined;
   /** Moves the Focus to an Item. The Selection stays as it is. */
