@@ -6,6 +6,11 @@ import type { View } from './view';
 export interface BaselineCommands {
   select: { ids: readonly string[] };
   clearSelection: undefined;
+  /** Moves the Clock to a time, in the unit of the TimeModel. */
+  seek: { time: number };
+  play: undefined;
+  pause: undefined;
+  togglePlay: undefined;
 }
 
 /**
