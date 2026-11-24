@@ -1,16 +1,11 @@
+import type { BaselineCommands, CommandCall, CommandDef, CommandDefs, CommandFunctions } from './commands';
+import { createReported } from './controlled';
+import { createEmitter } from './emitter';
+import { TimelinedError } from './errors';
 import { atom, batch, computed, type Readable } from './reactive';
 import type { AnyItem, AnyTrack, Selection, VisibleTrack } from './records';
 import { createDraft, type Draft, type DraftResult, type Transaction, type TransactionWriter } from './transaction';
-
-/** The argument of each Command, by name. `undefined` means the Command takes none. */
-export interface Commands {
-  select: { ids: readonly string[] };
-  clearSelection: undefined;
-}
-
-export type CommandFunctions = {
-  [TName in keyof Commands]: Commands[TName] extends undefined ? () => void : (args: Commands[TName]) => void;
-};
+import type { View } from './view';
 
 /**
  * Items and Tracks are controlled when `items` or `tracks` is given: a Transaction then changes nothing itself.
@@ -31,6 +26,11 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
   defaultTracks?: readonly AnyTrack[] | undefined;
   onTracksChange?(tracks: AnyTrack[], transaction: Transaction<TItem>): void;
   defaultSelection?: Selection | undefined;
+  /**
+   * The Commands of the app, by name. One with the name of a Command of the core replaces it.
+   * Read once, when the Timeline is created.
+   */
+  commands?: Partial<CommandDefs<TItem>> | undefined;
   /** Gets an error that a change callback or a listener of an event threw. Without it, the error surfaces as an unhandled rejection. */
   onError?: ((error: unknown) => void) | undefined;
 }
@@ -49,7 +49,13 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
     readonly visibleTracks: Readable<readonly VisibleTrack[]>;
     readonly selection: Readable<Selection>;
   };
+  /** Every Command as a function: `timeline.commands.select({ ids })`. */
   readonly commands: CommandFunctions;
+  /**
+   * Runs a Command that is given as data, for example from a list of them. Returns whether it did something.
+   * `view` is the View that the Command gets in its context: the one that the input came through.
+   */
+  run(call: CommandCall, view?: View | null): boolean;
   getItem(id: string): TItem | undefined;
   /** Sets the given options and keeps the others. An option set to `undefined` is no longer given. */
   setOptions(options: TimelineOptions<TItem>): void;
@@ -113,9 +119,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
-  const listeners: { [TName in keyof TimelineEvents]: Set<(payload: TimelineEvents<TItem>[TName]) => void> } = {
-    transaction: new Set(),
-  };
   function pruneSelection(): void {
     const { kind, ids } = selection.get();
     const all = items.get();
@@ -135,50 +138,36 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
-  // An event that a listener causes waits until every listener got the current one.
-  const pendingEmits: (() => void)[] = [];
-  let emitting = false;
-
-  function emit<TName extends keyof TimelineEvents>(event: TName, payload: TimelineEvents<TItem>[TName]): void {
-    const current = [...listeners[event]];
-    pendingEmits.push(() => {
-      for (const listener of current) {
-        callSafely(() => listener(payload));
-      }
-    });
-    if (emitting) {
-      return;
-    }
-    emitting = true;
-    try {
-      for (let next = pendingEmits.shift(); next; next = pendingEmits.shift()) {
-        next();
-      }
-    } finally {
-      emitting = false;
-    }
-  }
+  const emitter = createEmitter<TimelineEvents<TItem>>(callSafely);
 
   let draft: Draft<TItem> | null = null;
 
-  // What the owner of controlled records was last told. Kept until it passes records again, and at most
-  // until the code that made the change is done: an owner that has not answered by then has rejected it.
-  let reportedItems: ReadonlyMap<string, TItem> | null = null;
-  let reportedTracks: ReadonlyMap<string, AnyTrack> | null = null;
-  const forgetReported = (): void => {
-    reportedItems = null;
-    reportedTracks = null;
-  };
+  const reportedItems = createReported<ReadonlyMap<string, TItem>>();
+  const reportedTracks = createReported<ReadonlyMap<string, AnyTrack>>();
 
-  return {
+  const baseline: { [TName in keyof BaselineCommands]: CommandDef<BaselineCommands[TName], TItem> } = {
+    select: {
+      run(_, { ids }) {
+        setSelection({ kind: 'item', ids: [...ids] });
+      },
+    },
+    clearSelection: {
+      run() {
+        setSelection({ kind: 'item', ids: [] });
+      },
+    },
+  };
+  const defs: Partial<CommandDefs<TItem>> = { ...baseline, ...options.commands };
+
+  const timeline: TimelineInstance<TItem> = {
     state: { items, tracks, visibleTracks, selection },
     transact(write) {
       if (draft) {
         write(draft.writer);
         return null;
       }
-      const baseItems = reportedItems ?? items.get();
-      const baseTracks = reportedTracks ?? tracks.get();
+      const baseItems = reportedItems.get() ?? items.get();
+      const baseTracks = reportedTracks.get() ?? tracks.get();
       let result: DraftResult<TItem> | null;
       try {
         draft = createDraft(baseItems, baseTracks);
@@ -194,13 +183,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       const itemsChanged = nextItems !== baseItems;
       const tracksChanged = nextTracks !== baseTracks;
       if (itemsChanged && options.items !== undefined) {
-        reportedItems = nextItems;
+        reportedItems.set(nextItems);
       }
       if (tracksChanged && options.tracks !== undefined) {
-        reportedTracks = nextTracks;
-      }
-      if (reportedItems || reportedTracks) {
-        void Promise.resolve().then(forgetReported);
+        reportedTracks.set(nextTracks);
       }
       batch(() => {
         if (itemsChanged && options.items === undefined) {
@@ -217,7 +203,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       if (tracksChanged) {
         callSafely(() => options.onTracksChange?.([...nextTracks.values()], transaction));
       }
-      emit('transaction', transaction);
+      emitter.emit('transaction', transaction);
       return transaction;
     },
     setOptions(next) {
@@ -225,10 +211,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       options = { ...options, ...next };
       // Passing records, changed or not, is the answer of the owner to what it was told.
       if ('items' in next) {
-        reportedItems = null;
+        reportedItems.clear();
       }
       if ('tracks' in next) {
-        reportedTracks = null;
+        reportedTracks.clear();
       }
       batch(() => {
         if (options.items !== undefined && options.items !== previous.items) {
@@ -240,16 +226,20 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         }
       });
     },
-    on(event, listener) {
-      listeners[event].add(listener);
-      return () => {
-        listeners[event].delete(listener);
-      };
+    on: emitter.on,
+    run(call, view = null) {
+      // The cast: the registry holds a definition per name, and the call pairs a name with the argument of that name.
+      const def = defs[call.command] as CommandDef<unknown, TItem> | undefined;
+      if (!def) {
+        throw new TimelinedError('unknown-command', `The Command "${call.command}" is not registered.`);
+      }
+      return def.run({ timeline, view }, call.args) !== false;
     },
-    commands: {
-      select: ({ ids }) => setSelection({ kind: 'item', ids: [...ids] }),
-      clearSelection: () => setSelection({ kind: 'item', ids: [] }),
-    },
+    // The cast: built by name from the registry, which the type of each function follows.
+    commands: Object.fromEntries(
+      Object.keys(defs).map(command => [command, (args?: unknown) => timeline.run({ command, args } as CommandCall)]),
+    ) as unknown as CommandFunctions,
     getItem: id => items.get().get(id),
   };
+  return timeline;
 }

@@ -1,0 +1,52 @@
+import type { AnyItem } from './records';
+import type { TimelineInstance } from './timeline';
+import type { View } from './view';
+
+/** The argument of each Command of the core, by name. `undefined` means the Command takes none. */
+export interface BaselineCommands {
+  select: { ids: readonly string[] };
+  clearSelection: undefined;
+}
+
+/**
+ * The argument of every Command, by name. An app or a Plugin adds its own with declaration merging,
+ * and registers it with the `commands` option:
+ *
+ * ```ts
+ * declare module '@timelined/core' {
+ *   interface Commands {
+ *     duplicate: { times: number };
+ *   }
+ * }
+ * ```
+ */
+// Open for declaration merging, while the Commands of the core stay closed.
+export interface Commands extends BaselineCommands {}
+
+export interface CommandContext<TItem extends AnyItem = AnyItem> {
+  timeline: TimelineInstance<TItem>;
+  /** The View that the input came through, such as a key. `null` for a call from code. */
+  view: View | null;
+}
+
+export interface CommandDef<TArgs, TItem extends AnyItem = AnyItem> {
+  /** Returns `false` when it did nothing. The key that ran it is then left to the page. */
+  // biome-ignore lint/suspicious/noConfusingVoidType: a Command that always does something has no return
+  run(context: CommandContext<TItem>, args: TArgs): boolean | void;
+}
+
+export type CommandDefs<TItem extends AnyItem = AnyItem> = {
+  [TName in keyof Commands]: CommandDef<Commands[TName], TItem>;
+};
+
+/** A Command with its argument, as data. A Binding is one with a key. */
+export type CommandCall = {
+  [TName in keyof Commands]: Commands[TName] extends undefined
+    ? { command: TName; args?: undefined }
+    : { command: TName; args: Commands[TName] };
+}[keyof Commands];
+
+/** Each Command as a function. It returns whether the Command did something. */
+export type CommandFunctions = {
+  [TName in keyof Commands]: Commands[TName] extends undefined ? () => boolean : (args: Commands[TName]) => boolean;
+};

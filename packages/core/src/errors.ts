@@ -1,4 +1,4 @@
-export type TimelinedErrorCode = 'duplicate-id' | 'unknown-item' | 'unknown-track';
+export type TimelinedErrorCode = 'duplicate-id' | 'unknown-command' | 'unknown-item' | 'unknown-track';
 
 /** A programmer error that would leave state invalid. Compare the `code`, not the message. */
 export class TimelinedError extends Error {

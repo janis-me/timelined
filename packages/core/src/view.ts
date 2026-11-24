@@ -1,3 +1,4 @@
+import { createReported } from './controlled';
 import type { ViewInput } from './input';
 import { atom, computed, type Readable } from './reactive';
 import type { AnyItem } from './records';
@@ -72,17 +73,13 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   // What the owner of a controlled Viewport was last told. Kept until it passes a Viewport again, and at most
   // until the code that made the change is done: an owner that has not answered by then has rejected it.
-  let reported: Viewport | null = null;
-  const forgetReported = (): void => {
-    reported = null;
-  };
+  const reported = createReported<Viewport>();
 
   function change(next: Viewport): void {
     if (options.viewport === undefined) {
       viewport.set(next);
     } else {
-      reported = next;
-      void Promise.resolve().then(forgetReported);
+      reported.set(next);
     }
     options.onViewportChange?.(next);
   }
@@ -94,7 +91,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   }
 
   function zoomBy(factor: number, anchor = 0): void {
-    const { start, zoom } = reported ?? viewport.get();
+    const { start, zoom } = reported.get() ?? viewport.get();
     const next = limited(zoom * factor);
     if (next !== zoom) {
       change({ start: start + anchor / zoom - anchor / next, zoom: next });
@@ -102,7 +99,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   }
 
   function panBy(px: number): void {
-    const { start, zoom } = reported ?? viewport.get();
+    const { start, zoom } = reported.get() ?? viewport.get();
     if (px !== 0) {
       change({ start: start + px / zoom, zoom });
     }
@@ -139,7 +136,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       options = { ...options, ...next };
       // Passing a Viewport, changed or not, is the answer of the owner to what it was told.
       if ('viewport' in next) {
-        reported = null;
+        reported.clear();
       }
       const { start, zoom } = viewport.get();
       // An owner may pass a new object with the same values in every render.
