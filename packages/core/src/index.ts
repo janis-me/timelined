@@ -10,7 +10,17 @@ export type { TimelinedErrorCode } from './errors';
 export { TimelinedError } from './errors';
 export type { Target, ViewInput } from './input';
 export type { Readable } from './reactive';
-export type { AnyItem, AnyTrack, Focus, Gesture, GestureChange, Selection, VisibleTrack } from './records';
+export type {
+  AnyItem,
+  AnyTrack,
+  Focus,
+  Gesture,
+  GestureChange,
+  Grab,
+  GrabPart,
+  Selection,
+  VisibleTrack,
+} from './records';
 export type { Snap, SnapContext, SnapSource } from './snapping';
 export { defaultSnapSources, gridSnap, itemsSnap, playheadSnap } from './snapping';
 export type { Tick, TickRequest, TimeModel } from './time-model';

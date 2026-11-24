@@ -469,7 +469,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   }
 
   function keyInput(event: KeyPress): boolean {
-    const binding = findBinding(timeline.getBindings(), event);
+    const binding = findBinding(timeline.getBindings(), event, timeline.state.grab.get() ? 'grab' : undefined);
     if (!binding) {
       return false;
     }

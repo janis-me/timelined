@@ -1,4 +1,4 @@
-import type { AnyItem } from './records';
+import type { AnyItem, GrabPart } from './records';
 import type { TimelineInstance } from './timeline';
 import type { View } from './view';
 
@@ -31,6 +31,19 @@ export interface BaselineCommands {
    * TimeModel, or one time unit.
    */
   nudge: { direction: 'earlier' | 'later'; large?: boolean };
+  /**
+   * Grabs the selected Items with keys: a part of them goes into a Gesture, and the grab mode is on until the Gesture
+   * ends. `part` is the whole Items without it. A grab of another part commits the change of the part before. When the
+   * Item with the Focus is not selected, it is selected first, as a drag selects the Item under the pointer.
+   */
+  grab: { part?: GrabPart };
+  /**
+   * Moves the grabbed part by a key step, as `nudge` does, from where it is in the Preview. Up and down move whole
+   * Items to another Track. Without a grab it does nothing.
+   */
+  grabStep: { direction: 'earlier' | 'later' | 'up' | 'down'; large?: boolean };
+  /** Commits the grabbed change and ends the grab. Without a grab it does nothing. */
+  drop: undefined;
   /** Ends the Gesture in progress without a change. A key bound to it is left to the page when there is no Gesture. */
   cancel: undefined;
   /** Moves the Focus to an Item. The Selection stays as it is. */

@@ -42,6 +42,16 @@ describe('an Item that moves to another Track', () => {
     expect(itemElements(container)[0]?.style.transform).toBe('translateX(50px)');
   });
 
+  it('keeps the focus of the browser when a grab with keys dropped it there', async () => {
+    const container = await render(<Editor items={items} tracks={tracks} />);
+    await click(itemElements(container)[0] as HTMLElement);
+
+    await act(() => userEvent.keyboard('{Alt>}{Enter}{/Alt}{ArrowDown}{Enter}'));
+
+    expect(laneTexts(container)).toEqual(['', 'a']);
+    expect(document.activeElement).toBe(itemElements(container)[0]);
+  });
+
   it('keeps the focus of the browser when a key moved it', async () => {
     const container = await render(<Editor items={items} tracks={tracks} />);
     await click(itemElements(container)[0] as HTMLElement);
