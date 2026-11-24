@@ -38,6 +38,11 @@ export interface ViewDom {
   /** An element of the Ruler that marks a time. */
   tick(time: number, element: HTMLElement): Cleanup;
   /**
+   * An element inside an Item at its start or end. A drag on it resizes the selected Items at that edge, and a click on
+   * it is a click on the Item. Outside an Item it is nothing of its own.
+   */
+  resizeHandle(edge: 'start' | 'end', element: HTMLElement): Cleanup;
+  /**
    * Without a key target, keys reach the Timeline while it is in use: from a press or the focus of the browser
    * inside the root until a press or the focus outside it. A key target makes keys work without that: every key
    * that reaches it counts, so an element around the root gives keys to a part of the page, and the document
@@ -161,6 +166,10 @@ export function createViewDom(view: View): ViewDom {
           keys?.setTarget(null);
         }
       };
+    },
+
+    resizeHandle(edge, element) {
+      return register(registry.resizeHandles, element, { edge });
     },
 
     tick(time, element) {

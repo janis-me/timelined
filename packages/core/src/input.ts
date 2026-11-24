@@ -1,7 +1,11 @@
 import type { KeyPress } from './bindings';
 
-/** What an input event hit. */
-export type Target = { kind: 'item'; id: string } | { kind: 'ruler' } | { kind: 'empty' };
+/** What an input event hit. An `itemEdge` is a ResizeHandle at the start or the end of an Item. */
+export type Target =
+  | { kind: 'item'; id: string }
+  | { kind: 'itemEdge'; id: string; edge: 'start' | 'end' }
+  | { kind: 'ruler' }
+  | { kind: 'empty' };
 
 /**
  * A neutral input event: an input that is already recognized, such as a click, with what it hit.
@@ -12,7 +16,8 @@ export type Target = { kind: 'item'; id: string } | { kind: 'ruler' } | { kind: 
  * of the Track under the pointer, or `null` when it is over none. `dragStart` returns whether a drag started: the moves
  * and the end are for that drag. A drag on the Ruler moves the Clock with the pointer, from its start on. A drag on an Item
  * selects it, unless it is selected already, and is a Gesture that moves the selected Items: it commits when the drag ends,
- * and changes nothing when the drag ends cancelled.
+ * and changes nothing when the drag ends cancelled. A drag on an edge of an Item is the same, with a Gesture that resizes
+ * the selected Items at that edge. A click on an edge is a click on its Item.
  * The `delta` of a zoom is in px of a wheel, and a negative value zooms in. Its `x` is in px from the left edge of the Viewport.
  */
 export type ViewInput =

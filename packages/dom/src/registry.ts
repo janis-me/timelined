@@ -9,6 +9,7 @@ export interface Registry {
   readonly contents: Map<HTMLElement, object>;
   readonly rulers: Map<Element, { seekOnDrag: boolean }>;
   readonly playheads: Map<HTMLElement, object>;
+  readonly resizeHandles: Map<Element, { edge: 'start' | 'end' }>;
 }
 
 export function createRegistry(): Registry {
@@ -20,6 +21,7 @@ export function createRegistry(): Registry {
     contents: new Map(),
     rulers: new Map(),
     playheads: new Map(),
+    resizeHandles: new Map(),
   };
 }
 
@@ -61,15 +63,18 @@ export function hitOf(registry: Registry, root: HTMLElement, node: EventTarget |
     return node instanceof Element && node.closest(CONTROLS) ? null : { target: { kind: 'ruler' }, area: ruler };
   }
   const lane = laneOf(registry, root, node);
+  // A ResizeHandle counts only inside an Item: its Target is the edge of that Item.
+  let edge: 'start' | 'end' | undefined;
   for (let element = node instanceof Element ? node : null; lane && element && element !== lane; ) {
     const id = registry.itemIds.get(element);
     if (id !== undefined) {
-      return { target: { kind: 'item', id }, area: lane };
+      return { target: edge ? { kind: 'itemEdge', id, edge } : { kind: 'item', id }, area: lane };
     }
     // Checked after the Item, because an Item element may be a control itself.
     if (element.matches(CONTROLS)) {
       return null;
     }
+    edge ??= registry.resizeHandles.get(element)?.edge;
     element = element.parentElement;
   }
   return lane ? { target: { kind: 'empty' }, area: lane } : null;

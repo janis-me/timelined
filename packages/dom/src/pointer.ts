@@ -116,7 +116,8 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
     }),
     // An image or a link Item would start the drag and drop of the browser, which cancels the pointer.
     listen(root, 'dragstart', event => {
-      if (hitOf(registry, root, event.target)?.target.kind === 'item') {
+      const kind = hitOf(registry, root, event.target)?.target.kind;
+      if (kind === 'item' || kind === 'itemEdge') {
         event.preventDefault();
       }
     }),
@@ -127,13 +128,14 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
       }
       const { pointerId } = event;
       const { kind } = hit.target;
+      const onItem = kind === 'item' || kind === 'itemEdge';
       if (event.button === MIDDLE_BUTTON && kind !== 'ruler') {
         // Some browsers start to scroll the page with the middle button.
         event.preventDefault();
         active = { kind: 'pan', pointerId, buttonDown: MIDDLE_BUTTON_DOWN, x: event.clientX };
         // On the root, so the moves arrive when the pointer leaves it.
         root.setPointerCapture(pointerId);
-      } else if (event.button === MAIN_BUTTON && (kind === 'item' || registry.rulers.get(hit.area)?.seekOnDrag)) {
+      } else if (event.button === MAIN_BUTTON && (onItem || registry.rulers.get(hit.area)?.seekOnDrag)) {
         const drag: Drag = {
           kind: 'drag',
           pointerId,
@@ -145,7 +147,7 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
           dropped: false,
         };
         // A drag on the Ruler starts with the press. A press on an Item can still be a click.
-        if (kind === 'item' || start(drag)) {
+        if (onItem || start(drag)) {
           active = drag;
         }
       }

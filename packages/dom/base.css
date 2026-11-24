@@ -80,6 +80,24 @@
     box-sizing: border-box;
   }
 
+  /* At its edge of the Item and inside it, so it does not reach into the Item next to it. */
+  [data-timelined="resize-handle"] {
+    position: absolute;
+    inset-block: 0;
+    width: var(--tl-handle-size, 8px);
+    /* On a narrow Item the two handles share it, instead of covering each other and the Items next to it. */
+    max-width: 50%;
+    cursor: ew-resize;
+  }
+
+  [data-timelined="resize-handle"][data-edge="start"] {
+    left: 0;
+  }
+
+  [data-timelined="resize-handle"][data-edge="end"] {
+    right: 0;
+  }
+
   /* A Point has no width of its own, so its content is centered on its time. */
   [data-timelined="item"][data-point] {
     translate: -50%;

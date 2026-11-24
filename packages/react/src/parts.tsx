@@ -251,6 +251,27 @@ export function Item(divProps: DivProps): ReactNode {
   return <div role="gridcell" {...divProps} data-timelined="item" data-point={point} ref={ref} />;
 }
 
+export interface ResizeHandleProps extends DivProps {
+  edge: 'start' | 'end';
+}
+
+/**
+ * The element at the start or the end of an Item that a drag resizes it with. Nothing for a Point, which has no edges.
+ * A pointer is its only user: the `resize` Command is the way for keys and assistive technology.
+ */
+export function ResizeHandle({ edge, ...divProps }: ResizeHandleProps): ReactNode {
+  const { dom } = useViewContext('ResizeHandle');
+  const item = use(ItemContext);
+  if (!item) {
+    throw new Error('<Timeline.ResizeHandle> must be rendered inside a <Timeline.Item>.');
+  }
+  const ref = useCallback((element: HTMLDivElement) => dom.resizeHandle(edge, element), [dom, edge]);
+  if (item.duration === undefined) {
+    return null;
+  }
+  return <div aria-hidden="true" {...divProps} data-timelined="resize-handle" data-edge={edge} ref={ref} />;
+}
+
 export interface RulerProps extends Omit<DivProps, 'children'> {
   /** Has to render a `Tick`, which is what positions itself at the time of the tick. */
   children?: (tick: TickData) => ReactNode;

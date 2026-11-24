@@ -1,7 +1,7 @@
 import { findBinding, type KeyPress } from './bindings';
 import { checkAboveZero, checkAtMost, checkFinite, checkNotNegative, checkPositive } from './check';
 import { createReported } from './controlled';
-import type { ViewInput } from './input';
+import type { Target, ViewInput } from './input';
 import { atom, batch, computed, type Readable } from './reactive';
 import type { AnyItem } from './records';
 import type { Tick } from './time-model';
@@ -288,10 +288,13 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   const offScreen = atom<ReadonlySet<string | undefined>>(new Set());
 
-  // The drag in progress. A drag on the Ruler moves the Clock. A drag on an Item is a Gesture: `time` and `trackIndex` are
-  // where it started. The start is kept as a time, so a pan or a zoom during the drag does not move the grab.
-  let drag: { kind: 'seek' } | { kind: 'move'; time: number; trackIndex: number | null; trackDelta: number } | null =
-    null;
+  // The drag in progress. A drag on the Ruler moves the Clock. A drag on an Item or its edge is a Gesture: `time` and
+  // `trackIndex` are where it started. The start is kept as a time, so a pan or a zoom during the drag does not move the grab.
+  let drag:
+    | { kind: 'seek' }
+    | { kind: 'move'; time: number; trackIndex: number | null; trackDelta: number }
+    | { kind: 'resize'; time: number; edge: 'start' | 'end' }
+    | null = null;
   // The last place of the pointer of the drag. A pan or a zoom moves the time under a pointer that stands still.
   let pointer: { x: number; trackIndex: number | null } | null = null;
 
@@ -301,18 +304,60 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     if (target.kind === 'ruler') {
       drag = { kind: 'seek' };
       timeline.commands.seek({ time: pxToTime(x) });
-    } else if (target.kind === 'item' && timeline.getItem(target.id)) {
-      const { id } = target;
-      batch(() => {
-        timeline.commands.focus({ id });
-        if (!timeline.state.selection.get().ids.includes(id)) {
-          timeline.commands.select({ ids: [id] });
-        }
-        timeline.setGesture({ kind: 'move', delta: 0, trackDelta: 0 });
-      });
-      drag = { kind: 'move', time: pxToTime(x), trackIndex, trackDelta: 0 };
+    } else if (target.kind === 'item' || target.kind === 'itemEdge') {
+      startGesture(target, x, trackIndex);
     }
     return drag !== null;
+  }
+
+  /** A drag on an Item moves the selected Items, one on an edge resizes them. An edge of a Point has nothing to resize. */
+  function startGesture(
+    target: Extract<Target, { kind: 'item' | 'itemEdge' }>,
+    x: number,
+    trackIndex: number | null,
+  ): void {
+    const item = timeline.getItem(target.id);
+    if (!item || (target.kind === 'itemEdge' && item.duration === undefined)) {
+      // A drag that does not start must not leave a Gesture from before it, which nothing would end.
+      timeline.setGesture(null);
+      return;
+    }
+    const { id } = target;
+    const time = pxToTime(x);
+    batch(() => {
+      timeline.commands.focus({ id });
+      if (!timeline.state.selection.get().ids.includes(id)) {
+        timeline.commands.select({ ids: [id] });
+      }
+      // A rejected start keeps the last Gesture, which must not be one from before this drag.
+      timeline.setGesture(null);
+      timeline.setGesture(
+        target.kind === 'item'
+          ? { kind: 'move', delta: 0, trackDelta: 0 }
+          : { kind: 'resize', edge: target.edge, delta: 0 },
+      );
+    });
+    // Without a Gesture, because a Constraint rejected it, the press stays a click.
+    if (timeline.state.gesture.get()) {
+      drag =
+        target.kind === 'item'
+          ? { kind: 'move', time, trackIndex, trackDelta: 0 }
+          : { kind: 'resize', time, edge: target.edge };
+    }
+  }
+
+  /** A Gesture of the drag commits, or ends without a change when the drag was cancelled. */
+  function endDrag(cancelled: boolean): void {
+    const ended = drag;
+    drag = null;
+    pointer = null;
+    if (ended && ended.kind !== 'seek') {
+      if (cancelled) {
+        timeline.setGesture(null);
+      } else {
+        timeline.commitGesture();
+      }
+    }
   }
 
   function dragInput(event: Extract<ViewInput, { type: 'dragStart' | 'dragMove' | 'dragEnd' }>): boolean {
@@ -320,24 +365,20 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       return startDrag(event);
     }
     // The Gesture can be over before the pointer is released: the cancel Command ends it.
-    if (!drag || (drag.kind === 'move' && !timeline.state.gesture.get())) {
+    if (!drag || (drag.kind !== 'seek' && !timeline.state.gesture.get())) {
       drag = null;
       return false;
     }
     if (event.type === 'dragEnd') {
-      const ended = drag;
-      drag = null;
-      pointer = null;
-      if (ended.kind === 'move' && event.cancelled) {
-        timeline.setGesture(null);
-      } else if (ended.kind === 'move') {
-        timeline.commitGesture();
-      }
-    } else if (drag.kind === 'seek') {
-      pointer = { x: event.x, trackIndex: event.trackIndex };
+      endDrag(event.cancelled);
+      return true;
+    }
+    pointer = { x: event.x, trackIndex: event.trackIndex };
+    if (drag.kind === 'seek') {
       timeline.commands.seek({ time: pxToTime(event.x) });
+    } else if (drag.kind === 'resize') {
+      timeline.setGesture({ kind: 'resize', edge: drag.edge, delta: Math.round(pxToTime(event.x) - drag.time) });
     } else {
-      pointer = { x: event.x, trackIndex: event.trackIndex };
       if (event.trackIndex !== null && drag.trackIndex !== null) {
         drag.trackDelta = event.trackIndex - drag.trackIndex;
       }
@@ -475,7 +516,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
         zoomBy(2 ** (-event.delta * ZOOM_PER_WHEEL_PX), event.x);
       } else if (event.target.kind === 'ruler') {
         timeline.commands.seek({ time: pxToTime(event.x) });
-      } else if (event.target.kind === 'item') {
+      } else if (event.target.kind === 'item' || event.target.kind === 'itemEdge') {
         const { id } = event.target;
         // The Item can be gone by now, for example when its element is still on the page for a moment.
         if (timeline.getItem(id)) {
