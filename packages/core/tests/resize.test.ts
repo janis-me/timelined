@@ -275,3 +275,165 @@ describe('durationConstraint in a group', () => {
     ]);
   });
 });
+
+describe('a drag on an edge of an Item', () => {
+  /** At 1 px per time unit, so a px is a time unit. */
+  function setupView() {
+    const fixture = setup();
+    const view = createView(fixture.timeline, { defaultViewport: { zoom: 1 } });
+    view.setWidth(2000);
+    return { ...fixture, view };
+  }
+
+  it('selects the Item and resizes it with the pointer', () => {
+    const { timeline, view } = setupView();
+
+    view.input({ type: 'dragStart', target: { kind: 'itemEdge', id: 'c', edge: 'end' }, x: 1300, trackIndex: 0 });
+    view.input({ type: 'dragMove', x: 1350, trackIndex: 0 });
+
+    expect(timeline.state.gesture.get()).toEqual({ kind: 'resize', ids: ['c'], edge: 'end', delta: 50 });
+  });
+
+  it('resizes every selected Item when the Item was selected', () => {
+    const { timeline, view } = setupView();
+
+    view.input({ type: 'dragStart', target: { kind: 'itemEdge', id: 'a', edge: 'start' }, x: 100, trackIndex: 0 });
+    view.input({ type: 'dragMove', x: 80, trackIndex: 0 });
+
+    expect(timeline.state.gesture.get()).toEqual({ kind: 'resize', ids: ['a', 'b'], edge: 'start', delta: -20 });
+  });
+
+  it('stays on its Track when the pointer is over another Track', () => {
+    const { timeline, view } = setupView();
+
+    view.input({ type: 'dragStart', target: { kind: 'itemEdge', id: 'c', edge: 'end' }, x: 1300, trackIndex: 0 });
+    view.input({ type: 'dragMove', x: 1350, trackIndex: 2 });
+
+    expect(timeline.state.gesture.get()?.kind).toBe('resize');
+  });
+
+  it('commits when it ends', () => {
+    const { view, spanOf } = setupView();
+    view.input({ type: 'dragStart', target: { kind: 'itemEdge', id: 'c', edge: 'end' }, x: 1300, trackIndex: 0 });
+    view.input({ type: 'dragMove', x: 1350, trackIndex: 0 });
+
+    view.input({ type: 'dragEnd', cancelled: false });
+
+    expect(spanOf('c')).toEqual([1000, 350]);
+  });
+
+  it('changes nothing when it ends cancelled', () => {
+    const { timeline, view, spanOf } = setupView();
+    view.input({ type: 'dragStart', target: { kind: 'itemEdge', id: 'c', edge: 'end' }, x: 1300, trackIndex: 0 });
+    view.input({ type: 'dragMove', x: 1350, trackIndex: 0 });
+
+    view.input({ type: 'dragEnd', cancelled: true });
+
+    expect([spanOf('c'), timeline.state.gesture.get()]).toEqual([[1000, 300], null]);
+  });
+
+  it('does not start on the edge of a Point, also when Items with a duration are selected', () => {
+    const { timeline, view } = setupView();
+    timeline.commands.select({ ids: ['a', 'point'] });
+
+    const started = view.input({
+      type: 'dragStart',
+      target: { kind: 'itemEdge', id: 'point', edge: 'end' },
+      x: 2000,
+      trackIndex: 0,
+    });
+
+    expect([started, timeline.state.gesture.get()]).toEqual([false, null]);
+  });
+
+  it('follows a zoom while the pointer stands still', () => {
+    const { timeline, view } = setupView();
+    view.input({ type: 'dragStart', target: { kind: 'itemEdge', id: 'c', edge: 'end' }, x: 1300, trackIndex: 0 });
+    view.input({ type: 'dragMove', x: 1350, trackIndex: 0 });
+
+    // 1350 px is now the time 1080.
+    view.zoomBy(1.25, 0);
+
+    expect(timeline.state.gesture.get()?.delta).toBe(-220);
+  });
+
+  it('does not start, and leaves no Gesture, when the Constraints reject it while another Gesture was there', () => {
+    const { timeline, view } = setupView();
+    timeline.setOptions({
+      constraints: defaults => [...defaults, { key: 'no-resize', apply: p => (p.kind === 'resize' ? null : p) }],
+    });
+    timeline.setGesture({ kind: 'move', delta: 30, trackDelta: 0 });
+
+    const started = view.input({
+      type: 'dragStart',
+      target: { kind: 'itemEdge', id: 'a', edge: 'end' },
+      x: 200,
+      trackIndex: 0,
+    });
+
+    expect([started, timeline.state.gesture.get()]).toEqual([false, null]);
+  });
+
+  it('does not start on the edge of a Point, and leaves no Gesture from before', () => {
+    const { timeline, view } = setupView();
+    timeline.setGesture({ kind: 'move', delta: 30, trackDelta: 0 });
+
+    const started = view.input({
+      type: 'dragStart',
+      target: { kind: 'itemEdge', id: 'point', edge: 'end' },
+      x: 0,
+      trackIndex: 0,
+    });
+
+    expect([started, timeline.state.gesture.get()]).toEqual([false, null]);
+  });
+
+  it('does not start on an Item that is gone, and leaves no Gesture from before', () => {
+    const { timeline, view } = setupView();
+    timeline.setGesture({ kind: 'move', delta: 30, trackDelta: 0 });
+
+    view.input({ type: 'dragStart', target: { kind: 'itemEdge', id: 'gone', edge: 'end' }, x: 0, trackIndex: 0 });
+
+    expect(timeline.state.gesture.get()).toBeNull();
+  });
+
+  it('does not start on an Item that is gone', () => {
+    const { view } = setupView();
+
+    expect(
+      view.input({ type: 'dragStart', target: { kind: 'itemEdge', id: 'gone', edge: 'end' }, x: 0, trackIndex: 0 }),
+    ).toBe(false);
+  });
+});
+
+describe('a click on an edge of an Item', () => {
+  it('selects the Item, as a click on the Item does', () => {
+    const { timeline } = setup();
+    const view = createView(timeline);
+
+    view.input({ type: 'click', target: { kind: 'itemEdge', id: 'c', edge: 'end' }, x: 0 });
+
+    expect([timeline.state.selection.get().ids, timeline.state.focus.get()]).toEqual([
+      ['c'],
+      { kind: 'item', id: 'c' },
+    ]);
+  });
+});
+
+describe('a drag whose first change is rejected', () => {
+  it('does not start on the edge of a Point, which cannot be resized', () => {
+    const { timeline } = setup();
+    const view = createView(timeline);
+
+    expect(
+      view.input({ type: 'dragStart', target: { kind: 'itemEdge', id: 'point', edge: 'end' }, x: 0, trackIndex: 0 }),
+    ).toBe(false);
+  });
+
+  it('does not start when a Constraint rejects it', () => {
+    const { timeline } = setup([{ key: 'reject', apply: () => null }]);
+    const view = createView(timeline);
+
+    expect(view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 0, trackIndex: 0 })).toBe(false);
+  });
+});

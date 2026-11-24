@@ -141,3 +141,48 @@ describe('the header column with base.css', () => {
     expect(lane.getBoundingClientRect().left - root.getBoundingClientRect().left).toBe(150);
   });
 });
+
+describe('a ResizeHandle with base.css', () => {
+  function itemWithHandle(edge: 'start' | 'end'): { item: HTMLElement; handle: HTMLElement } {
+    const lane = part('track-lane');
+    const item = part('item');
+    const handle = part('resize-handle');
+    handle.dataset.edge = edge;
+    lane.style.cssText = 'width: 500px; height: 40px';
+    item.style.width = '100px';
+    item.append(handle);
+    lane.append(item);
+    document.body.replaceChildren(lane);
+    return { item, handle };
+  }
+
+  it('is inside the Item at its start, 8 px wide and as high as the Item', () => {
+    const { item, handle } = itemWithHandle('start');
+
+    const itemBox = item.getBoundingClientRect();
+    const handleBox = handle.getBoundingClientRect();
+    expect([handleBox.left - itemBox.left, handleBox.width, handleBox.height]).toEqual([0, 8, 40]);
+  });
+
+  it('is inside the Item at its end', () => {
+    const { item, handle } = itemWithHandle('end');
+
+    expect(item.getBoundingClientRect().right - handle.getBoundingClientRect().right).toBe(0);
+  });
+
+  it('is at most half as wide as a narrow Item, so both handles stay inside it and apart', () => {
+    const { item, handle } = itemWithHandle('end');
+    item.style.width = '6px';
+
+    const itemBox = item.getBoundingClientRect();
+    const handleBox = handle.getBoundingClientRect();
+    expect([handleBox.width, handleBox.left >= itemBox.left]).toEqual([3, true]);
+  });
+
+  it('is as wide as --tl-handle-size', () => {
+    const { handle } = itemWithHandle('end');
+    handle.style.setProperty('--tl-handle-size', '12px');
+
+    expect(handle.getBoundingClientRect().width).toBe(12);
+  });
+});

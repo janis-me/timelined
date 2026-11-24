@@ -278,3 +278,30 @@ export function OwnViewWithLaterLimit(): ReactNode {
     </>
   );
 }
+
+function ClipWithHandles({ item }: { item: AnyItem }): ReactNode {
+  return (
+    <Timeline.Item>
+      <Timeline.ResizeHandle edge="start" />
+      {item.id}
+      <Timeline.ResizeHandle edge="end" />
+    </Timeline.Item>
+  );
+}
+
+/** One Track with a lane of 400 by 40 px, and Items whose component has a handle at each edge. */
+export function Clips({ items }: { items: AnyItem[] }): ReactNode {
+  return (
+    <Timeline.Provider defaultItems={items}>
+      <Timeline.Root style={{ width: 400 }} itemComponents={{ default: ClipWithHandles }}>
+        <Timeline.Tracks>
+          {() => (
+            <Timeline.Track>
+              <Timeline.TrackLane style={{ height: 40 }} />
+            </Timeline.Track>
+          )}
+        </Timeline.Tracks>
+      </Timeline.Root>
+    </Timeline.Provider>
+  );
+}
