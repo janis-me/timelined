@@ -163,7 +163,7 @@ describe('the View options of Timeline.Root', () => {
   it('set the zoom and the start that Items are positioned with', async () => {
     const container = await render(
       <Timeline.Provider defaultItems={[{ id: 'a', start: 3000, duration: 1000 }]}>
-        <Timeline.Root defaultZoom={0.05} defaultStart={1000}>
+        <Timeline.Root defaultViewport={{ start: 1000, zoom: 0.05 }}>
           <Timeline.Tracks />
         </Timeline.Root>
       </Timeline.Provider>,

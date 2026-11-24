@@ -100,7 +100,7 @@ describe('a controlled Viewport', () => {
 describe('an uncontrolled Viewport', () => {
   it('is reported to onViewportChange after it changed', () => {
     const onViewportChange = vi.fn<(viewport: Viewport) => void>();
-    const view = createView(createTimeline(), { defaultZoom: 0.125, onViewportChange });
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.125 }, onViewportChange });
 
     view.panBy(100);
 
@@ -109,7 +109,7 @@ describe('an uncontrolled Viewport', () => {
 
   it('is not reported when a zoom at the limit changes nothing', () => {
     const onViewportChange = vi.fn<(viewport: Viewport) => void>();
-    const view = createView(createTimeline(), { defaultZoom: 0.125, maxZoom: 0.125, onViewportChange });
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.125 }, maxZoom: 0.125, onViewportChange });
 
     view.zoomBy(2);
 
@@ -133,7 +133,7 @@ describe('onViewportChange set with setOptions', () => {
 
 describe('the zoom limits set with setOptions', () => {
   it('limit the next zoom', () => {
-    const view = createView(createTimeline(), { defaultZoom: 0.125 });
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.125 } });
 
     view.setOptions({ maxZoom: 0.15625 });
     view.zoomBy(2);

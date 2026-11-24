@@ -23,8 +23,8 @@ export interface Viewport {
 export interface ViewOptions {
   viewport?: Viewport | undefined;
   onViewportChange?: ((viewport: Viewport) => void) | undefined;
-  defaultStart?: number | undefined;
-  defaultZoom?: number | undefined;
+  /** The Viewport to start with when it is not controlled. A start of 0 and a zoom of 0.1 without it. Read once. */
+  defaultViewport?: Partial<Viewport> | undefined;
   /** In px per time unit. Without it the zoom has no lower limit. */
   minZoom?: number | undefined;
   /** In px per time unit. Without it the zoom has no upper limit. */
@@ -68,7 +68,10 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   }
 
   const viewport = atom<Viewport>(
-    options.viewport ?? { start: options.defaultStart ?? 0, zoom: limited(options.defaultZoom ?? 0.1) },
+    options.viewport ?? {
+      start: options.defaultViewport?.start ?? 0,
+      zoom: limited(options.defaultViewport?.zoom ?? 0.1),
+    },
   );
 
   // What the owner of a controlled Viewport was last told. Kept until it passes a Viewport again, and at most

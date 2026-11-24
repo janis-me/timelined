@@ -56,13 +56,12 @@ export interface RootProps extends DivProps, ViewOptions {
 
 const noItemComponents: Record<string, ItemComponent> = {};
 
-/** One View. `defaultStart` and `defaultZoom` are read once. */
+/** One View. `defaultViewport` is read once. */
 export function Root({
   timeline: external,
   view: externalView,
   itemComponents = noItemComponents,
-  defaultStart,
-  defaultZoom,
+  defaultViewport,
   minZoom,
   maxZoom,
   viewport,
@@ -79,7 +78,7 @@ export function Root({
 
   const [instances] = useState(() => {
     const view =
-      externalView ?? createView(timeline, { defaultStart, defaultZoom, minZoom, maxZoom, viewport, onViewportChange });
+      externalView ?? createView(timeline, { defaultViewport, minZoom, maxZoom, viewport, onViewportChange });
     return { view, ownsView: !externalView, dom: createViewDom(view) };
   });
   if (externalView ? externalView !== instances.view : !instances.ownsView) {

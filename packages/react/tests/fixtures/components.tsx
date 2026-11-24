@@ -148,7 +148,7 @@ export function ZoomControl(): ReactNode {
 /** A Root that gets its View through the `view` prop. The button "Zoom in" is outside the Root and doubles the zoom. */
 export function RootWithOwnView({ items }: { items: AnyItem[] }): ReactNode {
   const timeline = useCreateTimeline({ defaultItems: items });
-  const view = useCreateView(timeline, { defaultZoom: 0.05 });
+  const view = useCreateView(timeline, { defaultViewport: { zoom: 0.05 } });
   return (
     <>
       <button type="button" onClick={() => view.zoomBy(2)}>
@@ -179,7 +179,7 @@ export function RootWithLaterLimit(): ReactNode {
       <button type="button" onClick={() => setMaxZoom(0.75)}>
         Limit
       </button>
-      <Timeline.Root defaultZoom={0.5} maxZoom={maxZoom}>
+      <Timeline.Root defaultViewport={{ zoom: 0.5 }} maxZoom={maxZoom}>
         <ZoomControl />
       </Timeline.Root>
     </>
@@ -226,7 +226,7 @@ export function ControlledHookEditor({
 export function OwnViewWithLaterLimit(): ReactNode {
   const [maxZoom, setMaxZoom] = useState<number>();
   const timeline = useCreateTimeline();
-  const view = useCreateView(timeline, { defaultZoom: 0.5, maxZoom });
+  const view = useCreateView(timeline, { defaultViewport: { zoom: 0.5 }, maxZoom });
   return (
     <>
       <button type="button" onClick={() => setMaxZoom(0.75)}>

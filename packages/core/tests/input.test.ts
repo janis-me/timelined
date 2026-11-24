@@ -41,7 +41,7 @@ describe('a click', () => {
 
 describe('a pan input', () => {
   it('moves the Viewport by its px', () => {
-    const view = createView(createTimeline(), { defaultZoom: 0.125 });
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.125 } });
 
     view.input({ type: 'pan', px: 100 });
 
@@ -51,7 +51,7 @@ describe('a pan input', () => {
 
 describe('a zoom input', () => {
   it('doubles the zoom for a delta of -100', () => {
-    const view = createView(createTimeline(), { defaultZoom: 0.125 });
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.125 } });
 
     view.input({ type: 'zoom', delta: -100, x: 0 });
 
@@ -59,7 +59,7 @@ describe('a zoom input', () => {
   });
 
   it('halves the zoom for a delta of 100', () => {
-    const view = createView(createTimeline(), { defaultZoom: 0.125 });
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.125 } });
 
     view.input({ type: 'zoom', delta: 100, x: 0 });
 
@@ -68,7 +68,7 @@ describe('a zoom input', () => {
 
   it('keeps the time under its x at the same px', () => {
     // The time 800 is at 100 px before, and 100 px after a start of 400.
-    const view = createView(createTimeline(), { defaultZoom: 0.125 });
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.125 } });
 
     view.input({ type: 'zoom', delta: -100, x: 100 });
 

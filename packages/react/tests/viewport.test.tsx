@@ -13,7 +13,7 @@ import { click, itemElements, render } from './fixtures/render';
 describe('useViewport', () => {
   it('gives the Viewport of the Root around it', async () => {
     const container = await render(
-      <Timeline.Root defaultZoom={0.5}>
+      <Timeline.Root defaultViewport={{ zoom: 0.5 }}>
         <ZoomControl />
       </Timeline.Root>,
     );
@@ -23,7 +23,7 @@ describe('useViewport', () => {
 
   it('renders again when the Viewport changes', async () => {
     const container = await render(
-      <Timeline.Root defaultZoom={0.5}>
+      <Timeline.Root defaultViewport={{ zoom: 0.5 }}>
         <ZoomControl />
       </Timeline.Root>,
     );
@@ -43,7 +43,7 @@ describe('useView', () => {
 describe('the zoom limits of Timeline.Root', () => {
   it('stop the zoom of its View', async () => {
     const container = await render(
-      <Timeline.Root defaultZoom={0.5} maxZoom={0.75}>
+      <Timeline.Root defaultViewport={{ zoom: 0.5 }} maxZoom={0.75}>
         <ZoomControl />
       </Timeline.Root>,
     );
