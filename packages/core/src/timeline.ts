@@ -17,8 +17,8 @@ export type CommandFunctions = {
  * It is reported to the change callback, and the owner passes the next value back with `setOptions`.
  * With only a default value, a Transaction changes the value and the change callback is still called.
  *
- * A Transaction is computed from the value the owner last passed. An owner that may get two Transactions
- * before it passes a value back applies each Transaction's diff to its own value, and does not store the reported one.
+ * A Transaction builds on the value that was last reported, until the owner passes a value, changed or not.
+ * So an owner can store the reported value, even when two Transactions happen before it passes one back.
  *
  * `undefined` means the same as a missing option.
  */
@@ -160,6 +160,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
 
   let draft: Draft<TItem> | null = null;
 
+  // What the owner of controlled records was last told, until it passes records again.
+  let reportedItems: ReadonlyMap<string, TItem> | null = null;
+  let reportedTracks: ReadonlyMap<string, AnyTrack> | null = null;
+
   return {
     state: { items, tracks, visibleTracks, selection },
     transact(write) {
@@ -167,9 +171,11 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         write(draft.writer);
         return null;
       }
+      const baseItems = reportedItems ?? items.get();
+      const baseTracks = reportedTracks ?? tracks.get();
       let result: DraftResult<TItem> | null;
       try {
-        draft = createDraft(items.get(), tracks.get());
+        draft = createDraft(baseItems, baseTracks);
         write(draft.writer);
         result = draft.finish();
       } finally {
@@ -179,8 +185,14 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         return null;
       }
       const { items: nextItems, tracks: nextTracks, transaction } = result;
-      const itemsChanged = nextItems !== items.get();
-      const tracksChanged = nextTracks !== tracks.get();
+      const itemsChanged = nextItems !== baseItems;
+      const tracksChanged = nextTracks !== baseTracks;
+      if (itemsChanged && options.items !== undefined) {
+        reportedItems = nextItems;
+      }
+      if (tracksChanged && options.tracks !== undefined) {
+        reportedTracks = nextTracks;
+      }
       batch(() => {
         if (itemsChanged && options.items === undefined) {
           items.set(nextItems);
@@ -202,6 +214,13 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     setOptions(next) {
       const previous = options;
       options = { ...options, ...next };
+      // Passing records, changed or not, is the answer of the owner to what it was told.
+      if ('items' in next) {
+        reportedItems = null;
+      }
+      if ('tracks' in next) {
+        reportedTracks = null;
+      }
       batch(() => {
         if (options.items !== undefined && options.items !== previous.items) {
           items.set(byId(options.items));

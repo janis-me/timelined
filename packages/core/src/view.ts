@@ -14,6 +14,7 @@ export interface Viewport {
  * The Viewport is controlled when `viewport` is given: a pan or zoom then changes nothing itself.
  * It is reported to `onViewportChange`, and the owner passes the next Viewport back with `setOptions`.
  * Without it, a pan or zoom changes the Viewport and `onViewportChange` is still called.
+ * A pan or zoom builds on the Viewport that was last reported, until the owner passes a Viewport, changed or not.
  *
  * `undefined` means the same as a missing option.
  */
@@ -68,9 +69,14 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     options.viewport ?? { start: options.defaultStart ?? 0, zoom: limited(options.defaultZoom ?? 0.1) },
   );
 
+  // What the owner of a controlled Viewport was last told, until it passes a Viewport again.
+  let reported: Viewport | null = null;
+
   function change(next: Viewport): void {
     if (options.viewport === undefined) {
       viewport.set(next);
+    } else {
+      reported = next;
     }
     options.onViewportChange?.(next);
   }
@@ -82,7 +88,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   }
 
   function zoomBy(factor: number, anchor = 0): void {
-    const { start, zoom } = viewport.get();
+    const { start, zoom } = reported ?? viewport.get();
     const next = limited(zoom * factor);
     if (next !== zoom) {
       change({ start: start + anchor / zoom - anchor / next, zoom: next });
@@ -90,7 +96,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   }
 
   function panBy(px: number): void {
-    const { start, zoom } = viewport.get();
+    const { start, zoom } = reported ?? viewport.get();
     if (px !== 0) {
       change({ start: start + px / zoom, zoom });
     }
@@ -125,6 +131,10 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     panBy,
     setOptions(next) {
       options = { ...options, ...next };
+      // Passing a Viewport, changed or not, is the answer of the owner to what it was told.
+      if ('viewport' in next) {
+        reported = null;
+      }
       const { start, zoom } = viewport.get();
       // An owner may pass a new object with the same values in every render.
       if (options.viewport && (options.viewport.start !== start || options.viewport.zoom !== zoom)) {

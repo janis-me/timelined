@@ -55,6 +55,27 @@ describe('a controlled Viewport', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  it('is reported with an earlier change that the owner did not answer yet', () => {
+    const onViewportChange = vi.fn<(viewport: Viewport) => void>();
+    const view = createView(createTimeline(), { viewport: controlled, onViewportChange });
+
+    view.panBy(100);
+    view.zoomBy(2);
+
+    expect(onViewportChange).toHaveBeenLastCalledWith({ start: 1300, zoom: 0.25 });
+  });
+
+  it('is reported without an earlier change that the owner answered with the same Viewport', () => {
+    const onViewportChange = vi.fn<(viewport: Viewport) => void>();
+    const view = createView(createTimeline(), { viewport: controlled, onViewportChange });
+
+    view.panBy(100);
+    view.setOptions({ viewport: controlled });
+    view.zoomBy(2);
+
+    expect(onViewportChange).toHaveBeenLastCalledWith({ start: 500, zoom: 0.25 });
+  });
+
   it('becomes uncontrolled when the option is set to undefined, and keeps its value', () => {
     const view = createView(createTimeline(), { viewport: controlled });
 

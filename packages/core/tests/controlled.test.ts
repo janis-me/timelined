@@ -26,7 +26,7 @@ describe('controlled Items', () => {
     expect(onItemsChange).toHaveBeenCalledExactlyOnceWith([moved, b], transaction);
   });
 
-  it('are reported from the Items the owner last passed, so a second Transaction does not contain the first', () => {
+  it('are reported with an earlier Transaction that the owner did not answer yet', () => {
     const onItemsChange = vi.fn<(items: AnyItem[], transaction: Transaction) => void>();
     const timeline = createTimeline<AnyItem>({ items: [a], onItemsChange });
     const c = { id: 'c', start: 5000 };
@@ -37,8 +37,35 @@ describe('controlled Items', () => {
 
     expect(onItemsChange.mock.calls.map(([items]) => items)).toEqual([
       [a, c],
-      [a, d],
+      [a, c, d],
     ]);
+  });
+
+  it('are reported without an earlier Transaction that the owner answered with the same Items', () => {
+    const onItemsChange = vi.fn<(items: AnyItem[], transaction: Transaction) => void>();
+    const items = [a];
+    const timeline = createTimeline<AnyItem>({ items, onItemsChange });
+    const c = { id: 'c', start: 5000 };
+    const d = { id: 'd', start: 6000 };
+
+    timeline.transact(tx => tx.addItem(c));
+    timeline.setOptions({ items });
+    timeline.transact(tx => tx.addItem(d));
+
+    expect(onItemsChange.mock.lastCall?.[0]).toEqual([a, d]);
+  });
+
+  it('keep an earlier Transaction that the owner did not answer when another option is set', () => {
+    const onItemsChange = vi.fn<(items: AnyItem[], transaction: Transaction) => void>();
+    const timeline = createTimeline<AnyItem>({ items: [a], onItemsChange });
+    const c = { id: 'c', start: 5000 };
+    const d = { id: 'd', start: 6000 };
+
+    timeline.transact(tx => tx.addItem(c));
+    timeline.setOptions({ onError: () => undefined });
+    timeline.transact(tx => tx.addItem(d));
+
+    expect(onItemsChange.mock.lastCall?.[0]).toEqual([a, c, d]);
   });
 
   it('become uncontrolled when the option is set to undefined, and keep their value', () => {
@@ -176,6 +203,17 @@ describe('controlled Tracks', () => {
     const transaction = timeline.transact(tx => tx.addTrack(audio));
 
     expect(onTracksChange).toHaveBeenCalledExactlyOnceWith([video, audio], transaction);
+  });
+
+  it('are reported with an earlier Transaction that the owner did not answer yet', () => {
+    const onTracksChange = vi.fn<(tracks: AnyTrack[], transaction: Transaction) => void>();
+    const timeline = createTimeline<AnyItem>({ tracks: [video], onTracksChange });
+    const titles = { id: 'titles' };
+
+    timeline.transact(tx => tx.addTrack(audio));
+    timeline.transact(tx => tx.addTrack(titles));
+
+    expect(onTracksChange.mock.lastCall?.[0]).toEqual([video, audio, titles]);
   });
 
   it('change when the owner passes the next Tracks back, and so do the visible Tracks', () => {
