@@ -1,94 +1,205 @@
-import { type AnyItem, type AnyTrack, Timeline, useCreateTimeline, usePlaying, useTimeline } from '@timelined/react';
-import type { ReactNode } from 'react';
+import {
+  type AnyItem,
+  type AnyTrack,
+  type Constraint,
+  type ItemPatch,
+  Timeline,
+  type TimelineInstance,
+  useCreateTimeline,
+  usePlaying,
+  useSelection,
+  useTimeline,
+} from '@timelined/react';
+import { type ReactNode, useEffect } from 'react';
+import { TryThis } from '../TryThis';
 
 const tracks: AnyTrack[] = [{ id: 'voice' }, { id: 'music' }];
 
 const trackNames: Record<string, string> = { voice: 'Voice', music: 'Music' };
 
-/** A region of audio. `seed` stands for its samples: the waveform is made from it. */
+/**
+ * A region plays a part of a recording: from `offset` into it, for its duration. `seed` stands for the samples of the
+ * recording, and `length` is how long the recording is. All in milliseconds.
+ */
 interface Region extends AnyItem {
   seed: number;
+  offset: number;
+  length: number;
 }
 
 const regions: Region[] = [
-  { id: 'intro', trackId: 'voice', start: 500, duration: 4200, label: 'Intro', seed: 3 },
-  { id: 'question', trackId: 'voice', start: 5200, duration: 2600, label: 'Question', seed: 11 },
-  { id: 'answer', trackId: 'voice', start: 8300, duration: 6400, label: 'Answer', seed: 27 },
-  { id: 'bed', trackId: 'music', start: 0, duration: 9000, label: 'Bed', seed: 5 },
-  { id: 'sting', trackId: 'music', start: 13_500, duration: 2500, label: 'Sting', seed: 42 },
+  { id: 'intro', trackId: 'voice', start: 500, duration: 4200, label: 'Intro', seed: 3, offset: 800, length: 6000 },
+  {
+    id: 'question',
+    trackId: 'voice',
+    start: 5200,
+    duration: 2600,
+    label: 'Question',
+    seed: 11,
+    offset: 0,
+    length: 4000,
+  },
+  {
+    id: 'answer',
+    trackId: 'voice',
+    start: 8300,
+    duration: 6400,
+    label: 'Answer',
+    seed: 27,
+    offset: 1000,
+    length: 9000,
+  },
+  { id: 'bed', trackId: 'music', start: 0, duration: 9000, label: 'Bed', seed: 5, offset: 0, length: 20_000 },
+  { id: 'sting', trackId: 'music', start: 13_500, duration: 2500, label: 'Sting', seed: 42, offset: 0, length: 2500 },
 ];
 
-/** An Item component gets the loose Item type, so the field of the app is checked before it is read. */
+/** An Item component gets the loose Item type, so the fields of the app are checked before they are read. */
 function isRegion(item: AnyItem): item is Region {
-  return 'seed' in item;
+  return 'seed' in item && 'offset' in item && 'length' in item;
 }
 
-const POINTS = 240;
+/** The distance in milliseconds between two points of a waveform. */
+const STEP = 25;
 
-const paths = new Map<number, string>();
+const paths = new Map<string, string>();
 
-/** The outline of a waveform in a box of 240 by 100, mirrored around the middle. The same seed gives the same shape. */
-function waveformPath(seed: number): string {
-  const known = paths.get(seed);
+/**
+ * The outline of a whole recording, mirrored around the middle, with x in milliseconds and y from 0 to 100. A region
+ * shows its part of it, so a trim reveals or hides sound instead of stretching it.
+ */
+function waveformPath(seed: number, length: number): string {
+  const name = `${seed}:${length}`;
+  const known = paths.get(name);
   if (known) {
     return known;
   }
   let state = seed;
-  const levels = Array.from({ length: POINTS }, (_, index) => {
+  const count = Math.ceil(length / STEP) + 1;
+  const levels = Array.from({ length: count }, (_, index) => {
     state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
     const noise = state / 2_147_483_648;
-    // A slow swell under the noise, so the shape has louder and quieter parts.
-    const swell = 0.55 + 0.45 * Math.sin((index / POINTS) * Math.PI * (2 + (seed % 5)));
+    // A slow swell under the noise, so the recording has louder and quieter parts.
+    const swell = 0.55 + 0.45 * Math.sin((index * STEP * Math.PI) / (1500 + (seed % 5) * 400));
     return 4 + 44 * noise * swell;
   });
-  const top = levels.map((level, index) => `${index},${(50 - level).toFixed(1)}`);
-  const bottom = levels.map((level, index) => `${index},${(50 + level).toFixed(1)}`).reverse();
+  const top = levels.map((level, index) => `${index * STEP},${(50 - level).toFixed(1)}`);
+  const bottom = levels.map((level, index) => `${index * STEP},${(50 + level).toFixed(1)}`).reverse();
   const path = `M${top.join(' L')} L${bottom.join(' L')} Z`;
-  // Kept, because a region renders again whenever the Items change.
-  paths.set(seed, path);
+  paths.set(name, path);
   return path;
 }
 
-/** The waveform fills the Item and stretches with it, because the drawing keeps no aspect ratio. */
+/** The part of the recording that the region plays, cut out of the whole waveform by the view box of the drawing. */
 function RegionItem({ item }: { item: AnyItem }): ReactNode {
+  if (!isRegion(item)) {
+    return <Timeline.Item>{item.label}</Timeline.Item>;
+  }
   return (
     <Timeline.Item className="region">
-      <svg viewBox={`0 0 ${POINTS - 1} 100`} preserveAspectRatio="none" aria-hidden="true">
-        <path d={waveformPath(isRegion(item) ? item.seed : 0)} />
+      <svg viewBox={`${item.offset} 0 ${item.duration ?? 0} 100`} preserveAspectRatio="none" aria-hidden="true">
+        <path d={waveformPath(item.seed, item.length)} />
       </svg>
       <span className="region-label">{item.label}</span>
+      <Timeline.ResizeHandle edge="start" />
+      <Timeline.ResizeHandle edge="end" />
     </Timeline.Item>
   );
 }
 
 const itemComponents = { default: RegionItem };
 
+/** A trim stays inside the recording: the start cannot go before its beginning, and the end not after its end. */
+const insideRecording: Constraint<Region> = {
+  key: 'inside-recording',
+  apply: proposal => {
+    if (proposal.kind !== 'resize') {
+      return proposal;
+    }
+    const room =
+      proposal.edge === 'start'
+        ? Math.max(proposal.delta, -Math.min(...proposal.items.map(region => region.offset)))
+        : Math.min(
+            proposal.delta,
+            Math.min(...proposal.items.map(region => region.length - region.offset - (region.duration ?? 0))),
+          );
+    return { ...proposal, delta: room };
+  },
+};
+
+const constraints = (defaults: readonly Constraint<Region>[]): Constraint<Region>[] => [...defaults, insideRecording];
+
+/** The right part of a split plays on from where the left part stops. */
+const itemTypes = {
+  default: {
+    onSplit: (region: Region, at: number): [ItemPatch<Region>, ItemPatch<Region>] => [
+      {},
+      { offset: region.offset + (at - region.start) },
+    ],
+  },
+};
+
+/**
+ * A trim of the start moves the start in time and must move the offset into the recording with it, or the sound would
+ * slide under the region. The hook runs in the Transaction of the trim, so both change together. It tells a trim by
+ * its shape, a new start with the same end, so a change of code that has that shape moves the offset too. It does not
+ * run for an undo or a change of a collaborator, whose diff has the offset already.
+ */
+function keepSoundInPlace(timeline: TimelineInstance<Region>): () => void {
+  return timeline.beforeCommit(tx => {
+    for (const [id, [from, to]] of Object.entries(tx.diff().items.updated)) {
+      const fromEnd = from.start + (from.duration ?? 0);
+      const toEnd = to.start + (to.duration ?? 0);
+      const offset = from.offset + (to.start - from.start);
+      // A trim of the start keeps the end. A move changes both, and keeps the offset.
+      if (to.start !== from.start && toEnd === fromEnd && to.offset !== offset) {
+        tx.updateItem(id, { offset });
+      }
+    }
+  });
+}
+
 function Transport(): ReactNode {
   const timeline = useTimeline();
   const playing = usePlaying();
+  const { ids } = useSelection();
   return (
     <div className="toolbar">
-      <button type="button" onClick={() => timeline.commands.seek({ time: 0 })}>
-        To start
-      </button>
       <button type="button" onClick={() => timeline.commands.togglePlay()}>
         {playing ? 'Pause' : 'Play'}
       </button>
       <Timeline.Time />
+      <button type="button" disabled={ids.length === 0} onClick={() => timeline.commands.split({})}>
+        Split at the playhead
+      </button>
     </div>
   );
 }
 
-/** Regions on two Tracks, each drawn by a component of the app. Times are milliseconds. */
+/** Regions on two Tracks, each playing a part of a recording. Times are milliseconds. */
 export function Audio(): ReactNode {
-  const timeline = useCreateTimeline<Region>({ defaultItems: regions, defaultTracks: tracks });
+  const timeline = useCreateTimeline<Region>({
+    defaultItems: regions,
+    defaultTracks: tracks,
+    constraints,
+    itemTypes,
+  });
+  useEffect(() => keepSoundInPlace(timeline), [timeline]);
   return (
     <main>
       <h1>Audio</h1>
       <p>
-        Every region draws its own waveform. Pinch, or hold Ctrl and scroll, to zoom: the waveform stretches with its
-        region. No sound is played here, the clock only counts time.
+        Every region plays a part of a recording and draws that part of its waveform. No sound is played here: the clock
+        only counts time.
       </p>
+      <TryThis
+        steps={[
+          'Drag the start of a region to the right: the sound under it stays where it is, and the region shows less of it.',
+          'Drag it back to the left: the region stops where the recording begins. The end stops where it ends.',
+          'Move a region: its sound moves with it.',
+          'Select a region, move the playhead into it and split: the right part goes on with the same sound.',
+          'Hold Ctrl and scroll, or pinch, to zoom: the waveform keeps its shape.',
+        ]}
+      />
       <Timeline.Provider timeline={timeline}>
         <Transport />
         <Timeline.Root
@@ -107,6 +218,7 @@ export function Audio(): ReactNode {
               </Timeline.Track>
             )}
           </Timeline.Tracks>
+          <Timeline.SnapGuide />
           <Timeline.Playhead />
         </Timeline.Root>
       </Timeline.Provider>

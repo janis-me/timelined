@@ -167,3 +167,190 @@ body {
   outline: 2px solid light-dark(#111, #fff);
   outline-offset: -2px;
 }
+
+/* The steps at the top of a page. */
+.try-this {
+  margin-block: 1rem;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  background: light-dark(#f4f6fa, #20242c);
+}
+
+.try-this summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.try-this ol {
+  margin-block: 0.5rem 0;
+  line-height: 1.6;
+}
+
+/* A guide in the color of what it snapped to. */
+.lab [data-timelined="snap-guide"][data-source="markers"] {
+  background: light-dark(#d9730d, #ffa94d);
+}
+
+.lab [data-timelined="snap-guide"][data-source="playhead"] {
+  background: light-dark(#e5484d, #ff6369);
+}
+
+.lab [data-timelined="snap-guide"][data-source="grid"] {
+  display: block;
+  background: light-dark(#8b8d98, #6f6e77);
+}
+
+.snap-readout {
+  font-variant-numeric: tabular-nums;
+}
+
+.keyframes {
+  --tl-header-width: 180px;
+}
+
+/* A keyframe is a diamond on its frame. Drawn with a clip path: a rotation of the Item would turn the place that is
+   written into its transform as well. */
+.keyframes [data-timelined="track"] {
+  height: 36px;
+}
+
+.keyframe {
+  inset-block: auto;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  margin-block-start: -7px;
+  border: 0;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: light-dark(#8b8d98, #9b9ba6);
+}
+
+.keyframe[data-selected] {
+  background: light-dark(#2f6fed, #4c8dff);
+}
+
+.keyframes [data-timelined="track-header"] {
+  justify-content: space-between;
+  padding-inline: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.property-value {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Two looks for the same Timeline on the styling page. */
+.theme-cards {
+  --tl-header-width: 200px;
+}
+
+.theme-cards [data-timelined="track"] {
+  height: 56px;
+}
+
+.theme-cards .task {
+  inset-block: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 10px;
+  background: light-dark(#ffffff, #2a2f3a);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+  color: inherit;
+}
+
+.theme-cards .task[data-selected] {
+  outline: 2px solid light-dark(#2f6fed, #4c8dff);
+  background: light-dark(#ffffff, #2a2f3a);
+  color: inherit;
+}
+
+.task-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.8rem;
+}
+
+.task-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: light-dark(#e4e7ee, #3a404c);
+}
+
+.task-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: light-dark(#30a46c, #3dd68c);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: light-dark(#e0e7ff, #33405e);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.person {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-inline-start: 0.25rem;
+}
+
+.person-name {
+  font-size: 0.85rem;
+}
+
+.person-role {
+  font-size: 0.7rem;
+  opacity: 0.7;
+}
+
+.theme-studio {
+  --tl-header-width: 200px;
+  background: #101114;
+  color: #d8d8e0;
+  border-color: #2a2b31;
+}
+
+.theme-studio [data-timelined="track"] {
+  height: 44px;
+  border-color: #1d1e23;
+}
+
+.theme-studio [data-timelined="ruler"],
+.theme-studio [data-timelined="track-header"] {
+  border-color: #2a2b31;
+}
+
+.theme-studio .task {
+  border: 0;
+  border-inline-start: 3px solid #b18cff;
+  border-radius: 0;
+  background: #1c1b26;
+  color: #d8d8e0;
+}
+
+.theme-studio .task[data-selected] {
+  background: #33275a;
+  color: white;
+}
+
+.theme-studio .task-progress {
+  display: none;
+}
+
+.theme-studio .avatar {
+  border-radius: 4px;
+  background: #2a2b31;
+}

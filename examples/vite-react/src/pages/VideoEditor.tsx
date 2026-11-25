@@ -10,9 +10,9 @@ import {
   usePlaying,
   useSelection,
   useTimeline,
-  type View,
 } from '@timelined/react';
 import { type ReactNode, useState } from 'react';
+import { TryThis } from '../TryThis';
 
 const FPS = 30;
 
@@ -29,7 +29,6 @@ const items: AnyItem[] = [
   { id: 'name', trackId: 'titles', start: 105, duration: 75, label: 'Name', type: 'title' },
   { id: 'credits', trackId: 'titles', start: 510, duration: 90, label: 'Credits', type: 'title' },
   { id: 'music', trackId: 'audio', start: 0, duration: 600, label: 'Music', type: 'audio' },
-  { id: 'cut', trackId: 'video', start: 330, label: 'Cut', type: 'marker' },
 ];
 
 /** A clip with a handle at each edge that a drag resizes it with. */
@@ -51,11 +50,10 @@ function AudioClip({ item }: { item: AnyItem }): ReactNode {
   return <Clip item={item} className="audio" />;
 }
 
-function Marker({ item }: { item: AnyItem }): ReactNode {
-  return <Timeline.Item className="marker">{item.label}</Timeline.Item>;
-}
+const itemComponents = { default: Clip, title: Title, audio: AudioClip };
 
-const itemComponents = { default: Clip, title: Title, audio: AudioClip, marker: Marker };
+/** Titles and audio stay on their own Tracks. */
+const itemTypes = { title: { options: { trackChangeable: false } }, audio: { options: { trackChangeable: false } } };
 
 /** Nothing starts before the first frame: a move or a resize of the start stops there. */
 const notBeforeStart: Constraint = {
@@ -63,7 +61,13 @@ const notBeforeStart: Constraint = {
   apply: proposal =>
     proposal.kind === 'split' || (proposal.kind === 'resize' && proposal.edge === 'end')
       ? proposal
-      : { ...proposal, delta: Math.max(proposal.delta, -Math.min(...proposal.items.map(item => item.start))) },
+      : {
+          ...proposal,
+          delta: Math.max(
+            proposal.delta,
+            -proposal.items.reduce((first, item) => Math.min(first, item.start), Infinity),
+          ),
+        },
 };
 
 /** A split cuts at the frame that is showing: the Clock is between two frames while it plays. */
@@ -71,9 +75,6 @@ const splitOnFrames: Constraint = {
   key: 'split-on-frames',
   apply: proposal => (proposal.kind === 'split' ? { ...proposal, at: Math.floor(proposal.at) } : proposal),
 };
-
-/** Titles and audio stay on their own Tracks. */
-const itemTypes = { title: { options: { trackChangeable: false } }, audio: { options: { trackChangeable: false } } };
 
 /** Every clip stays at least half a second long, in place of the default of one frame. */
 const constraints = (defaults: readonly Constraint[]): Constraint[] => [
@@ -84,68 +85,36 @@ const constraints = (defaults: readonly Constraint[]): Constraint[] => [
   notBeforeStart,
 ];
 
-function Transport({ view }: { view: View }): ReactNode {
+function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap: boolean) => void }): ReactNode {
   const timeline = useTimeline();
   const playing = usePlaying();
-  const [snap, setSnap] = useState(true);
   const { ids } = useSelection();
 
   const addTitle = (): void => {
     const id = crypto.randomUUID();
-    // The frame that is showing: the Clock is between two frames while it plays.
-    // Not before the first frame, where the Constraint of this page would stop every edit of the title.
+    // The frame that is showing, and not before the first frame, where the Constraints would stop every edit.
     const start = Math.max(0, Math.floor(timeline.now()));
     timeline.transact(tx => tx.addItem({ id, trackId: 'titles', start, duration: 60, label: 'Title', type: 'title' }));
     timeline.commands.select({ ids: [id] });
   };
 
-  const removeSelected = (): void => {
-    timeline.transact(tx => {
-      for (const id of ids) {
-        tx.removeItem(id);
-      }
-    });
-  };
-
   return (
     <div className="toolbar">
-      <button type="button" onClick={() => timeline.commands.seek({ time: 0 })}>
-        To start
-      </button>
       <button type="button" onClick={() => timeline.commands.togglePlay()}>
         {playing ? 'Pause' : 'Play'}
       </button>
       <Timeline.Time />
       <button type="button" onClick={addTitle}>
-        Add title at playhead
-      </button>
-      <button type="button" disabled={ids.length === 0} onClick={() => timeline.commands.move({ delta: -1 })}>
-        One frame earlier
-      </button>
-      <button type="button" disabled={ids.length === 0} onClick={() => timeline.commands.move({ delta: 1 })}>
-        One frame later
+        Add title
       </button>
       <button type="button" disabled={ids.length === 0} onClick={() => timeline.commands.split({})}>
-        Split at playhead
+        Split
       </button>
-      <button type="button" disabled={ids.length === 0} onClick={removeSelected}>
-        Remove
-      </button>
-      <button type="button" onClick={() => view.zoomBy(0.8)}>
-        Zoom out
-      </button>
-      <button type="button" onClick={() => view.zoomBy(1.25)}>
-        Zoom in
+      <button type="button" disabled={ids.length === 0} onClick={() => timeline.commands.remove()}>
+        Delete
       </button>
       <label>
-        <input
-          type="checkbox"
-          checked={snap}
-          onChange={event => {
-            setSnap(event.target.checked);
-            view.setOptions({ snap: event.target.checked });
-          }}
-        />
+        <input type="checkbox" checked={snap} onChange={event => onSnapChange(event.target.checked)} />
         Snap
       </label>
     </div>
@@ -161,24 +130,24 @@ export function VideoEditor(): ReactNode {
     constraints,
     itemTypes,
   });
+  const [snap, setSnap] = useState(true);
   // 2 px per frame at first, and at most 40 px per frame.
-  const view = useCreateView(timeline, { defaultViewport: { zoom: 2 }, minZoom: 0.2, maxZoom: 40 });
+  const view = useCreateView(timeline, { defaultViewport: { zoom: 2 }, minZoom: 0.2, maxZoom: 40, snap });
   return (
     <main>
       <h1>Video editor</h1>
-      <p>
-        Times are frames at {FPS} frames per second. Zoom in until the ruler shows single frames. A click on the ruler
-        moves the playhead, and a new title starts there. A drag on the edge of a clip resizes it: clips stay at least
-        half a second long, and nothing starts before the first frame. A drag snaps to the edges of other clips, the
-        playhead and the ruler&apos;s ticks; holding Cmd or Ctrl turns that around while it is held. Alt with the left
-        or right arrow key nudges the selected clips by a frame, and by ten frames with Shift. Alt+Enter or F2 grabs
-        them: then [ and ] pick the start or the end, \ the whole clip, the arrow keys move it, Enter drops it and
-        Escape puts it back. S splits the selected clips at the playhead, unless a part would be shorter than half a
-        second. Titles and audio cannot leave their Tracks. Cmd or Ctrl with a click adds a clip to the selection or
-        takes it out, Shift with a click selects the clips between, and Shift with an arrow key extends the selection.
-      </p>
+      <p>A cut of 20 seconds at {FPS} frames per second. Every time is a frame, and the Ruler shows timecode.</p>
+      <TryThis
+        steps={[
+          'Drag a clip onto another clip: it snaps to its edges, and to the playhead. Hold Cmd or Ctrl to drag freely.',
+          'Drag the edge of a clip to trim it. A clip stays at least half a second long.',
+          'Click the Ruler to move the playhead, select clips and press S or Split: they are cut on the frame.',
+          'Try to drag a title onto the video Track: titles and audio stay on their Tracks.',
+          'Cmd or Ctrl and a click adds a clip to the selection, Shift and a click selects the clips between.',
+        ]}
+      />
       <Timeline.Provider timeline={timeline}>
-        <Transport view={view} />
+        <Transport snap={snap} onSnapChange={setSnap} />
         <Timeline.Root className="timeline" view={view} itemComponents={itemComponents}>
           <Timeline.Ruler />
           <Timeline.Tracks>
