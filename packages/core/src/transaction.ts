@@ -38,8 +38,16 @@ export interface Transaction<TItem extends AnyItem = AnyItem> {
   tracks: RecordsDiff<AnyTrack>;
 }
 
-/** What the function of `transact` writes with. */
+/** What the function of `transact` and a `beforeCommit` hook write with. */
 export interface TransactionWriter<TItem extends AnyItem = AnyItem> {
+  /** Ends the Transaction without a change: `transact` returns `null`, and nothing is emitted. */
+  abort(): void;
+  /** What changed since the start of the Transaction, squashed, as the committed Transaction will have it. */
+  diff(): Pick<Transaction<TItem>, 'items' | 'tracks'>;
+  /** An Item as the Transaction has it so far. */
+  getItem(id: string): TItem | undefined;
+  /** A Track as the Transaction has it so far. */
+  getTrack(id: string): AnyTrack | undefined;
   addItem(item: TItem): void;
   updateItem(id: string, patch: Partial<Omit<TItem, 'id'>>): void;
   removeItem(id: string): void;
@@ -59,7 +67,11 @@ export interface DraftResult<TItem extends AnyItem> {
 
 export interface Draft<TItem extends AnyItem> {
   writer: TransactionWriter<TItem>;
-  /** `null` when nothing changed. */
+  /** Starts a round of hooks. `roundChanged` then says whether a record differs from how the round found it. */
+  startRound(): void;
+  roundChanged(): boolean;
+  aborted(): boolean;
+  /** `null` when nothing changed, or when the Transaction was aborted. */
   finish(): DraftResult<TItem> | null;
 }
 
@@ -83,12 +95,30 @@ function createRecords<TRecord extends { id: string }>(base: ReadonlyMap<string,
 
   return {
     next,
+    /** The records as a round found them, for the ids written in the round. */
+    roundStart: null as Map<string, TRecord | undefined> | null,
+    /** Keeps the record before the first write of a round. */
+    noteWrite(id: string): void {
+      if (this.roundStart && !this.roundStart.has(id)) {
+        this.roundStart.set(id, next.get(id));
+      }
+    },
+    roundChanged(): boolean {
+      for (const [id, before] of this.roundStart ?? []) {
+        const after = next.get(id);
+        if (before === undefined ? after !== undefined : after === undefined || !sameRecord(before, after)) {
+          return true;
+        }
+      }
+      return false;
+    },
     /** The ids that were removed at some point, whether or not they existed before. */
     removedIds: new Set<string>(),
     add(record: TRecord): void {
       if (next.has(record.id)) {
         throw new TimelinedError('duplicate-id', `The id "${record.id}" is already used by another ${name}.`);
       }
+      this.noteWrite(record.id);
       next.set(record.id, record);
       touched.add(record.id);
     },
@@ -100,11 +130,17 @@ function createRecords<TRecord extends { id: string }>(base: ReadonlyMap<string,
           `The ${name} "${id}" does not exist.`,
         );
       }
-      next.set(id, { ...current, ...patch });
-      touched.add(id);
+      const updated = { ...current, ...patch };
+      if (!sameRecord(current, updated)) {
+        this.noteWrite(id);
+        next.set(id, updated);
+        touched.add(id);
+      }
     },
     remove(id: string): void {
-      if (next.delete(id)) {
+      if (next.has(id)) {
+        this.noteWrite(id);
+        next.delete(id);
         touched.add(id);
         this.removedIds.add(id);
       }
@@ -143,6 +179,7 @@ export function createDraft<TItem extends AnyItem>(
 ): Draft<TItem> {
   const items = createRecords(baseItems, 'Item');
   const tracks = createRecords(baseTracks, 'Track');
+  let aborted = false;
 
   // A record that points at a removed Track is removed too. It runs last, so the writer can move records away first.
   function cascade(): void {
@@ -182,9 +219,24 @@ export function createDraft<TItem extends AnyItem>(
       addTrack: record => tracks.add(record),
       updateTrack: (id, patch) => tracks.update(id, patch),
       removeTrack: id => tracks.remove(id),
+      abort: () => {
+        aborted = true;
+      },
+      diff: () => ({ items: items.result().diff, tracks: tracks.result().diff }),
+      getItem: id => items.next.get(id),
+      getTrack: id => tracks.next.get(id),
     },
+    startRound: () => {
+      items.roundStart = new Map();
+      tracks.roundStart = new Map();
+    },
+    roundChanged: () => items.roundChanged() || tracks.roundChanged(),
+    aborted: () => aborted,
 
     finish() {
+      if (aborted) {
+        return null;
+      }
       cascade();
       const nextItems = items.result();
       const nextTracks = tracks.result();
