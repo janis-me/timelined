@@ -11,7 +11,8 @@ export type Target =
  * A neutral input event: an input that is already recognized, such as a click, with what it hit.
  * A positive `px` of a pan moves the Viewport to later times.
  * The `x` of a click is where the pointer was, in px from the left edge of the Viewport. A click on the Ruler moves the Clock
- * to the time there.
+ * to the time there. A click on an Item selects it alone, with `mod` it toggles it, and with `shift` it selects the range
+ * from the anchor to it. A click on empty space clears the Selection, unless `shift` or `mod` is held.
  * A drag starts where the pointer went down. Its `x` is in px from the left edge of the Viewport, and its `trackIndex` is the index
  * of the Track under the pointer, or `null` when it is over none. `dragStart` returns whether a drag started: the moves
  * and the end are for that drag. A drag on the Ruler moves the Clock with the pointer, from its start on. A drag on an Item
@@ -22,7 +23,7 @@ export type Target =
  * The `delta` of a zoom is in px of a wheel, and a negative value zooms in. Its `x` is in px from the left edge of the Viewport.
  */
 export type ViewInput =
-  | { type: 'click'; target: Target; x: number }
+  | { type: 'click'; target: Target; x: number; shift?: boolean | undefined; mod?: boolean | undefined }
   | { type: 'dragStart'; target: Target; x: number; trackIndex: number | null }
   | { type: 'dragMove'; x: number; trackIndex: number | null; mod?: boolean | undefined }
   | { type: 'dragEnd'; cancelled: boolean }

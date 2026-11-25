@@ -92,6 +92,12 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
   itemOptions?: PartialItemOptions | undefined;
   /** What the Items of each type share, by the name in `item.type`. An Item without a type has the type "default". */
   itemTypes?: Readonly<Record<string, ItemTypeDef<TItem>>> | undefined;
+  /**
+   * The Items of a range of the Selection, from a Shift-click or Shift and an arrow key, from the anchor to another Item.
+   * Without it: the Items that overlap the time from the one to the other, on the Tracks between them, or only the two
+   * when one of them is on a Track that is not displayed.
+   */
+  selectionRange?(context: { from: TItem; to: TItem; timeline: TimelineInstance<TItem> }): readonly string[];
   /** Gives the id of a new Item that a Command makes, such as the right part of a split. A random UUID without it. */
   createId?(context: CreateIdContext<TItem>): string;
   /** The texts that screen readers announce while keys edit Items, in place of the ones of `defaultMessages`. */
@@ -363,6 +369,49 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       : change;
   }
 
+  // Where a range of the Selection starts, and the ids of the last range from it, which the next range replaces.
+  let anchor: { id: string; range: readonly string[] } | null = null;
+
+  /** Replaces the Selection. One Item is the anchor of the next range. */
+  function selectOnly(ids: readonly string[]): void {
+    const allowed = selectable(ids);
+    const [only] = allowed;
+    anchor = allowed.length === 1 && only !== undefined ? { id: only, range: [only] } : null;
+    setSelection({ kind: 'item', ids: allowed });
+  }
+
+  /** The ids of a range of the Selection from one Item to another. */
+  function rangeOf(from: TItem, to: TItem): string[] {
+    return selectable(
+      options.selectionRange
+        ? options.selectionRange({ from, to, timeline })
+        : defaultRange(visibleTracks.get(), from, to),
+    );
+  }
+
+  /**
+   * The Items that overlap the time from the start of the earlier of two Items to the end of the later one, on the
+   * Tracks from the one to the other. An Item that only touches that time is not in it.
+   */
+  function defaultRange(visible: readonly VisibleTrack[], from: TItem, to: TItem): string[] {
+    const indexOf = (item: TItem) => visible.findIndex(visibleTrack => visibleTrack.trackId === item.trackId);
+    const [first, last] = [indexOf(from), indexOf(to)].sort((x, y) => x - y) as [number, number];
+    if (first === -1) {
+      return [from.id, to.id];
+    }
+    const start = Math.min(from.start, to.start);
+    const end = Math.max(from.start + (from.duration ?? 0), to.start + (to.duration ?? 0));
+    const inside = (item: TItem) =>
+      item.duration === undefined
+        ? item.start >= start && item.start <= end
+        : item.start < end && item.start + item.duration > start;
+    const ids = visible
+      .slice(first, last + 1)
+      .flatMap(({ trackId }) => rangeIndex.query(trackId, start, end).filter(inside))
+      .map(item => item.id);
+    return [...new Set([from.id, ...ids, to.id])];
+  }
+
   /** The ids without the Items whose options keep them out of the Selection. */
   function selectable(ids: readonly string[]): string[] {
     const all = items.get();
@@ -598,16 +647,18 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const baseline: { [TName in keyof BaselineCommands]: CommandDef<BaselineCommands[TName], TItem> } = {
     select: {
       run(_, { ids }) {
-        setSelection({ kind: 'item', ids: selectable(ids) });
+        selectOnly(ids);
       },
     },
     clearSelection: {
       run() {
+        anchor = null;
         setSelection({ kind: 'item', ids: [] });
       },
     },
     selectAll: {
       run() {
+        anchor = null;
         setSelection({ kind: 'item', ids: selectable([...items.get().keys()]) });
       },
     },
@@ -618,7 +669,32 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         if (id === undefined || selectable([id]).length === 0) {
           return false;
         }
-        setSelection({ kind: 'item', ids: ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id] });
+        if (ids.includes(id)) {
+          setSelection({ kind: 'item', ids: ids.filter(other => other !== id) });
+        } else {
+          anchor = { id, range: [id] };
+          setSelection({ kind: 'item', ids: [...ids, id] });
+        }
+        return true;
+      },
+    },
+    selectRange: {
+      run(_, { to = focus.get()?.id }) {
+        const target = to === undefined ? undefined : items.get().get(to);
+        if (!target) {
+          return false;
+        }
+        if (!anchor) {
+          selectOnly([target.id]);
+          return true;
+        }
+        // An anchor that is gone, for example removed, gives way to the target, and the Selection stays.
+        const from = items.get().get(anchor.id) ?? target;
+        const before = new Set(anchor.range);
+        const range = rangeOf(from, target);
+        anchor = { id: from.id, range };
+        const kept = selection.get().ids.filter(id => !before.has(id));
+        setSelection({ kind: 'item', ids: [...new Set([...kept, ...range])] });
         return true;
       },
     },
@@ -794,7 +870,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       },
     },
     focusNext: {
-      run(_, { direction, select = true }) {
+      run(_, { direction, select = true, extend = false }) {
         const focused = focus.get();
         const next = neighbourOf(
           visibleTracks.get(),
@@ -805,8 +881,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         if (next) {
           batch(() => {
             setFocus(next.id);
-            if (select) {
-              setSelection({ kind: 'item', ids: selectable([next.id]) });
+            if (extend) {
+              timeline.commands.selectRange({ to: next.id });
+            } else if (select) {
+              selectOnly([next.id]);
             }
           });
         }

@@ -80,6 +80,15 @@
     inset-block: 0;
     left: 0;
     box-sizing: border-box;
+    /* A Shift-click selects Items, and would select the text between them too. */
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* A field inside an Item, where the user types, keeps its text selection. */
+  [data-timelined="item"] :is(input, textarea, [contenteditable]) {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   /* At its edge of the Item and inside it, so it does not reach into the Item next to it. */

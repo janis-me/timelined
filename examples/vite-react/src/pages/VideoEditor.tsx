@@ -174,7 +174,8 @@ export function VideoEditor(): ReactNode {
         or right arrow key nudges the selected clips by a frame, and by ten frames with Shift. Alt+Enter or F2 grabs
         them: then [ and ] pick the start or the end, \ the whole clip, the arrow keys move it, Enter drops it and
         Escape puts it back. S splits the selected clips at the playhead, unless a part would be shorter than half a
-        second. Titles and audio cannot leave their Tracks.
+        second. Titles and audio cannot leave their Tracks. Cmd or Ctrl with a click adds a clip to the selection or
+        takes it out, Shift with a click selects the clips between, and Shift with an arrow key extends the selection.
       </p>
       <Timeline.Provider timeline={timeline}>
         <Transport view={view} />

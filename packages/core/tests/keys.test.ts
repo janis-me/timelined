@@ -28,7 +28,7 @@ describe('a key input', () => {
   });
 
   it('is not handled when the Binding of its key has other modifier keys', () => {
-    expect(setup().press('ArrowRight', { shift: true })).toBe(false);
+    expect(setup().press('Delete', { shift: true })).toBe(false);
   });
 });
 

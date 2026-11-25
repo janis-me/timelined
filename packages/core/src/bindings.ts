@@ -36,13 +36,15 @@ export interface KeyPress {
 const arrows = { ArrowLeft: 'previous', ArrowRight: 'next', ArrowUp: 'up', ArrowDown: 'down' } as const;
 
 /**
- * An arrow key moves the Focus and the Selection with it. With Mod it moves the Focus alone, with Alt the selected Items:
+ * An arrow key moves the Focus and the Selection with it. With Mod it moves the Focus alone, with Shift it extends the
+ * Selection from the anchor, and with Alt it moves the selected Items:
  * up and down to another Track, left and right by a key step, a large one with Shift.
  */
 export const defaultBindings: readonly Binding[] = [
   ...Object.entries(arrows).flatMap(([key, direction]): Binding[] => [
     { key, command: 'focusNext', args: { direction }, repeat: true },
     { key: `Mod+${key}`, command: 'focusNext', args: { direction, select: false }, repeat: true },
+    { key: `Shift+${key}`, command: 'focusNext', args: { direction, extend: true }, repeat: true },
   ]),
   ...(['ArrowUp', 'ArrowDown'] as const).map(
     (key, down): Binding => ({ key: `Alt+${key}`, command: 'move', args: { trackDelta: down ? 1 : -1 } }),
@@ -55,6 +57,7 @@ export const defaultBindings: readonly Binding[] = [
     ];
   }),
   { key: 'Enter', command: 'toggleSelection' },
+  { key: 'Shift+Enter', command: 'selectRange', args: {} },
   { key: 'Mod+a', command: 'selectAll' },
   { key: 'Delete', command: 'remove' },
   { key: 'Backspace', command: 'remove' },

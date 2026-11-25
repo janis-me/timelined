@@ -8,8 +8,17 @@ export interface BaselineCommands {
   clearSelection: undefined;
   /** Selects every Item. */
   selectAll: undefined;
-  /** Adds the Item with the Focus to the Selection, or takes it out when it is selected. */
+  /**
+   * Adds the Item with the Focus to the Selection, or takes it out when it is selected. An Item that it adds is the
+   * anchor of the next range.
+   */
   toggleSelection: undefined;
+  /**
+   * Selects the range from the anchor to an Item, the Item with the Focus without `to`, in place of the range that went
+   * from the same anchor before. The anchor is the Item that a plain click, a plain arrow key or `toggleSelection` last
+   * selected. Without one, it selects the Item alone. The range comes from the `selectionRange` option.
+   */
+  selectRange: { to?: string };
   /** Removes the selected Items, in one Transaction. */
   remove: undefined;
   /**
@@ -58,9 +67,10 @@ export interface BaselineCommands {
   /**
    * Moves the Focus to a neighbour of the Item that has it: the Item before or after it in time on its Track,
    * or the Item at the same time, or else the closest one, in the next Track above or below that has Items.
-   * Without a Focus it goes to the first Item. The Item is selected, unless `select` is false.
+   * Without a Focus it goes to the first Item. The Item is selected, unless `select` is false. With `extend`, the
+   * range from the anchor to it is selected, as `selectRange` does.
    */
-  focusNext: { direction: 'previous' | 'next' | 'up' | 'down'; select?: boolean };
+  focusNext: { direction: 'previous' | 'next' | 'up' | 'down'; select?: boolean; extend?: boolean };
   /** Moves the Clock to a time, in the unit of the TimeModel. */
   seek: { time: number };
   play: undefined;
