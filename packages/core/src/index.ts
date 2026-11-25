@@ -31,7 +31,13 @@ export type { Snap, SnapContext, SnapSource } from './snapping';
 export { defaultSnapSources, gridSnap, itemsSnap, playheadSnap } from './snapping';
 export type { Tick, TickRequest, TimeModel } from './time-model';
 export { frames, milliseconds } from './time-model';
-export type { BeforeCommitHook, TimelineEvents, TimelineInstance, TimelineOptions } from './timeline';
+export type {
+  BeforeCommitContext,
+  BeforeCommitHook,
+  TimelineEvents,
+  TimelineInstance,
+  TimelineOptions,
+} from './timeline';
 export { createTimeline } from './timeline';
 export type { RecordsDiff, Transaction, TransactionMeta, TransactionSource, TransactionWriter } from './transaction';
 export type { ItemGeometry, Layout, TimeRange, View, ViewOptions, Viewport } from './view';

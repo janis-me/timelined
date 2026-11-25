@@ -141,7 +141,7 @@ describe('a beforeCommit hook', () => {
   it('gets the source and the name of a Command that a key ran', () => {
     const { timeline } = setup();
     const seen: unknown[] = [];
-    timeline.beforeCommit((_, transaction) => seen.push([transaction.source, transaction.command]));
+    timeline.beforeCommit((_, { source, command }) => seen.push([source, command]));
     timeline.commands.select({ ids: ['a'] });
 
     timeline.run({ command: 'move', args: { delta: 5 } }, createView(timeline));
@@ -222,11 +222,34 @@ describe('a beforeCommit hook', () => {
   it('gets the source, the command and the meta of the Transaction', () => {
     const { timeline } = setup();
     const seen: unknown[] = [];
-    timeline.beforeCommit((_, transaction) => seen.push(transaction));
+    timeline.beforeCommit((_, { source, command, meta }) => seen.push({ source, command, meta }));
 
     timeline.transact(tx => tx.updateItem('a', { start: 5 }), { command: 'edit', meta: { reason: 'test' } });
 
     expect(seen).toEqual([{ source: 'api', command: 'edit', meta: { reason: 'test' } }]);
+  });
+
+  it('gets the edit of the function of the Transaction, without what hooks wrote', () => {
+    const { timeline } = setup();
+    const edits: string[][] = [];
+    timeline.beforeCommit(tx => tx.updateItem('b', { start: 250 }));
+    timeline.beforeCommit((_, { edit }) => edits.push(Object.keys(edit.items.updated)));
+
+    timeline.transact(tx => tx.updateItem('a', { start: 5 }));
+
+    expect(edits).toEqual([['a'], ['a']]);
+  });
+
+  it('gets the Timeline', () => {
+    const { timeline } = setup();
+    let seen: unknown;
+    timeline.beforeCommit((_, context) => {
+      seen = context.timeline;
+    });
+
+    timeline.transact(tx => tx.updateItem('a', { start: 5 }));
+
+    expect(seen).toBe(timeline);
   });
 
   it('does not run for a Transaction from a history or another copy of the document', () => {
