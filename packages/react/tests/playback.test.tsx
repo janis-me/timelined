@@ -43,7 +43,9 @@ describe('Timeline.Playhead with base.css', () => {
 
   it('is at the left edge of the lanes in a page that reads right to left', async () => {
     const container = await render(
-      <Player style={{ width: 500, '--tl-header-width': '100px', direction: 'rtl' } as CSSProperties} />,
+      <div dir="rtl">
+        <Player style={{ width: 500, '--tl-header-width': '100px' } as CSSProperties} />
+      </div>,
     );
 
     const lane = part(container, 'track-lane').getBoundingClientRect();

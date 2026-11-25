@@ -1,4 +1,7 @@
-/* Structure only: positioning and clipping. No colors, borders or fonts. */
+/*
+ * Structure only: positioning and clipping. No colors, borders or fonts. No margin, padding or border either: the reset
+ * of an app, such as the Preflight of Tailwind, sets them on every element, and would win over this layer.
+ */
 @layer timelined {
   /*
    * The width of the header column, the same for every Track. It is fixed and does not follow the headers, so a
@@ -7,6 +10,8 @@
    */
   [data-timelined="root"] {
     --tl-header-column: 0px;
+    /* Where the lanes start, from the left edge of the Root. */
+    --tl-lanes-left: var(--tl-header-column);
     /* The Playhead is placed against the Root. */
     position: relative;
   }
@@ -15,14 +20,17 @@
     --tl-header-column: var(--tl-header-width, 150px);
   }
 
+  /* In a page that reads right to left, from the `dir` attribute, the header column is on the right. */
+  [data-timelined="root"]:dir(rtl) {
+    --tl-lanes-left: 0px;
+  }
+
   /* Lines over the lanes. The DOM package moves them with `transform`, measured from where the lanes start. */
   [data-timelined="playhead"],
   [data-timelined="snap-guide"] {
     position: absolute;
     inset-block: 0;
-    /* The lanes start after the header column, which is on the right in a page that reads right to left. */
-    left: 0;
-    margin-inline-start: var(--tl-header-column, 0px);
+    left: var(--tl-lanes-left, 0px);
     pointer-events: none;
   }
 
@@ -51,10 +59,14 @@
     direction: ltr;
   }
 
-  /* As wide as the lanes: it starts after the header column. */
+  /*
+   * As wide as the lanes, and where they start. A narrower block sits at the start of the line, which is the right in a
+   * page that reads right to left, so the offset follows the direction too.
+   */
   [data-timelined="ruler"] {
     position: relative;
-    margin-inline-start: var(--tl-header-column, 0px);
+    inset-inline-start: var(--tl-header-column, 0px);
+    width: calc(100% - var(--tl-header-column, 0px));
     overflow: clip;
   }
 
@@ -63,7 +75,6 @@
     position: absolute;
     inset-block: 0;
     left: 0;
-    /* On the tick and not on the Ruler, whose margin has to follow the direction of the page. */
     direction: ltr;
   }
 
