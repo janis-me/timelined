@@ -37,7 +37,9 @@ export function createWriter(view: View, registry: Registry): Writer {
   function writeState(id: string, element: HTMLElement): void {
     const selected = timeline.state.selection.get().ids.includes(id);
     setAttribute(element, 'data-selected', selected ? '' : null);
-    setAttribute(element, 'aria-selected', String(selected));
+    // Without aria-selected, a cell of a grid cannot be selected.
+    const selectable = timeline.getItem(id) !== undefined && timeline.getItemOptions(id).selectable;
+    setAttribute(element, 'aria-selected', selectable ? String(selected) : null);
     const focusedId = timeline.state.focus.get()?.id;
     setAttribute(element, 'data-focused', focusedId === id ? '' : null);
     setAttribute(element, 'data-dragging', timeline.state.gesture.get()?.ids.includes(id) ? '' : null);
@@ -119,6 +121,7 @@ export function createWriter(view: View, registry: Registry): Writer {
         timeline.state.selection.subscribe(forItems(writeState)),
         timeline.state.focus.subscribe(forItems(writeState)),
         timeline.state.items.subscribe(forItems(writeGeometry)),
+        timeline.state.items.subscribe(forItems(writeState)),
         timeline.state.gesture.subscribe(forItems(writeState)),
         timeline.state.previews.subscribe(forItems(writeGeometry)),
         view.state.layout.subscribe(forItems(writeGeometry)),

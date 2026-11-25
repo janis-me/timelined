@@ -1,3 +1,5 @@
+import type { PartialItemOptions } from './item-options';
+
 /** The loose base type of an Item. A Span has a `duration`, a Point does not. */
 export interface AnyItem {
   id: string;
@@ -9,6 +11,8 @@ export interface AnyItem {
   start: number;
   duration?: number;
   label?: string;
+  /** What may happen to this Item. It wins over its type, its Track and the Timeline. */
+  options?: PartialItemOptions;
 }
 
 /** The loose base type of a Track. Tracks form a tree through `parentId`. */
@@ -17,6 +21,8 @@ export interface AnyTrack {
   parentId?: string;
   /** A collapsed Track hides every Track below it. */
   collapsed?: boolean;
+  /** What may happen to the Items on this Track and the Tracks below it, unless one of those says otherwise. */
+  itemOptions?: PartialItemOptions;
 }
 
 /** A Track that is displayed, with its level in the tree. A Timeline without Tracks has one implicit Track without a `trackId`. */

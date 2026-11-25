@@ -49,7 +49,7 @@ export function limitedTrackDelta(
 
 /**
  * A move stops at the first and the last Track and never makes one. When one of the Items is on a Track that is not
- * visible, the Items stay on their Tracks.
+ * visible, the Items stay on their Tracks. Items whose options keep them on their Track do not count.
  */
 export function tracksConstraint(): Constraint {
   return {
@@ -58,7 +58,11 @@ export function tracksConstraint(): Constraint {
       proposal.kind === 'move'
         ? {
             ...proposal,
-            trackDelta: limitedTrackDelta(timeline.state.visibleTracks.get(), proposal.items, proposal.trackDelta),
+            trackDelta: limitedTrackDelta(
+              timeline.state.visibleTracks.get(),
+              proposal.items.filter(item => timeline.getItemOptions(item.id).trackChangeable),
+              proposal.trackDelta,
+            ),
           }
         : proposal,
   };
