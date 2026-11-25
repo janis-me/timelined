@@ -124,8 +124,15 @@
     translate: -50%;
   }
 
-  /* The Items of a Gesture are above the others, wherever they are in the order of the lane. */
-  [data-timelined="item"][data-dragging] {
+  /*
+   * Of Items that overlap, a selected one is above one that is not, and the Items of a Gesture are above all, wherever
+   * they are in the order of the lane. Among the rest, the later in the lane is above.
+   */
+  [data-timelined="item"][data-selected] {
     z-index: 1;
+  }
+
+  [data-timelined="item"][data-dragging] {
+    z-index: 2;
   }
 }
