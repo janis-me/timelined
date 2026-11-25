@@ -290,10 +290,22 @@ function ClipWithHandles({ item }: { item: AnyItem }): ReactNode {
   );
 }
 
-/** One Track with a lane of 400 by 40 px, and Items whose component has a handle at each edge. `snapGuide` adds one. */
-export function Clips({ items, snapGuide }: { items: AnyItem[]; snapGuide?: boolean }): ReactNode {
+/**
+ * One Track with a lane of 400 by 40 px, and Items whose component has a handle at each edge. `snapGuide` adds one.
+ * With `timeline`, it shows that Timeline, and `items` are not read.
+ */
+export function Clips({
+  items,
+  snapGuide,
+  timeline,
+}: {
+  items: AnyItem[];
+  snapGuide?: boolean;
+  timeline?: TimelineInstance;
+}): ReactNode {
+  const provided = timeline ? { timeline } : { defaultItems: items };
   return (
-    <Timeline.Provider defaultItems={items}>
+    <Timeline.Provider {...provided}>
       <Timeline.Root style={{ width: 400 }} itemComponents={{ default: ClipWithHandles }}>
         <Timeline.Tracks>
           {() => (
