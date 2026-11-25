@@ -61,13 +61,21 @@ const itemComponents = { default: Clip, title: Title, audio: AudioClip, marker: 
 const notBeforeStart: Constraint = {
   key: 'not-before-start',
   apply: proposal =>
-    proposal.kind === 'resize' && proposal.edge === 'end'
+    proposal.kind === 'split' || (proposal.kind === 'resize' && proposal.edge === 'end')
       ? proposal
       : { ...proposal, delta: Math.max(proposal.delta, -Math.min(...proposal.items.map(item => item.start))) },
 };
 
+/** A split cuts at the frame that is showing: the Clock is between two frames while it plays. */
+const splitOnFrames: Constraint = {
+  key: 'split-on-frames',
+  apply: proposal => (proposal.kind === 'split' ? { ...proposal, at: Math.floor(proposal.at) } : proposal),
+};
+
 /** Every clip stays at least half a second long, in place of the default of one frame. */
 const constraints = (defaults: readonly Constraint[]): Constraint[] => [
+  // First, so the minimum duration is checked at the frame where the cut is.
+  splitOnFrames,
   ...defaults.filter(constraint => constraint.key !== 'duration'),
   durationConstraint({ min: FPS / 2 }),
   notBeforeStart,
@@ -114,6 +122,9 @@ function Transport({ view }: { view: View }): ReactNode {
       <button type="button" disabled={ids.length === 0} onClick={() => timeline.commands.move({ delta: 1 })}>
         One frame later
       </button>
+      <button type="button" disabled={ids.length === 0} onClick={() => timeline.commands.split({})}>
+        Split at playhead
+      </button>
       <button type="button" disabled={ids.length === 0} onClick={removeSelected}>
         Remove
       </button>
@@ -158,7 +169,8 @@ export function VideoEditor(): ReactNode {
         playhead and the ruler&apos;s ticks; holding Cmd or Ctrl turns that around while it is held. Alt with the left
         or right arrow key nudges the selected clips by a frame, and by ten frames with Shift. Alt+Enter or F2 grabs
         them: then [ and ] pick the start or the end, \ the whole clip, the arrow keys move it, Enter drops it and
-        Escape puts it back.
+        Escape puts it back. S splits the selected clips at the playhead, unless a part would be shorter than half a
+        second.
       </p>
       <Timeline.Provider timeline={timeline}>
         <Transport view={view} />

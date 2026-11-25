@@ -1,23 +1,26 @@
 import { checkAboveZero, checkAtMost, checkFinite, checkInteger, checkNotNegative } from './check';
 import { TimelinedError } from './errors';
-import type { AnyItem, GestureChange, VisibleTrack } from './records';
+import type { AnyItem, GestureChange, SplitChange, VisibleTrack } from './records';
 import type { TimelineInstance } from './timeline';
 
 /** A change for a group of Items, before it is made: the Items and what would happen to all of them. */
-export type Proposal<TItem extends AnyItem = AnyItem> = GestureChange & { readonly items: readonly TItem[] };
+export type Proposal<TItem extends AnyItem = AnyItem> = (GestureChange | SplitChange) & {
+  readonly items: readonly TItem[];
+};
 
 export interface ConstraintContext<TItem extends AnyItem = AnyItem> {
   timeline: TimelineInstance<TItem>;
 }
 
 /**
- * A rule for every move and resize of a group of Items, by a Command or by a Gesture. It returns the change unchanged,
- * a narrower one, or `null` to reject it. It cannot change which Items move, so no Item ever moves alone.
+ * A rule for every move, resize and split of a group of Items, by a Command or by a Gesture. It returns the change
+ * unchanged, a narrower one, or `null` to reject it. It cannot change which Items move, so no Item ever moves alone.
+ * A rule that is only about some kinds of change returns the others unchanged.
  */
 export interface Constraint<TItem extends AnyItem = AnyItem> {
   /** Names the rule, so a list can replace one of the defaults. */
   key: string;
-  apply(proposal: Proposal<TItem>, context: ConstraintContext<TItem>): GestureChange | null;
+  apply(proposal: Proposal<TItem>, context: ConstraintContext<TItem>): GestureChange | SplitChange | null;
 }
 
 /** The Track delta that keeps a whole group of Items on Tracks. 0 when one of them is on a Track that is not visible. */
@@ -64,7 +67,8 @@ export function tracksConstraint(): Constraint {
 /**
  * A resize keeps every Item between `min` and `max` long, in the unit of the TimeModel: the Item that reaches a limit
  * first stops the group. An Item that is outside the limits already is not made longer or shorter to reach them.
- * `min` is 1 without it, so the start stays before the end.
+ * A split is rejected when one of its parts would be shorter than `min`. `min` is 1 without it, so the start stays
+ * before the end.
  */
 export function durationConstraint({
   min = 1,
@@ -80,6 +84,15 @@ export function durationConstraint({
   return {
     key: 'duration',
     apply(proposal) {
+      if (proposal.kind === 'split') {
+        const { at } = proposal;
+        // An Item that an earlier Constraint moved `at` out of is not cut, so it has no parts to check.
+        const tooShort = proposal.items.some(({ start, duration }) => {
+          const end = start + (duration ?? 0);
+          return duration !== undefined && start < at && at < end && Math.min(at - start, end - at) < min;
+        });
+        return tooShort ? null : proposal;
+      }
       if (proposal.kind !== 'resize') {
         return proposal;
       }
@@ -104,13 +117,13 @@ export function durationConstraint({
 export const defaultConstraints: readonly Constraint[] = [tracksConstraint(), durationConstraint()];
 
 /** The change after every Constraint, or `null` when one of them rejected it. */
-export function constrained<TItem extends AnyItem>(
+export function constrained<TItem extends AnyItem, TChange extends GestureChange | SplitChange>(
   constraints: readonly Constraint<TItem>[],
-  proposal: Proposal<TItem>,
+  proposal: TChange & { readonly items: readonly TItem[] },
   context: ConstraintContext<TItem>,
-): GestureChange | null {
-  const { items, ...rest } = proposal;
-  let change: GestureChange = rest;
+): TChange | null {
+  const { items } = proposal;
+  let change = changeOf(proposal);
   for (const constraint of constraints) {
     const next = constraint.apply({ ...change, items }, context);
     if (!next) {
@@ -118,16 +131,38 @@ export function constrained<TItem extends AnyItem>(
     }
     change = narrowed(constraint.key, change, next);
   }
-  return change;
+  // `narrowed` throws for a change of another kind.
+  return change as TChange;
+}
+
+/** The change alone, without the Items of a Proposal. */
+function changeOf(proposal: GestureChange | SplitChange): GestureChange | SplitChange {
+  switch (proposal.kind) {
+    case 'move':
+      return { kind: 'move', delta: proposal.delta, trackDelta: proposal.trackDelta };
+    case 'resize':
+      return { kind: 'resize', edge: proposal.edge, delta: proposal.delta };
+    case 'split':
+      return { kind: 'split', at: proposal.at };
+  }
 }
 
 /** The numbers of what a Constraint returned. The rest, such as the edge, stays as it was. */
-function narrowed(key: string, change: GestureChange, next: GestureChange): GestureChange {
-  checkFinite(`The delta from the Constraint "${key}"`, next.delta);
+function narrowed(
+  key: string,
+  change: GestureChange | SplitChange,
+  next: GestureChange | SplitChange,
+): GestureChange | SplitChange {
+  if (change.kind === 'split' && next.kind === 'split') {
+    checkFinite(`The time from the Constraint "${key}"`, next.at);
+    return { ...change, at: next.at };
+  }
   if (change.kind === 'resize' && next.kind === 'resize') {
+    checkFinite(`The delta from the Constraint "${key}"`, next.delta);
     return { ...change, delta: next.delta };
   }
   if (change.kind === 'move' && next.kind === 'move') {
+    checkFinite(`The delta from the Constraint "${key}"`, next.delta);
     checkInteger(`The Track delta from the Constraint "${key}"`, next.trackDelta);
     return { ...change, delta: next.delta, trackDelta: next.trackDelta };
   }

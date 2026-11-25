@@ -248,7 +248,10 @@ describe('the snap state of a View', () => {
   it('is null when a Constraint keeps the Items from reaching the time', () => {
     const { timeline, view, dragBy } = setup();
     timeline.setOptions({
-      constraints: defaults => [...defaults, { key: 'short', apply: p => ({ ...p, delta: Math.min(p.delta, 250) }) }],
+      constraints: defaults => [
+        ...defaults,
+        { key: 'short', apply: p => (p.kind === 'split' ? p : { ...p, delta: Math.min(p.delta, 250) }) },
+      ],
     });
 
     dragBy(295);

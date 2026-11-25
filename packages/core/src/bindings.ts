@@ -58,6 +58,7 @@ export const defaultBindings: readonly Binding[] = [
   { key: 'Mod+a', command: 'selectAll' },
   { key: 'Delete', command: 'remove' },
   { key: 'Backspace', command: 'remove' },
+  { key: 's', command: 'split', args: {} },
   { key: 'Space', command: 'togglePlay' },
   { key: 'Escape', command: 'cancel' },
   // The grab mode. Alt+Enter, because Enter toggles the Selection, as in React Aria.
