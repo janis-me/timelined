@@ -29,6 +29,12 @@ describe('Timeline.Root', () => {
     expect(root?.className).toBe('editor');
   });
 
+  it('says to assistive technology that several Items can be selected', async () => {
+    const container = await render(<Timeline.Root />);
+
+    expect(parts(container, 'root')[0]?.getAttribute('aria-multiselectable')).toBe('true');
+  });
+
   it('uses the Timeline from its timeline prop', async () => {
     const container = await render(<RootWithOwnTimeline items={items} />);
 

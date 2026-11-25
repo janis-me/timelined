@@ -604,10 +604,16 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
         if (timeline.getItem(id)) {
           batch(() => {
             timeline.commands.focus({ id });
-            timeline.commands.select({ ids: [id] });
+            if (event.shift) {
+              timeline.commands.selectRange({ to: id });
+            } else if (event.mod) {
+              timeline.commands.toggleSelection();
+            } else {
+              timeline.commands.select({ ids: [id] });
+            }
           });
         }
-      } else {
+      } else if (!(event.shift || event.mod)) {
         timeline.commands.clearSelection();
       }
       return true;

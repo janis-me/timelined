@@ -147,7 +147,7 @@ export function Root({
   return (
     <TimelineContext value={timeline}>
       <ViewContext value={context}>
-        <div role="treegrid" {...divProps} data-timelined="root" ref={ref}>
+        <div role="treegrid" aria-multiselectable="true" {...divProps} data-timelined="root" ref={ref}>
           {children}
         </div>
         {/* Outside the treegrid, which may only hold rows. On the page from the start, so its texts are announced. */}

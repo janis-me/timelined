@@ -118,7 +118,7 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
       if (skipClick) {
         skipClick = false;
       } else if (hit) {
-        view.input({ type: 'click', target: hit.target, x: xOf(hit, event) });
+        view.input({ type: 'click', target: hit.target, x: xOf(hit, event), shift: event.shiftKey, mod: modOf(event) });
       }
     }),
     // An image or a link Item would start the drag and drop of the browser, which cancels the pointer.

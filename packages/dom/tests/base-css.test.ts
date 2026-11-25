@@ -31,6 +31,22 @@ describe('with base.css', () => {
     expect(itemBox.width).toBe(20);
   });
 
+  it('the text of an Item is not selected by a Shift-click, which selects Items', () => {
+    const item = part('item');
+    document.body.replaceChildren(item);
+
+    expect(getComputedStyle(item).userSelect).toBe('none');
+  });
+
+  it('a field inside an Item keeps its text selection', () => {
+    const item = part('item');
+    const field = document.createElement('input');
+    item.append(field);
+    document.body.replaceChildren(item);
+
+    expect(getComputedStyle(field).userSelect).toBe('text');
+  });
+
   it('an Item is on screen where its geometry says, measured from the left edge of its lane', () => {
     const view = createView(createTimeline({ defaultItems: [{ id: 'a', start: 2000, duration: 1000 }] }));
     const dom = createViewDom(view);
