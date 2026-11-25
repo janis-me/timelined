@@ -26,7 +26,10 @@ describe('a Transaction', () => {
 
     const transaction = timeline.transact(tx => tx.addTrack(titles));
 
-    expect(transaction).toEqual({ items: none, tracks: { added: { titles }, updated: {}, removed: {} } });
+    expect({ items: transaction?.items, tracks: transaction?.tracks }).toEqual({
+      items: none,
+      tracks: { added: { titles }, updated: {}, removed: {} },
+    });
     expect(timeline.state.visibleTracks.get().at(-1)).toEqual({ trackId: 'titles', level: 1 });
   });
 
@@ -56,7 +59,7 @@ describe('a Transaction that removes a Track', () => {
 
     const transaction = timeline.transact(tx => tx.removeTrack('video'));
 
-    expect(transaction).toEqual({
+    expect({ items: transaction?.items, tracks: transaction?.tracks }).toEqual({
       items: { added: {}, updated: {}, removed: { clip } },
       tracks: { added: {}, updated: {}, removed: { video } },
     });

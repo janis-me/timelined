@@ -406,7 +406,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       if (cancelled) {
         timeline.setGesture(null);
       } else {
-        timeline.commitGesture();
+        timeline.commitGesture({ source: 'user', command: ended.kind });
       }
     }
   }

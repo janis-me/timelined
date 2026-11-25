@@ -9,8 +9,31 @@ export interface RecordsDiff<TRecord> {
   removed: Record<string, TRecord>;
 }
 
+/**
+ * Where a Transaction came from: input through a View, code, the undo and redo of a history package, or another copy of
+ * the document, such as a collaborator's.
+ */
+export type TransactionSource = 'user' | 'api' | 'history' | 'remote';
+
+/** What `transact` can say about a Transaction. */
+export interface TransactionMeta {
+  /**
+   * `api` without it, or the source of the Command that runs `transact`: `user` when it runs with a View. A `transact`
+   * after an `await` in a Command no longer runs inside it.
+   */
+  source?: TransactionSource | undefined;
+  /** The name of the change, such as the Command that made it. The name of the Command that runs `transact` without it. */
+  command?: string | undefined;
+  /** Data of the app or a package. The core does not read it. */
+  meta?: Record<string, unknown> | undefined;
+}
+
 /** One committed change of the document. */
 export interface Transaction<TItem extends AnyItem = AnyItem> {
+  id: string;
+  source: TransactionSource;
+  command?: string;
+  meta?: Record<string, unknown>;
   items: RecordsDiff<TItem>;
   tracks: RecordsDiff<AnyTrack>;
 }
@@ -31,7 +54,7 @@ export interface DraftResult<TItem extends AnyItem> {
   items: ReadonlyMap<string, TItem>;
   /** The same map as before when no Track changed. */
   tracks: ReadonlyMap<string, AnyTrack>;
-  transaction: Transaction<TItem>;
+  transaction: Pick<Transaction<TItem>, 'items' | 'tracks'>;
 }
 
 export interface Draft<TItem extends AnyItem> {

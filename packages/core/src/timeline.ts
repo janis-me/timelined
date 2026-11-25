@@ -38,6 +38,8 @@ import {
   type DraftResult,
   type RecordsDiff,
   type Transaction,
+  type TransactionMeta,
+  type TransactionSource,
   type TransactionWriter,
 } from './transaction';
 import type { View } from './view';
@@ -98,7 +100,10 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
    * when one of them is on a Track that is not displayed.
    */
   selectionRange?(context: { from: TItem; to: TItem; timeline: TimelineInstance<TItem> }): readonly string[];
-  /** Gives the id of a new Item that a Command makes, such as the right part of a split. A random UUID without it. */
+  /**
+   * Gives the id of a new Item that a Command makes, such as the right part of a split, and of every Transaction. A
+   * random UUID without it. `context.source` is there only for an Item, so check `context.kind` first.
+   */
   createId?(context: CreateIdContext<TItem>): string;
   /** The texts that screen readers announce while keys edit Items, in place of the ones of `defaultMessages`. */
   messages?: Partial<Messages<TItem>> | undefined;
@@ -163,7 +168,7 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
    * Ends the Gesture and makes its change, in one Transaction. Returns it, or `null` when nothing changed.
    * It writes the Items itself: a `move` Command of the app is not run for it.
    */
-  commitGesture(): Transaction<TItem> | null;
+  commitGesture(meta?: TransactionMeta): Transaction<TItem> | null;
   getItem(id: string): TItem | undefined;
   /** What may happen to an Item, from all the levels of options. Throws for an Item that does not exist. */
   getItemOptions(id: string): ItemOptions;
@@ -175,7 +180,7 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
    * The only way to change Items and Tracks. Returns the committed Transaction, or `null` when nothing changed.
    * A call inside `write` joins the running Transaction and returns `null`.
    */
-  transact(write: (tx: TransactionWriter<TItem>) => void): Transaction<TItem> | null;
+  transact(write: (tx: TransactionWriter<TItem>) => void, meta?: TransactionMeta): Transaction<TItem> | null;
   /** Listens to an event. Returns the function that stops listening. */
   on<TName extends keyof TimelineEvents>(
     event: TName,
@@ -427,7 +432,11 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   }
 
   /** Makes a change in one Transaction, or none when it changes nothing. It has been through the Constraints already. */
-  function makeChange(change: GestureChange, group: readonly TItem[]): Transaction<TItem> | null {
+  function makeChange(
+    change: GestureChange,
+    group: readonly TItem[],
+    meta?: TransactionMeta,
+  ): Transaction<TItem> | null {
     if (change.delta === 0 && (change.kind !== 'move' || change.trackDelta === 0)) {
       return null;
     }
@@ -438,7 +447,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
           changed(visibleTracks.get(), item, changeFor(item, change)) as Partial<Omit<TItem, 'id'>>,
         );
       }
-    });
+    }, meta);
   }
 
   function changeGesture(change: GestureChange | null): void {
@@ -640,6 +649,8 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const formatTime = (at: number): string => timeModel.format(Math.trunc(at));
 
   let draft: Draft<TItem> | null = null;
+  // The Command that runs, for the source and the name of its Transactions.
+  let activeCall: { source: TransactionSource; command: string } | null = null;
 
   const reportedItems = createReported<ReadonlyMap<string, TItem>>();
   const reportedTracks = createReported<ReadonlyMap<string, AnyTrack>>();
@@ -904,7 +915,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
 
   const timeline: TimelineInstance<TItem> = {
     state: { items, tracks, visibleTracks, selection, focus, gesture, grab, previews, time, playing },
-    transact(write) {
+    transact(write, meta = {}) {
       if (draft) {
         write(draft.writer);
         return null;
@@ -922,7 +933,15 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       if (!result) {
         return null;
       }
-      const { items: nextItems, tracks: nextTracks, transaction } = result;
+      const { items: nextItems, tracks: nextTracks } = result;
+      const command = meta.command ?? activeCall?.command;
+      const transaction: Transaction<TItem> = {
+        id: options.createId ? options.createId({ kind: 'transaction' }) : randomId(),
+        source: meta.source ?? activeCall?.source ?? 'api',
+        ...(command !== undefined && { command }),
+        ...(meta.meta !== undefined && { meta: meta.meta }),
+        ...result.transaction,
+      };
       const itemsChanged = nextItems !== baseItems;
       const tracksChanged = nextTracks !== baseTracks;
       if (itemsChanged && options.items !== undefined) {
@@ -943,13 +962,20 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
           tracks.set(nextTracks);
         }
       });
-      if (itemsChanged) {
-        callSafely(() => options.onItemsChange?.([...nextItems.values()], transaction));
+      // Outside the Command that runs, so a Transaction of the app in a callback is not labeled as one of its own.
+      const call = activeCall;
+      activeCall = null;
+      try {
+        if (itemsChanged) {
+          callSafely(() => options.onItemsChange?.([...nextItems.values()], transaction));
+        }
+        if (tracksChanged) {
+          callSafely(() => options.onTracksChange?.([...nextTracks.values()], transaction));
+        }
+        emitter.emit('transaction', transaction);
+      } finally {
+        activeCall = call;
       }
-      if (tracksChanged) {
-        callSafely(() => options.onTracksChange?.([...nextTracks.values()], transaction));
-      }
-      emitter.emit('transaction', transaction);
       return transaction;
     },
     setOptions(next) {
@@ -1010,7 +1036,14 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       if (!def) {
         throw new TimelinedError('unknown-command', `The Command "${call.command}" is not registered.`);
       }
-      return def.run({ timeline, view }, call.args) !== false;
+      const outer = activeCall;
+      // The outer Command names the Transactions of the Commands it runs.
+      activeCall ??= { source: view ? 'user' : 'api', command: call.command };
+      try {
+        return def.run({ timeline, view }, call.args) !== false;
+      } finally {
+        activeCall = outer;
+      }
     },
     // The cast: built by name from the registry, which the type of each function follows.
     commands: Object.fromEntries(
@@ -1023,7 +1056,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         changeGesture(change);
       });
     },
-    commitGesture() {
+    commitGesture(meta) {
       const current = gesture.get();
       if (!current) {
         return null;
@@ -1035,6 +1068,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         transaction = makeChange(
           current,
           current.ids.flatMap(id => all.get(id) ?? []),
+          meta,
         );
       });
       return transaction;
