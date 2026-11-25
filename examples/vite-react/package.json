@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@timelined/history": "workspace:*",
     "@timelined/react": "workspace:*",
     "react": "catalog:react",
     "react-dom": "catalog:react"

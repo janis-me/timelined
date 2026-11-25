@@ -265,6 +265,9 @@ importers:
 
   examples/vite-react:
     dependencies:
+      '@timelined/history':
+        specifier: workspace:*
+        version: link:../../packages/history
       '@timelined/react':
         specifier: workspace:*
         version: link:../../packages/react
@@ -331,6 +334,25 @@ importers:
       playwright:
         specifier: catalog:testing
         version: 1.65.1
+      tsdown:
+        specifier: catalog:tooling
+        version: 0.23.7(oxc-resolver@11.24.2)(typescript@7.0.2)
+      typescript:
+        specifier: catalog:typescript
+        version: 7.0.2
+      vitest:
+        specifier: catalog:testing
+        version: 5.1.1(@types/node@26.6.6)(@vitest/browser-playwright@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/history:
+    dependencies:
+      '@timelined/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@timelined/typescript-config':
+        specifier: workspace:*
+        version: link:../tsconfig
       tsdown:
         specifier: catalog:tooling
         version: 0.23.7(oxc-resolver@11.24.2)(typescript@7.0.2)

@@ -233,6 +233,8 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
    * A call inside `write` joins the running Transaction and returns `null`.
    */
   transact(write: (tx: TransactionWriter<TItem>) => void, meta?: TransactionMeta): Transaction<TItem> | null;
+  /** Whether a Transaction is running, so that a `transact` now would join it. */
+  isTransacting(): boolean;
   /**
    * Makes the changes of a diff from outside in one Transaction, such as the inverted diff of an undo or a change of a
    * collaborator. An update writes only the fields that it changed onto the record as it is now, so a change made in
@@ -1178,6 +1180,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       time,
       playing,
       config: config as unknown as Readable<TimelineConfig>,
+    },
+    isTransacting() {
+      return draft !== null;
     },
     transact(write, meta = {}) {
       if (draft) {

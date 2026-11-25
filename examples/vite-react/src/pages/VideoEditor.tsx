@@ -1,3 +1,4 @@
+import { history } from '@timelined/history';
 import {
   type AnyItem,
   type AnyTrack,
@@ -5,12 +6,14 @@ import {
   durationConstraint,
   frames,
   overwrite,
+  type Plugin,
   Timeline,
   useCreateTimeline,
   useCreateView,
   usePlaying,
   useSelection,
   useTimeline,
+  useValue,
 } from '@timelined/react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { TryThis } from '../TryThis';
@@ -86,8 +89,14 @@ const constraints = (defaults: readonly Constraint[]): Constraint[] => [
   notBeforeStart,
 ];
 
+/** Made once for the page: a new Plugin object would be a new history, with an empty stack. */
+const undo = history();
+
+const plugins = (defaults: readonly Plugin[]): Plugin[] => [...defaults, undo];
+
 function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap: boolean) => void }): ReactNode {
   const timeline = useTimeline();
+  const { canUndo, canRedo } = useValue(undo.state);
   const [overwriting, setOverwriting] = useState(false);
   // A clip that is dropped on others cuts them, as the overwrite of an editor does.
   useEffect(() => (overwriting ? timeline.beforeCommit(overwrite()) : undefined), [timeline, overwriting]);
@@ -108,6 +117,12 @@ function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap:
         {playing ? 'Pause' : 'Play'}
       </button>
       <Timeline.Time />
+      <button type="button" disabled={!canUndo} onClick={() => undo.undo()}>
+        Undo
+      </button>
+      <button type="button" disabled={!canRedo} onClick={() => undo.redo()}>
+        Redo
+      </button>
       <button type="button" onClick={addTitle}>
         Add title
       </button>
@@ -137,6 +152,7 @@ export function VideoEditor(): ReactNode {
     defaultTracks: tracks,
     constraints,
     itemTypes,
+    plugins,
   });
   const [snap, setSnap] = useState(true);
   // 2 px per frame at first, and at most 40 px per frame.
@@ -151,6 +167,7 @@ export function VideoEditor(): ReactNode {
           'Drag the edge of a clip to trim it.',
           'Select a clip, click the Ruler and press S to split.',
           'Turn on Overwrite and drop a clip on another: the covered part is cut.',
+          'Undo with Cmd or Ctrl and Z, redo with Shift added.',
         ]}
       />
       <Timeline.Provider timeline={timeline}>
