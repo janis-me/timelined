@@ -1,4 +1,5 @@
 import type { PartialItemOptions } from './item-options';
+import type { OrderKey } from './order';
 
 /** The loose base type of an Item. A Span has a `duration`, a Point does not. */
 export interface AnyItem {
@@ -21,6 +22,13 @@ export interface AnyTrack {
   parentId?: string;
   /** A collapsed Track hides every Track below it. */
   collapsed?: boolean;
+  /**
+   * Where the Track is among its siblings. The Timeline gives one to a Track that it adds without one, or that moves to
+   * another parent, so the place of a Track survives an undo or a copy of the document. Tracks without one come after
+   * those with one, in the order of the records: an undo puts such a Track back last. So the Timeline gives no key to a
+   * Track among siblings without one, as it would put the Track above them.
+   */
+  order?: OrderKey;
   /** What may happen to the Items on this Track and the Tracks below it, unless one of those says otherwise. */
   itemOptions?: PartialItemOptions;
 }

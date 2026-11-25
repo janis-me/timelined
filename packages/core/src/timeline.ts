@@ -24,6 +24,7 @@ import {
   type PartialItemOptions,
   resolveItemOptions,
 } from './item-options';
+import { byOrder, checkTrackOrder, type OrderKey, orderAfter } from './order';
 import { configKeys, type ListOption, type Plugin, pluginList, resolveConfig, type TimelineConfig } from './plugins';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
@@ -350,7 +351,7 @@ function toVisibleTracks(tracks: ReadonlyMap<string, AnyTrack>): VisibleTrack[] 
   }
   const visibleTracks: VisibleTrack[] = [];
   const add = (parentId: string | undefined, level: number): void => {
-    for (const track of children.get(parentId) ?? []) {
+    for (const track of byOrder(children.get(parentId) ?? [])) {
       visibleTracks.push({ trackId: track.id, level });
       if (!track.collapsed) {
         add(track.id, level + 1);
@@ -359,6 +360,19 @@ function toVisibleTracks(tracks: ReadonlyMap<string, AnyTrack>): VisibleTrack[] 
   };
   add(undefined, 1);
   return visibleTracks;
+}
+
+/** The Tracks, each without a key with one after the highest key so far among its siblings. */
+function withOrder(tracks: readonly AnyTrack[]): AnyTrack[] {
+  const highest = new Map<string | undefined, OrderKey>();
+  return tracks.map(track => {
+    const last = highest.get(track.parentId);
+    const order = track.order ?? orderAfter([last]);
+    if (last === undefined || order > last) {
+      highest.set(track.parentId, order);
+    }
+    return track.order === undefined ? { ...track, order } : track;
+  });
 }
 
 function byId<TRecord extends { id: string }>(records: readonly TRecord[]): ReadonlyMap<string, TRecord> {
@@ -371,7 +385,8 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   let options = initialOptions;
   (options.items ?? options.defaultItems ?? []).forEach(checkItem);
   const items = atom(byId(options.items ?? options.defaultItems ?? []));
-  const tracks = atom(byId(options.tracks ?? options.defaultTracks ?? []));
+  (options.tracks ?? options.defaultTracks ?? []).forEach(checkTrackOrder);
+  const tracks = atom(byId(options.tracks ?? withOrder(options.defaultTracks ?? [])));
   const timeModel = options.timeModel ?? milliseconds();
   const clock = options.clock ?? createClock();
   const { time, playing, now } = followClock(clock, timeModel);
@@ -1264,6 +1279,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       // Only a new array: an adapter passes the same one again after every render.
       if (next.items !== options.items) {
         next.items?.forEach(checkItem);
+      }
+      if (next.tracks !== options.tracks) {
+        next.tracks?.forEach(checkTrackOrder);
       }
       const previous = options;
       const changesConfig = configKeys.some(key => key in next && next[key] !== options[key]);

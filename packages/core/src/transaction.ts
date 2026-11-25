@@ -1,5 +1,6 @@
 import { checkItem } from './check';
 import { TimelinedError } from './errors';
+import { checkTrackOrder, type OrderKey, orderAfter } from './order';
 import type { AnyItem, AnyTrack } from './records';
 
 /** The changes to one kind of record. A record that ends up as it started is in none of the three. */
@@ -212,6 +213,15 @@ export function createDraft<TItem extends AnyItem>(
   const tracks = createRecords(baseTracks, 'Track');
   let aborted = false;
 
+  // A key after the last of the siblings, so the Track keeps its place through an undo. A sibling without a key sorts
+  // after every key, so a key would put the Track above it: then the Track goes without one, last as it came.
+  function orderLast(parentId: string | undefined, id: string): OrderKey | undefined {
+    const keys = [...tracks.next.values()]
+      .filter(track => track.parentId === parentId && track.id !== id)
+      .map(track => track.order);
+    return keys.includes(undefined) ? undefined : orderAfter(keys);
+  }
+
   // A record that points at a removed Track is removed too. It runs last, so the writer can move records away first.
   function cascade(): void {
     const removed = new Set([...tracks.removedIds].filter(id => !tracks.next.has(id)));
@@ -251,9 +261,28 @@ export function createDraft<TItem extends AnyItem>(
         items.put(record);
       },
       removeItem: id => items.remove(id),
-      addTrack: record => tracks.add(record),
-      updateTrack: (id, patch) => tracks.update(id, patch),
-      putTrack: record => tracks.put(record),
+      addTrack: record => {
+        checkTrackOrder(record);
+        const order = record.order ?? orderLast(record.parentId, record.id);
+        tracks.add(order === undefined ? record : { ...record, order });
+      },
+      updateTrack: (id, patch) => {
+        checkTrackOrder(patch);
+        const current = tracks.next.get(id);
+        // A Track that moves to another parent goes after its new siblings, unless the patch says where.
+        const moves = current && Object.hasOwn(patch, 'parentId') && patch.parentId !== current.parentId;
+        if (!moves || Object.hasOwn(patch, 'order')) {
+          tracks.update(id, patch);
+          return;
+        }
+        const { order: _old, ...moved } = { ...current, ...patch };
+        const order = orderLast(moved.parentId, id);
+        tracks.put(order === undefined ? moved : { ...moved, order });
+      },
+      putTrack: record => {
+        checkTrackOrder(record);
+        tracks.put(record);
+      },
       removeTrack: id => tracks.remove(id),
       abort: () => {
         aborted = true;

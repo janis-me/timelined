@@ -1,12 +1,13 @@
-import { type AnyItem, type AnyTrack, createTimeline, type Transaction } from '@timelined/core';
+import { type AnyItem, type AnyTrack, createTimeline, orderBetween, type Transaction } from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
 
 const a = { id: 'a', start: 0, duration: 1000 };
 const b = { id: 'b', start: 2000, duration: 1000 };
 const moved = { id: 'a', start: 500, duration: 1000 };
 
-const video = { id: 'video' };
-const audio = { id: 'audio' };
+// With order keys, so the Timeline does not give them new ones and they stay the same objects.
+const video = { id: 'video', order: orderBetween() };
+const audio = { id: 'audio', order: orderBetween(video.order) };
 
 describe('controlled Items', () => {
   it('stay as they are after a Transaction', () => {
@@ -221,7 +222,7 @@ describe('controlled Tracks', () => {
   it('are reported with an earlier Transaction that the owner did not answer yet', () => {
     const onTracksChange = vi.fn<(tracks: AnyTrack[], transaction: Transaction) => void>();
     const timeline = createTimeline<AnyItem>({ tracks: [video], onTracksChange });
-    const titles = { id: 'titles' };
+    const titles = { id: 'titles', order: orderBetween(audio.order) };
 
     timeline.transact(tx => tx.addTrack(audio));
     timeline.transact(tx => tx.addTrack(titles));
