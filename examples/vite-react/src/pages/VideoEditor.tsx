@@ -72,6 +72,9 @@ const splitOnFrames: Constraint = {
   apply: proposal => (proposal.kind === 'split' ? { ...proposal, at: Math.floor(proposal.at) } : proposal),
 };
 
+/** Titles and audio stay on their own Tracks. */
+const itemTypes = { title: { options: { trackChangeable: false } }, audio: { options: { trackChangeable: false } } };
+
 /** Every clip stays at least half a second long, in place of the default of one frame. */
 const constraints = (defaults: readonly Constraint[]): Constraint[] => [
   // First, so the minimum duration is checked at the frame where the cut is.
@@ -156,6 +159,7 @@ export function VideoEditor(): ReactNode {
     defaultItems: items,
     defaultTracks: tracks,
     constraints,
+    itemTypes,
   });
   // 2 px per frame at first, and at most 40 px per frame.
   const view = useCreateView(timeline, { defaultViewport: { zoom: 2 }, minZoom: 0.2, maxZoom: 40 });
@@ -170,7 +174,7 @@ export function VideoEditor(): ReactNode {
         or right arrow key nudges the selected clips by a frame, and by ten frames with Shift. Alt+Enter or F2 grabs
         them: then [ and ] pick the start or the end, \ the whole clip, the arrow keys move it, Enter drops it and
         Escape puts it back. S splits the selected clips at the playhead, unless a part would be shorter than half a
-        second.
+        second. Titles and audio cannot leave their Tracks.
       </p>
       <Timeline.Provider timeline={timeline}>
         <Transport view={view} />

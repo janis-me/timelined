@@ -12,6 +12,8 @@ export type { TimelinedErrorCode } from './errors';
 export { TimelinedError } from './errors';
 export type { CreateIdContext } from './ids';
 export type { Target, ViewInput } from './input';
+export type { ItemOptions, ItemPatch, ItemTypeDef, PartialItemOptions } from './item-options';
+export { defaultItemOptions } from './item-options';
 export type { Readable } from './reactive';
 export type {
   AnyItem,

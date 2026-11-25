@@ -24,6 +24,14 @@ describe('Timeline.ResizeHandle', () => {
     expect(handles(container)).toEqual([]);
   });
 
+  it('renders nothing for an edge that the options of the Item do not let a resize move', async () => {
+    const container = await render(
+      <Clips items={[{ id: 'a', start: 0, duration: 1000, options: { resizable: 'end' } }]} />,
+    );
+
+    expect(handles(container).map(handle => handle.dataset.edge)).toEqual(['end']);
+  });
+
   it('is hidden from assistive technology: the resize Command is the way without a pointer', async () => {
     const container = await render(<Clips items={[{ id: 'a', start: 0, duration: 1000 }]} />);
 

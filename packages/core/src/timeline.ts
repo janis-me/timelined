@@ -10,6 +10,13 @@ import { createEmitter } from './emitter';
 import { TimelinedError } from './errors';
 import { neighbourOf } from './focus';
 import { type CreateIdContext, randomId } from './ids';
+import {
+  type ItemOptions,
+  type ItemTypeDef,
+  itemTypeOf,
+  type PartialItemOptions,
+  resolveItemOptions,
+} from './item-options';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
 import type {
@@ -81,6 +88,10 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
     | readonly SnapSource<TItem>[]
     | ((defaults: readonly SnapSource<TItem>[]) => readonly SnapSource<TItem>[])
     | undefined;
+  /** What may happen to every Item, unless its Track, its type or the Item itself says otherwise. */
+  itemOptions?: PartialItemOptions | undefined;
+  /** What the Items of each type share, by the name in `item.type`. An Item without a type has the type "default". */
+  itemTypes?: Readonly<Record<string, ItemTypeDef<TItem>>> | undefined;
   /** Gives the id of a new Item that a Command makes, such as the right part of a split. A random UUID without it. */
   createId?(context: CreateIdContext<TItem>): string;
   /** The texts that screen readers announce while keys edit Items, in place of the ones of `defaultMessages`. */
@@ -148,6 +159,8 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
    */
   commitGesture(): Transaction<TItem> | null;
   getItem(id: string): TItem | undefined;
+  /** What may happen to an Item, from all the levels of options. Throws for an Item that does not exist. */
+  getItemOptions(id: string): ItemOptions;
   /** The Items of a Track that overlap a range of times, in time order. `undefined` asks for the Items without a Track. */
   queryRange(trackId: string | undefined, start: number, end: number): TItem[];
   /** Sets the given options and keeps the others. An option set to `undefined` is no longer given. */
@@ -264,7 +277,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     return new Map(
       (current?.ids ?? []).flatMap(id => {
         const item = all.get(id);
-        return item && current ? [[id, { ...item, ...changed(visibleTracks.get(), item, current) }]] : [];
+        return item && current
+          ? [[id, { ...item, ...changed(visibleTracks.get(), item, changeFor(item, current)) }]]
+          : [];
       }),
     );
   });
@@ -301,10 +316,65 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     return selection.get().ids.flatMap(id => items.get().get(id) ?? []);
   }
 
-  /** The selected Items that a change is about: for a resize, the ones that have a duration. */
+  // Item records are immutable, so the options of one stay the same until the Tracks or the options change.
+  let optionsCache: {
+    tracks: ReadonlyMap<string, AnyTrack>;
+    itemOptions: PartialItemOptions | undefined;
+    itemTypes: TimelineOptions<TItem>['itemTypes'];
+    byItem: WeakMap<TItem, ItemOptions>;
+  } | null = null;
+
+  function optionsOf(item: TItem): ItemOptions {
+    const { itemOptions, itemTypes } = options;
+    if (
+      optionsCache?.tracks !== tracks.get() ||
+      optionsCache.itemOptions !== itemOptions ||
+      optionsCache.itemTypes !== itemTypes
+    ) {
+      optionsCache = { tracks: tracks.get(), itemOptions, itemTypes, byItem: new WeakMap() };
+    }
+    let resolved = optionsCache.byItem.get(item);
+    if (!resolved) {
+      resolved = resolveItemOptions(item, optionsCache.tracks, itemOptions, itemTypes);
+      optionsCache.byItem.set(item, resolved);
+    }
+    return resolved;
+  }
+
+  /**
+   * Whether the options of an Item allow a change, and for a resize, whether it has a duration. An Item that is not
+   * selectable takes no change, also when it was selected before its options said so.
+   */
+  function canChange(item: TItem, change: GestureChange): boolean {
+    const { selectable: canSelect, movable, resizable } = optionsOf(item);
+    if (!canSelect) {
+      return false;
+    }
+    if (change.kind === 'move') {
+      return movable;
+    }
+    return item.duration !== undefined && (resizable === 'both' || resizable === change.edge);
+  }
+
+  /** The change for one Item of a group: an Item that may not change its Track moves in time only. */
+  function changeFor(item: TItem, change: GestureChange): GestureChange {
+    return change.kind === 'move' && change.trackDelta !== 0 && !optionsOf(item).trackChangeable
+      ? { ...change, trackDelta: 0 }
+      : change;
+  }
+
+  /** The ids without the Items whose options keep them out of the Selection. */
+  function selectable(ids: readonly string[]): string[] {
+    const all = items.get();
+    return ids.filter(id => {
+      const item = all.get(id);
+      return item === undefined || optionsOf(item).selectable;
+    });
+  }
+
+  /** The selected Items that a change is about: the ones that the change can be made to. */
   function groupFor(change: GestureChange): TItem[] {
-    const selected = selectedItems();
-    return change.kind === 'resize' ? selected.filter(item => item.duration !== undefined) : selected;
+    return selectedItems().filter(item => canChange(item, change));
   }
 
   /** Makes a change in one Transaction, or none when it changes nothing. It has been through the Constraints already. */
@@ -314,7 +384,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
     return timeline.transact(tx => {
       for (const item of group) {
-        tx.updateItem(item.id, changed(visibleTracks.get(), item, change) as Partial<Omit<TItem, 'id'>>);
+        tx.updateItem(
+          item.id,
+          changed(visibleTracks.get(), item, changeFor(item, change)) as Partial<Omit<TItem, 'id'>>,
+        );
       }
     });
   }
@@ -480,8 +553,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       for (const item of group) {
         const end = item.start + (item.duration ?? 0);
         const id = options.createId ? options.createId({ kind: 'item', source: item }) : randomId();
-        tx.updateItem(item.id, { duration: at - item.start } as Partial<Omit<TItem, 'id'>>);
-        tx.addItem({ ...item, id, start: at, duration: end - at });
+        const [left, right] = itemTypeOf(item, options.itemTypes)?.onSplit?.(item, at) ?? [{}, {}];
+        tx.updateItem(item.id, { ...left, duration: at - item.start } as Partial<Omit<TItem, 'id'>>);
+        tx.addItem({ ...item, ...right, id, start: at, duration: end - at });
       }
     });
   }
@@ -498,11 +572,15 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   /** The change after the Constraints, for the selected Items. `null` when one of them rejected it. */
   function constrainedChange(change: GestureChange, group: readonly TItem[]): GestureChange | null {
     const next = constrained(constraintList(), { ...change, items: group }, { timeline });
-    // A group moves to other Tracks only when every Item has one to go to, also without the Track rule.
+    // The Items that change Track do so only when each of them has one to go to, also without the Track rule.
     if (
       next?.kind === 'move' &&
       next.trackDelta !== 0 &&
-      limitedTrackDelta(visibleTracks.get(), group, next.trackDelta) !== next.trackDelta
+      limitedTrackDelta(
+        visibleTracks.get(),
+        group.filter(item => optionsOf(item).trackChangeable),
+        next.trackDelta,
+      ) !== next.trackDelta
     ) {
       return { ...next, trackDelta: 0 };
     }
@@ -520,7 +598,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const baseline: { [TName in keyof BaselineCommands]: CommandDef<BaselineCommands[TName], TItem> } = {
     select: {
       run(_, { ids }) {
-        setSelection({ kind: 'item', ids: [...ids] });
+        setSelection({ kind: 'item', ids: selectable(ids) });
       },
     },
     clearSelection: {
@@ -530,14 +608,14 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     },
     selectAll: {
       run() {
-        setSelection({ kind: 'item', ids: [...items.get().keys()] });
+        setSelection({ kind: 'item', ids: selectable([...items.get().keys()]) });
       },
     },
     toggleSelection: {
       run() {
         const id = focus.get()?.id;
         const { ids } = selection.get();
-        if (id === undefined) {
+        if (id === undefined || selectable([id]).length === 0) {
           return false;
         }
         setSelection({ kind: 'item', ids: ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id] });
@@ -546,9 +624,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     },
     remove: {
       run() {
-        const { ids } = selection.get();
+        const removable = selectedItems().filter(item => optionsOf(item).removable && optionsOf(item).selectable);
         timeline.transact(tx => {
-          for (const id of ids) {
+          for (const { id } of removable) {
             tx.removeItem(id);
           }
         });
@@ -568,12 +646,12 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         const focused = focus.get()?.id;
         const { ids } = selection.get();
         // The grab is about the Item with the Focus, as a drag is about the Item under the pointer.
-        const grabbed = focused !== undefined && !ids.includes(focused) ? [focused] : ids;
+        const grabbed = selectable(focused !== undefined && !ids.includes(focused) ? [focused] : ids);
         const all = items.get();
-        // A resize is about Items with a duration. Nothing changes, not even the Selection, when there is none.
+        // Nothing changes, not even the Selection, when no grabbed Item can take the change.
         const canGrab = grabbed.some(id => {
           const item = all.get(id);
-          return item !== undefined && (part === 'item' || item.duration !== undefined);
+          return item !== undefined && canChange(item, change);
         });
         if (!canGrab) {
           return false;
@@ -679,7 +757,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         checkFinite('The time of a split', at);
         const inside = (cut: number) => (item: TItem) =>
           item.duration !== undefined && item.start < cut && cut < item.start + item.duration;
-        const group = selectedItems().filter(inside(at));
+        const group = selectedItems().filter(
+          item => inside(at)(item) && optionsOf(item).splittable && optionsOf(item).selectable,
+        );
         if (group.length === 0) {
           return false;
         }
@@ -726,7 +806,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
           batch(() => {
             setFocus(next.id);
             if (select) {
-              setSelection({ kind: 'item', ids: [next.id] });
+              setSelection({ kind: 'item', ids: selectable([next.id]) });
             }
           });
         }
@@ -882,6 +962,13 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       return transaction;
     },
     getItem: id => items.get().get(id),
+    getItemOptions(id) {
+      const item = items.get().get(id);
+      if (!item) {
+        throw new TimelinedError('unknown-item', `The Item "${id}" does not exist.`);
+      }
+      return optionsOf(item);
+    },
   };
   return timeline;
 }

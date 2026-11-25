@@ -265,17 +265,20 @@ export interface ResizeHandleProps extends DivProps {
 }
 
 /**
- * The element at the start or the end of an Item that a drag resizes it with. Nothing for a Point, which has no edges.
+ * The element at the start or the end of an Item that a drag resizes it with. Nothing for a Point, which has no edges,
+ * and nothing for an edge that the options of the Item keep from moving.
  * A pointer is its only user: the `resize` Command is the way for keys and assistive technology.
  */
 export function ResizeHandle({ edge, ...divProps }: ResizeHandleProps): ReactNode {
-  const { dom } = useViewContext('ResizeHandle');
+  const { view, dom } = useViewContext('ResizeHandle');
   const item = use(ItemContext);
   if (!item) {
     throw new Error('<Timeline.ResizeHandle> must be rendered inside a <Timeline.Item>.');
   }
   const ref = useCallback((element: HTMLDivElement) => dom.resizeHandle(edge, element), [dom, edge]);
-  if (item.duration === undefined) {
+  // A render can still have an Item that a Transaction removed a moment ago.
+  const resizable = view.timeline.getItem(item.id) ? view.timeline.getItemOptions(item.id).resizable : 'none';
+  if (item.duration === undefined || (resizable !== 'both' && resizable !== edge)) {
     return null;
   }
   return <div aria-hidden="true" {...divProps} data-timelined="resize-handle" data-edge={edge} ref={ref} />;

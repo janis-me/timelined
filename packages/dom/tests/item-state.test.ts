@@ -22,6 +22,14 @@ describe('the element of an Item', () => {
     expect(b.hasAttribute('data-selected')).toBe(true);
   });
 
+  it('has no aria-selected while the options of the Item do not let it be selected', () => {
+    const { timeline, a } = mountRegistered();
+
+    timeline.transact(tx => tx.updateItem('a', { options: { selectable: false } }));
+
+    expect(a.hasAttribute('aria-selected')).toBe(false);
+  });
+
   it('is written when it registers while the root is active', () => {
     const { timeline, dom, root, a } = mount();
     dom.root(root);
