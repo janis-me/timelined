@@ -119,19 +119,10 @@ function hookOf<TItem extends AnyItem>(plugin: Plugin<TItem>): BeforeCommitHook<
 }
 
 /** The options of a Timeline that its config is made from. */
-export const configKeys = [
-  'plugins',
-  'commands',
-  'bindings',
-  'constraints',
-  'snapSources',
-  'itemTypes',
-  'itemOptions',
-] as const;
+export const configKeys = ['plugins', 'bindings', 'constraints', 'snapSources', 'itemTypes', 'itemOptions'] as const;
 
 /** What the options of a Timeline add to the Plugins. */
 export interface ConfigOptions<TItem extends AnyItem> {
-  commands?: Partial<CommandDefs<TItem>> | undefined;
   bindings?: ListOption<Binding>;
   constraints?: ListOption<Constraint<TItem>>;
   snapSources?: ListOption<SnapSource<TItem>>;
@@ -157,7 +148,7 @@ export function resolveConfig<TItem extends AnyItem>(
   }
   return {
     plugins,
-    commands: Object.assign({}, ...plugins.map(plugin => plugin.commands), options.commands),
+    commands: Object.assign({}, ...plugins.map(plugin => plugin.commands)),
     bindings: fromOption(
       options.bindings,
       plugins.flatMap(plugin => plugin.bindings ?? []),

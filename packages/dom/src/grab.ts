@@ -9,7 +9,7 @@ export function cancelGrabOnLeave(root: HTMLElement, view: View): Cleanup {
   const { timeline } = view;
   const page = root.ownerDocument;
   const cancel = (): void => {
-    if (timeline.state.grab.get()) {
+    if (timeline.state.grab.get() && 'cancel' in timeline.commands) {
       timeline.commands.cancel();
     }
   };

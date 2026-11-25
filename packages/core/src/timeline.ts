@@ -73,26 +73,22 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
   onTracksChange?(tracks: AnyTrack[], transaction: Transaction<TItem>): void;
   defaultSelection?: Selection | undefined;
   /**
-   * The Commands of the app, by name. One with the name of a Command of the core replaces it.
-   * Read once, when the Timeline is created.
-   */
-  commands?: Partial<CommandDefs<TItem>> | undefined;
-  /**
-   * The keys and their Commands. A list replaces `defaultBindings`. A function gets them and returns the list to use,
-   * which is the way to add to them. When two Bindings have the same key, the later one runs.
+   * The keys and their Commands. A list replaces the Bindings of the Plugins. A function gets them and returns the list
+   * to use, which is the way to add to them. When two Bindings have the same key, the later one runs.
    */
   bindings?: readonly Binding[] | ((defaults: readonly Binding[]) => readonly Binding[]) | undefined;
   /**
-   * The rules for every move of a group of Items. A list replaces `defaultConstraints`. A function gets them and returns
-   * the list to use, which is the way to add to them or to replace one by its key. They run in order.
+   * The rules for every move of a group of Items. A list replaces the Constraints of the Plugins. A function gets them
+   * and returns the list to use, which is the way to add to them or to replace one by its key. They run in order.
    */
   constraints?:
     | readonly Constraint<TItem>[]
     | ((defaults: readonly Constraint<TItem>[]) => readonly Constraint<TItem>[])
     | undefined;
   /**
-   * What a drag snaps to. A list replaces `defaultSnapSources`. A function gets them and returns the list to use, which
-   * is the way to add to them or to remove one by its key. Whether a View snaps, and from how far, are options of the View.
+   * What a drag snaps to. A list replaces the snap sources of the Plugins. A function gets them and returns the list to
+   * use, which is the way to add to them or to remove one by its key. Whether a View snaps, and from how far, are options
+   * of the View.
    */
   snapSources?:
     | readonly SnapSource<TItem>[]
@@ -886,6 +882,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     },
     grab: {
       run(_, { part = 'item' }) {
+        // A grab moves or resizes as the Commands of the same name do: without them, as without editing, none.
+        if (!((part === 'item' ? 'move' : 'resize') in timeline.commands)) {
+          return false;
+        }
         const change: GestureChange =
           part === 'item' ? { kind: 'move', delta: 0, trackDelta: 0 } : { kind: 'resize', edge: part, delta: 0 };
         const focused = focus.get()?.id;
@@ -1057,9 +1057,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         if (next) {
           batch(() => {
             setFocus(next.id);
-            if (extend) {
+            // The Selection changes only with the selection Plugin, which has these Commands.
+            if (extend && 'selectRange' in timeline.commands) {
               timeline.commands.selectRange({ to: next.id });
-            } else if (select) {
+            } else if (select && !extend && 'select' in timeline.commands) {
               selectOnly([next.id]);
             }
           });
@@ -1094,7 +1095,8 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       bindings: editingBindings,
       constraints: defaultConstraints as unknown as readonly Constraint<TItem>[],
     },
-    { name: 'grab', commands: pick('grab', 'grabStep', 'drop'), bindings: grabBindings },
+    // `cancel` in both, so Escape ends a grab and a drag with either of them.
+    { name: 'grab', commands: pick('grab', 'grabStep', 'drop', 'cancel'), bindings: grabBindings },
     { name: 'playback', commands: pick('seek', 'play', 'pause', 'togglePlay'), bindings: playbackBindings },
     { name: 'snapping', snapSources: defaultSnapSources as unknown as readonly SnapSource<TItem>[] },
   ];
@@ -1105,9 +1107,21 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     options,
     added: [],
   });
+  // The last config, kept while its Plugins and its options are the same objects, as when a component passes a new
+  // `plugins` function with the same Plugins in every render.
+  let lastConfig: { config: TimelineConfig<TItem>; options: TimelineOptions<TItem> } | null = null;
   const config = computed(() => {
     const { options: current, added } = configInputs.get();
-    return resolveConfig(pluginList(defaultPlugins, current.plugins, added), current);
+    const plugins = pluginList(defaultPlugins, current.plugins, added);
+    const same =
+      lastConfig !== null &&
+      plugins.length === lastConfig.config.plugins.length &&
+      plugins.every((plugin, index) => plugin === lastConfig?.config.plugins[index]) &&
+      configKeys.every(key => key === 'plugins' || current[key] === lastConfig?.options[key]);
+    if (!(same && lastConfig)) {
+      lastConfig = { config: resolveConfig(plugins, current), options: current };
+    }
+    return lastConfig.config;
   });
 
   /** Changes what the config is made from, after a check of the list of Plugins, so a mistake changes nothing. */
@@ -1248,12 +1262,12 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       }
       const previous = options;
       const changesConfig = configKeys.some(key => key in next && next[key] !== options[key]);
+      const merged = { ...options, ...next };
       if (changesConfig) {
-        setConfigInputs({ ...configInputs.get(), options: { ...options, ...next } });
+        setConfigInputs({ ...configInputs.get(), options: merged });
       }
-      options = { ...options, ...next };
+      options = merged;
       if (changesConfig) {
-        configInputs.set({ ...configInputs.get(), options });
         syncSetups();
       }
       // Passing records, changed or not, is the answer of the owner to what it was told.

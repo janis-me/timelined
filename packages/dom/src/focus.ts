@@ -53,7 +53,9 @@ export function createFocusFollower(view: View, registry: Registry): FocusFollow
             const id = registry.itemIds.get(element);
             // The Item can be gone while its element is still on the page for a moment.
             if (id !== undefined && timeline.getItem(id)) {
-              timeline.commands.focus({ id });
+              if ('focus' in timeline.commands) {
+                timeline.commands.focus({ id });
+              }
               return;
             }
           }

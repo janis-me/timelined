@@ -79,8 +79,8 @@ export interface BaselineCommands {
 }
 
 /**
- * The argument of every Command, by name. An app or a Plugin adds its own with declaration merging,
- * and registers it with the `commands` option:
+ * The argument of every Command, by name. An app or a Plugin adds its own with declaration merging, and gives its
+ * definition in the `commands` of a Plugin:
  *
  * ```ts
  * declare module '@timelined/core' {
