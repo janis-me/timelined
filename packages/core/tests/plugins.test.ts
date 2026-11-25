@@ -96,10 +96,17 @@ describe('the list of Plugins', () => {
   });
 
   it('takes a Plugin with the name of a default in its place', () => {
-    const own: Plugin = { name: 'baseline' };
+    const own: Plugin = { name: 'editing' };
     const timeline = createTimeline({ plugins: defaults => [...defaults, own] });
 
-    expect(timeline.state.config.get().plugins).toEqual([own]);
+    expect(timeline.state.config.get().plugins.map(plugin => (plugin === own ? 'own' : plugin.name))).toEqual([
+      'selection',
+      'focus',
+      'own',
+      'grab',
+      'playback',
+      'snapping',
+    ]);
   });
 
   it('keeps the same Plugin once', () => {
@@ -228,7 +235,12 @@ describe('a mistake in the list of Plugins', () => {
     timeline.use(counter().plugin);
 
     expect(() => timeline.use(counter().plugin)).toThrow(duplicate);
-    expect(timeline.state.config.get().plugins.map(plugin => plugin.name)).toEqual(['baseline', 'counter']);
+    expect(
+      timeline.state.config
+        .get()
+        .plugins.map(plugin => plugin.name)
+        .at(-1),
+    ).toBe('counter');
   });
 });
 
@@ -247,22 +259,24 @@ describe('the remover of use', () => {
 });
 
 describe('the setups while a Timeline is mounted', () => {
-  it('do not run again for a Plugin that is made again with the same name', () => {
-    const setup = vi.fn();
+  it('run again for a Plugin that is made again, after the old one is undone', () => {
+    const undo = vi.fn();
+    const setup = vi.fn(() => undo);
     const make = (): Plugin => ({ name: 'made', setup });
     const timeline = createTimeline({ plugins: defaults => [...defaults, make()] });
     timeline.mount();
 
     timeline.setOptions({ plugins: defaults => [...defaults, make()] });
 
-    expect(setup).toHaveBeenCalledOnce();
+    expect([undo.mock.calls.length, setup.mock.calls.length]).toEqual([1, 2]);
   });
 
   it('do not run again when a setup adds a Plugin', () => {
     const setup = vi.fn((own: TimelineInstance) => {
       own.use({ name: 'other' });
     });
-    const timeline = createTimeline({ plugins: defaults => [...defaults, { name: 'adder', setup }] });
+    const adder: Plugin = { name: 'adder', setup };
+    const timeline = createTimeline({ plugins: defaults => [...defaults, adder] });
 
     timeline.mount();
 
@@ -280,5 +294,31 @@ describe('the beforeCommit hook of a Plugin', () => {
     timeline.transact(tx => tx.updateItem('a', { start: 5 }));
 
     expect(beforeCommit).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the default Plugins', () => {
+  it('are selection, focus, editing, grab, playback and snapping', () => {
+    expect(
+      createTimeline()
+        .state.config.get()
+        .plugins.map(plugin => plugin.name),
+    ).toEqual(['selection', 'focus', 'editing', 'grab', 'playback', 'snapping']);
+  });
+
+  it('leave out the Commands and Bindings of one that the plugins function leaves out', () => {
+    const timeline = createTimeline({ plugins: defaults => defaults.filter(plugin => plugin.name !== 'editing') });
+
+    expect([
+      'move' in timeline.commands,
+      timeline.getBindings().some(binding => binding.command === 'move'),
+      'select' in timeline.commands,
+    ]).toEqual([false, false, true]);
+  });
+
+  it('leave out the Constraints of editing with it', () => {
+    const timeline = createTimeline({ plugins: defaults => defaults.filter(plugin => plugin.name !== 'editing') });
+
+    expect(timeline.state.config.get().constraints).toEqual([]);
   });
 });

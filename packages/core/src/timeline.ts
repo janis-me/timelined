@@ -1,5 +1,12 @@
 import { defaultMessages, type Messages } from './announcements';
-import { type Binding, defaultBindings } from './bindings';
+import {
+  type Binding,
+  editingBindings,
+  focusBindings,
+  grabBindings,
+  playbackBindings,
+  selectionBindings,
+} from './bindings';
 import { changed } from './change';
 import { checkAtMost, checkFinite, checkInteger, checkItem } from './check';
 import { type Clock, createClock, followClock } from './clock';
@@ -102,8 +109,9 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
    */
   selectionRange?(context: { from: TItem; to: TItem; timeline: TimelineInstance<TItem> }): readonly string[];
   /**
-   * The Plugins of the Timeline. A list replaces `defaultPlugins`. A function gets them and returns the list to use,
-   * which is the way to add to them or to leave one out. A Plugin with the name of a default takes its place.
+   * The Plugins of the Timeline. A list replaces the default Plugins. A function gets them and returns the list to use,
+   * which is the way to add to them or to leave one out. A Plugin with the name of a default takes its place. Make a
+   * Plugin once and pass it in, also from the function: a new Plugin object is a new Plugin, whose setup runs again.
    */
   plugins?: ListOption<Plugin<TItem>>;
   /**
@@ -1068,15 +1076,28 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     pause: { run: () => clock.pause() },
     togglePlay: { run: () => (clock.playing ? clock.pause() : clock.play()) },
   };
-  // The behavior of the core, as one default Plugin, until it is cut into Plugins by feature.
-  const baselinePlugin: Plugin<TItem> = {
-    name: 'baseline',
-    commands: baseline as Partial<CommandDefs<TItem>>,
-    bindings: defaultBindings,
-    // The casts: the defaults read only the fields of the loose Item type.
-    constraints: defaultConstraints as unknown as readonly Constraint<TItem>[],
-    snapSources: defaultSnapSources as unknown as readonly SnapSource<TItem>[],
-  };
+  /** The Commands of a default Plugin, by name, from the Commands of the core. */
+  const pick = (...names: (keyof BaselineCommands)[]): Partial<CommandDefs<TItem>> =>
+    Object.fromEntries(names.map(name => [name, baseline[name]])) as Partial<CommandDefs<TItem>>;
+  // The behavior of the core, by feature. An app leaves one out, or puts its own in its place, with `plugins`.
+  // The casts: the defaults read only the fields of the loose Item type.
+  const defaultPlugins: readonly Plugin<TItem>[] = [
+    {
+      name: 'selection',
+      commands: pick('select', 'clearSelection', 'selectAll', 'toggleSelection', 'selectRange'),
+      bindings: selectionBindings,
+    },
+    { name: 'focus', commands: pick('focus', 'focusNext'), bindings: focusBindings },
+    {
+      name: 'editing',
+      commands: pick('move', 'resize', 'nudge', 'split', 'remove', 'cancel'),
+      bindings: editingBindings,
+      constraints: defaultConstraints as unknown as readonly Constraint<TItem>[],
+    },
+    { name: 'grab', commands: pick('grab', 'grabStep', 'drop'), bindings: grabBindings },
+    { name: 'playback', commands: pick('seek', 'play', 'pause', 'togglePlay'), bindings: playbackBindings },
+    { name: 'snapping', snapSources: defaultSnapSources as unknown as readonly SnapSource<TItem>[] },
+  ];
   // Each call of `use`, so its remover removes its own entry, also when the same Plugin was added twice.
   const addedEntries: { plugin: Plugin<TItem> }[] = [];
   // What the config is made from. `added` are the Plugins of `use`.
@@ -1086,19 +1107,19 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   });
   const config = computed(() => {
     const { options: current, added } = configInputs.get();
-    return resolveConfig(pluginList([baselinePlugin], current.plugins, added), current);
+    return resolveConfig(pluginList(defaultPlugins, current.plugins, added), current);
   });
 
   /** Changes what the config is made from, after a check of the list of Plugins, so a mistake changes nothing. */
   function setConfigInputs(next: { options: TimelineOptions<TItem>; added: readonly Plugin<TItem>[] }): void {
-    pluginList([baselinePlugin], next.options.plugins, next.added);
+    pluginList(defaultPlugins, next.options.plugins, next.added);
     configInputs.set(next);
   }
 
-  // The setups that ran, by the name of their Plugin, with what undoes them, while the Timeline is mounted. By name, so
-  // a Plugin that is made again, such as one written in the options of a component, is not set up again. Each owner,
-  // such as a component, mounts it once, and the setups are undone when the last one unmounts.
-  let mounted: Map<string, (() => void) | undefined> | null = null;
+  // The Plugins whose setup ran, with what undoes it, while the Timeline is mounted. By object: a new Plugin object
+  // is set up again, so make Plugins once, outside of a render. Each owner, such as a component, mounts the Timeline
+  // once, and the setups are undone when the last one unmounts.
+  let mounted: Map<Plugin<TItem>, (() => void) | undefined> | null = null;
   let mounts = 0;
 
   /** Runs the setup of the Plugins that came, and undoes it for the ones that went. */
@@ -1106,22 +1127,21 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     if (!mounted) {
       return;
     }
-    const current = config.get().plugins;
-    const names = new Set(current.map(plugin => plugin.name));
-    for (const [name, undo] of [...mounted].reverse()) {
-      if (!names.has(name)) {
-        mounted.delete(name);
+    const current = new Set(config.get().plugins);
+    for (const [plugin, undo] of [...mounted].reverse()) {
+      if (!current.has(plugin)) {
+        mounted.delete(plugin);
         callSafely(() => undo?.());
       }
     }
     for (const plugin of current) {
-      if (!mounted.has(plugin.name)) {
+      if (!mounted.has(plugin)) {
         // Marked before the setup runs, so a setup that changes the Plugins does not run again.
-        mounted.set(plugin.name, undefined);
+        mounted.set(plugin, undefined);
         callSafely(() => {
           const undo = plugin.setup?.(timeline) ?? undefined;
-          if (mounted?.has(plugin.name)) {
-            mounted.set(plugin.name, undo);
+          if (mounted?.has(plugin)) {
+            mounted.set(plugin, undo);
           } else {
             undo?.();
           }

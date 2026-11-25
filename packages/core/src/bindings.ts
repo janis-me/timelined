@@ -35,17 +35,29 @@ export interface KeyPress {
 
 const arrows = { ArrowLeft: 'previous', ArrowRight: 'next', ArrowUp: 'up', ArrowDown: 'down' } as const;
 
-/**
- * An arrow key moves the Focus and the Selection with it. With Mod it moves the Focus alone, with Shift it extends the
- * Selection from the anchor, and with Alt it moves the selected Items:
- * up and down to another Track, left and right by a key step, a large one with Shift.
- */
-export const defaultBindings: readonly Binding[] = [
-  ...Object.entries(arrows).flatMap(([key, direction]): Binding[] => [
-    { key, command: 'focusNext', args: { direction }, repeat: true },
-    { key: `Mod+${key}`, command: 'focusNext', args: { direction, select: false }, repeat: true },
-    { key: `Shift+${key}`, command: 'focusNext', args: { direction, extend: true }, repeat: true },
-  ]),
+/** An arrow key moves the Focus and selects the Item there. With Mod it moves the Focus alone. */
+export const focusBindings: readonly Binding[] = Object.entries(arrows).flatMap(([key, direction]): Binding[] => [
+  { key, command: 'focusNext', args: { direction }, repeat: true },
+  { key: `Mod+${key}`, command: 'focusNext', args: { direction, select: false }, repeat: true },
+]);
+
+/** Shift and an arrow key extend the Selection from the anchor. Enter toggles, Shift+Enter selects to the Focus. */
+export const selectionBindings: readonly Binding[] = [
+  ...Object.entries(arrows).map(
+    ([key, direction]): Binding => ({
+      key: `Shift+${key}`,
+      command: 'focusNext',
+      args: { direction, extend: true },
+      repeat: true,
+    }),
+  ),
+  { key: 'Enter', command: 'toggleSelection' },
+  { key: 'Shift+Enter', command: 'selectRange', args: {} },
+  { key: 'Mod+a', command: 'selectAll' },
+];
+
+/** Alt and an arrow key move the selected Items: up and down to another Track, left and right by a key step. */
+export const editingBindings: readonly Binding[] = [
   ...(['ArrowUp', 'ArrowDown'] as const).map(
     (key, down): Binding => ({ key: `Alt+${key}`, command: 'move', args: { trackDelta: down ? 1 : -1 } }),
   ),
@@ -56,15 +68,14 @@ export const defaultBindings: readonly Binding[] = [
       { key: `Shift+Alt+${key}`, command: 'nudge', args: { direction, large: true }, repeat: true },
     ];
   }),
-  { key: 'Enter', command: 'toggleSelection' },
-  { key: 'Shift+Enter', command: 'selectRange', args: {} },
-  { key: 'Mod+a', command: 'selectAll' },
   { key: 'Delete', command: 'remove' },
   { key: 'Backspace', command: 'remove' },
   { key: 's', command: 'split', args: {} },
-  { key: 'Space', command: 'togglePlay' },
   { key: 'Escape', command: 'cancel' },
-  // The grab mode. Alt+Enter, because Enter toggles the Selection, as in React Aria.
+];
+
+/** The grab mode. Alt+Enter, because Enter toggles the Selection, as in React Aria. */
+export const grabBindings: readonly Binding[] = [
   { key: 'Alt+Enter', command: 'grab', args: {} },
   { key: 'F2', command: 'grab', args: {} },
   { key: 'BracketLeft', command: 'grab', args: { part: 'start' }, when: 'grab' },
@@ -81,6 +92,17 @@ export const defaultBindings: readonly Binding[] = [
   { key: 'ArrowDown', command: 'grabStep', args: { direction: 'down' }, when: 'grab' },
   { key: 'Enter', command: 'drop', when: 'grab' },
   { key: 'Escape', command: 'cancel', when: 'grab' },
+];
+
+export const playbackBindings: readonly Binding[] = [{ key: 'Space', command: 'togglePlay' }];
+
+/** The Bindings of the default Plugins, in their order. */
+export const defaultBindings: readonly Binding[] = [
+  ...selectionBindings,
+  ...focusBindings,
+  ...editingBindings,
+  ...grabBindings,
+  ...playbackBindings,
 ];
 
 /** The character of each place on a US keyboard that gives one. */
