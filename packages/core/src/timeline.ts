@@ -123,6 +123,14 @@ export interface TimelineEvents<TItem extends AnyItem = AnyItem> {
   announce: { message: string };
 }
 
+/** A hook of `beforeCommit`. It gets the writer of the Transaction, and where it came from. */
+export type BeforeCommitHook<TItem extends AnyItem = AnyItem> = (
+  tx: TransactionWriter<TItem>,
+  transaction: Pick<Transaction<TItem>, 'source' | 'command' | 'meta'>,
+) => void;
+
+const MAX_HOOK_ROUNDS = 100;
+
 export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
   readonly state: {
     readonly items: Readable<ReadonlyMap<string, TItem>>;
@@ -169,6 +177,13 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
    * It writes the Items itself: a `move` Command of the app is not run for it.
    */
   commitGesture(meta?: TransactionMeta): Transaction<TItem> | null;
+  /**
+   * Adds a hook that runs before each Transaction commits, after its function: it can write more into it, or abort it.
+   * The hooks run again until a round leaves every record as it found it, compared one level deep, so a hook writes a
+   * value that did not change as the same object. They do not run for the sources `history` and `remote`. Returns the
+   * function that removes it.
+   */
+  beforeCommit(hook: BeforeCommitHook<TItem>): () => void;
   getItem(id: string): TItem | undefined;
   /** What may happen to an Item, from all the levels of options. Throws for an Item that does not exist. */
   getItemOptions(id: string): ItemOptions;
@@ -556,17 +571,26 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
 
   /** What the move and resize Commands do. With a group the key is taken also when it cannot change further. */
   /** Returns the change after the Constraints, `null` when they rejected it, or `false` without Items to change. */
-  function runChange(change: GestureChange): GestureChange | null | false {
+  /**
+   * Makes a change to the selected Items, after the Constraints. Returns the Transaction, `null` when nothing changed
+   * because a Constraint or a `beforeCommit` hook stopped it, or `false` when no selected Item can take the change.
+   */
+  function runChange(change: GestureChange): Transaction<TItem> | null | false {
     const group = groupFor(change);
-    const next = group.length > 0 ? constrainedChange(change, group) : null;
+    if (group.length === 0) {
+      gesture.set(null);
+      return false;
+    }
+    const next = constrainedChange(change, group);
+    let transaction: Transaction<TItem> | null = null;
     batch(() => {
       // A Gesture shows what its commit would do, and that is no longer true after its Items changed.
       gesture.set(null);
       if (next) {
-        makeChange(next, group);
+        transaction = makeChange(next, group);
       }
     });
-    return group.length > 0 ? next : false;
+    return transaction;
   }
 
   function setFocus(id: string): void {
@@ -649,6 +673,42 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const formatTime = (at: number): string => timeModel.format(Math.trunc(at));
 
   let draft: Draft<TItem> | null = null;
+  const hooks = new Set<BeforeCommitHook<TItem>>();
+
+  /** Where a Transaction came from: what `transact` was given, or else the Command that runs. */
+  function aboutOf(meta: TransactionMeta): Pick<Transaction<TItem>, 'source' | 'command' | 'meta'> {
+    const command = meta.command ?? activeCall?.command;
+    return {
+      source: meta.source ?? activeCall?.source ?? 'api',
+      ...(command !== undefined && { command }),
+      ...(meta.meta !== undefined && { meta: meta.meta }),
+    };
+  }
+
+  /** Runs the `beforeCommit` hooks in rounds, until a round changes nothing. */
+  function runHooks(current: Draft<TItem>, about: Pick<Transaction<TItem>, 'source' | 'command' | 'meta'>): void {
+    for (let round = 0; hooks.size > 0 && !current.aborted(); round++) {
+      if (round === MAX_HOOK_ROUNDS) {
+        throw new TimelinedError(
+          'too-many-rounds',
+          `The beforeCommit hooks still changed records after ${MAX_HOOK_ROUNDS} rounds.`,
+        );
+      }
+      current.startRound();
+      for (const hook of [...hooks]) {
+        // A hook that an earlier one removed does not run any more.
+        if (hooks.has(hook)) {
+          hook(current.writer, about);
+        }
+        if (current.aborted()) {
+          return;
+        }
+      }
+      if (!current.roundChanged()) {
+        return;
+      }
+    }
+  }
   // The Command that runs, for the source and the name of its Transactions.
   let activeCall: { source: TransactionSource; command: string } | null = null;
 
@@ -800,8 +860,14 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
           return false;
         }
         const group = groupOf(current);
-        timeline.commitGesture();
-        announce('drop', { items: group });
+        const at = grabbedTime(current, false);
+        const changes = current.delta !== 0 || (current.kind === 'move' && current.trackDelta !== 0);
+        // A change that a beforeCommit hook stopped is said as a cancel: the Items are where they were.
+        if (!timeline.commitGesture() && changes && at !== null) {
+          announce('cancel', { time: at, formatted: formatTime(at) });
+        } else {
+          announce('drop', { items: group });
+        }
         return true;
       },
     },
@@ -815,9 +881,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         }
         const to = keyStepFrom(view, reference.start, direction, large);
         const done = runChange({ kind: 'move', delta: to - reference.start, trackDelta: 0 });
-        // Said from the change and not from the Items, which an owner of controlled Items passes back later.
-        if (done && done.delta !== 0) {
-          const at = reference.start + done.delta;
+        // Said from the Transaction and not from the Items, which an owner of controlled Items passes back later.
+        const moved = done ? done.items.updated[reference.id] : undefined;
+        if (moved && moved[1].start !== moved[0].start) {
+          const at = moved[1].start;
           const trackIndex = visibleTracks.get().findIndex(visibleTrack => visibleTrack.trackId === reference.trackId);
           announce('step', {
             items: group,
@@ -922,11 +989,17 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       }
       const baseItems = reportedItems.get() ?? items.get();
       const baseTracks = reportedTracks.get() ?? tracks.get();
+      const about = aboutOf(meta);
       let result: DraftResult<TItem> | null;
       try {
-        draft = createDraft(baseItems, baseTracks);
-        write(draft.writer);
-        result = draft.finish();
+        const current = createDraft(baseItems, baseTracks);
+        draft = current;
+        write(current.writer);
+        // A diff from a history or from another copy of the document is complete already.
+        if (about.source !== 'history' && about.source !== 'remote') {
+          runHooks(current, about);
+        }
+        result = current.finish();
       } finally {
         draft = null;
       }
@@ -934,12 +1007,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         return null;
       }
       const { items: nextItems, tracks: nextTracks } = result;
-      const command = meta.command ?? activeCall?.command;
       const transaction: Transaction<TItem> = {
         id: options.createId ? options.createId({ kind: 'transaction' }) : randomId(),
-        source: meta.source ?? activeCall?.source ?? 'api',
-        ...(command !== undefined && { command }),
-        ...(meta.meta !== undefined && { meta: meta.meta }),
+        ...about,
         ...result.transaction,
       };
       const itemsChanged = nextItems !== baseItems;
@@ -1055,6 +1125,12 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         grabPart.set(null);
         changeGesture(change);
       });
+    },
+    beforeCommit(hook) {
+      hooks.add(hook);
+      return () => {
+        hooks.delete(hook);
+      };
     },
     commitGesture(meta) {
       const current = gesture.get();
