@@ -50,9 +50,13 @@ export interface TransactionWriter<TItem extends AnyItem = AnyItem> {
   getTrack(id: string): AnyTrack | undefined;
   addItem(item: TItem): void;
   updateItem(id: string, patch: Partial<Omit<TItem, 'id'>>): void;
+  /** Sets the whole Item: replaces the one with its id, which keeps its place in the order, or adds it. */
+  putItem(item: TItem): void;
   removeItem(id: string): void;
   addTrack(track: AnyTrack): void;
   updateTrack(id: string, patch: Partial<Omit<AnyTrack, 'id'>>): void;
+  /** Sets the whole Track: replaces the one with its id, which keeps its place in the order, or adds it. */
+  putTrack(track: AnyTrack): void;
   /** Also removes the Items of the Track and every Track below it. */
   removeTrack(id: string): void;
 }
@@ -79,7 +83,9 @@ function sameRecord(a: object, b: object): boolean {
   const keys = Object.keys(a);
   return (
     keys.length === Object.keys(b).length &&
-    keys.every(key => (a as Record<string, unknown>)[key] === (b as Record<string, unknown>)[key])
+    keys.every(
+      key => Object.hasOwn(b, key) && (a as Record<string, unknown>)[key] === (b as Record<string, unknown>)[key],
+    )
   );
 }
 
@@ -135,6 +141,14 @@ function createRecords<TRecord extends { id: string }>(base: ReadonlyMap<string,
         this.noteWrite(id);
         next.set(id, updated);
         touched.add(id);
+      }
+    },
+    put(record: TRecord): void {
+      const current = next.get(record.id);
+      if (!(current && sameRecord(current, record))) {
+        this.noteWrite(record.id);
+        next.set(record.id, record);
+        touched.add(record.id);
       }
     },
     remove(id: string): void {
@@ -215,9 +229,14 @@ export function createDraft<TItem extends AnyItem>(
         }
         items.update(id, patch);
       },
+      putItem: record => {
+        checkItem(record);
+        items.put(record);
+      },
       removeItem: id => items.remove(id),
       addTrack: record => tracks.add(record),
       updateTrack: (id, patch) => tracks.update(id, patch),
+      putTrack: record => tracks.put(record),
       removeTrack: id => tracks.remove(id),
       abort: () => {
         aborted = true;

@@ -12,6 +12,62 @@ function timelineWithTwoItems() {
   return { timeline, transactions };
 }
 
+describe('putItem', () => {
+  it('replaces the whole Item, so a field that the new one leaves out is gone', () => {
+    const { timeline } = timelineWithTwoItems();
+    timeline.transact(tx => tx.updateItem('a', { label: 'A' }));
+
+    timeline.transact(tx => tx.putItem({ id: 'a', start: 10, duration: 1000 }));
+
+    expect(timeline.getItem('a')).toEqual({ id: 'a', start: 10, duration: 1000 });
+  });
+
+  it('replaces an Item whose fields are as many and as undefined, but under other names', () => {
+    const { timeline } = timelineWithTwoItems();
+    // From plain JavaScript, where a field can be there with the value undefined.
+    const c: AnyItem = { id: 'c', start: 0 };
+    const withLabel: AnyItem = Object.assign({}, c, { label: undefined });
+    const withType: AnyItem = Object.assign({}, c, { type: undefined });
+    timeline.transact(tx => tx.putItem(withLabel));
+
+    timeline.transact(tx => tx.putItem(withType));
+
+    expect(Object.keys(timeline.getItem('c') ?? {})).toEqual(['id', 'start', 'type']);
+  });
+
+  it('keeps the place of the Item in the order', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    timeline.transact(tx => tx.putItem({ id: 'a', start: 10, duration: 1000 }));
+
+    expect([...timeline.state.items.get().keys()]).toEqual(['a', 'b']);
+  });
+
+  it('adds an Item that is not there', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    timeline.transact(tx => tx.putItem({ id: 'c', start: 5000 }));
+
+    expect(timeline.getItem('c')?.start).toBe(5000);
+  });
+
+  it('throws for an invalid Item', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    expect(() => timeline.transact(tx => tx.putItem({ id: 'a', start: Number.NaN }))).toThrow(TimelinedError);
+  });
+});
+
+describe('putTrack', () => {
+  it('replaces the whole Track', () => {
+    const timeline = createTimeline({ defaultTracks: [{ id: 't1', collapsed: true }] });
+
+    timeline.transact(tx => tx.putTrack({ id: 't1' }));
+
+    expect(timeline.state.tracks.get().get('t1')).toEqual({ id: 't1' });
+  });
+});
+
 describe('a Transaction', () => {
   it('adds an Item', () => {
     const { timeline } = timelineWithTwoItems();
