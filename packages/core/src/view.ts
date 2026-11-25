@@ -1,5 +1,6 @@
 import { findBinding, type KeyPress } from './bindings';
 import { checkAboveZero, checkAtMost, checkFinite, checkNotNegative, checkPositive } from './check';
+import type { CommandCall } from './commands';
 import { createReported } from './controlled';
 import type { Target, ViewInput } from './input';
 import { atom, batch, computed, type Readable } from './reactive';
@@ -326,12 +327,18 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   // The last place of the pointer of the drag. A pan or a zoom moves the time under a pointer that stands still.
   let pointer: { x: number; trackIndex: number | null; mod: boolean } | null = null;
 
+  /** Runs a Command if a Plugin of the Timeline has it, so a Plugin that is left out turns its input off. */
+  function runCommand(call: CommandCall): boolean {
+    return call.command in timeline.commands && timeline.run(call, view);
+  }
+
   function startDrag({ target, x, trackIndex }: Extract<ViewInput, { type: 'dragStart' }>): boolean {
     drag = null;
     pointer = { x, trackIndex, mod: false };
     if (target.kind === 'ruler') {
-      drag = { kind: 'seek' };
-      timeline.commands.seek({ time: pxToTime(x) });
+      if (runCommand({ command: 'seek', args: { time: pxToTime(x) } })) {
+        drag = { kind: 'seek' };
+      }
     } else if (target.kind === 'item' || target.kind === 'itemEdge') {
       startGesture(target, x, trackIndex);
     }
@@ -350,12 +357,16 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       timeline.setGesture(null);
       return;
     }
+    // A drag moves or resizes as the Commands of the same name do: without them, as without the editing Plugin, none.
+    if (!((target.kind === 'item' ? 'move' : 'resize') in timeline.commands)) {
+      return;
+    }
     const { id } = target;
     const time = pxToTime(x);
     batch(() => {
-      timeline.commands.focus({ id });
+      runCommand({ command: 'focus', args: { id } });
       if (!timeline.state.selection.get().ids.includes(id)) {
-        timeline.commands.select({ ids: [id] });
+        runCommand({ command: 'select', args: { ids: [id] } });
       }
       // A rejected start keeps the last Gesture, which must not be one from before this drag.
       timeline.setGesture(null);
@@ -428,7 +439,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     }
     pointer = { x: event.x, trackIndex: event.trackIndex, mod: event.mod === true };
     if (drag.kind === 'seek') {
-      timeline.commands.seek({ time: pxToTime(event.x) });
+      runCommand({ command: 'seek', args: { time: pxToTime(event.x) } });
     } else if (drag.kind === 'resize') {
       changeGesture(
         { kind: 'resize', edge: drag.edge, delta: Math.round(pxToTime(event.x) - drag.time) },
@@ -469,7 +480,9 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   }
 
   function keyInput(event: KeyPress): boolean {
-    const binding = findBinding(timeline.getBindings(), event, timeline.state.grab.get() ? 'grab' : undefined);
+    // A Binding of a Command that no Plugin has leaves its key to the page.
+    const bindings = timeline.getBindings().filter(({ command }) => command in timeline.commands);
+    const binding = findBinding(bindings, event, timeline.state.grab.get() ? 'grab' : undefined);
     if (!binding) {
       return false;
     }
@@ -597,24 +610,24 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       } else if (event.type === 'zoom') {
         zoomBy(2 ** (-event.delta * ZOOM_PER_WHEEL_PX), event.x);
       } else if (event.target.kind === 'ruler') {
-        timeline.commands.seek({ time: pxToTime(event.x) });
+        runCommand({ command: 'seek', args: { time: pxToTime(event.x) } });
       } else if (event.target.kind === 'item' || event.target.kind === 'itemEdge') {
         const { id } = event.target;
         // The Item can be gone by now, for example when its element is still on the page for a moment.
         if (timeline.getItem(id)) {
           batch(() => {
-            timeline.commands.focus({ id });
+            runCommand({ command: 'focus', args: { id } });
             if (event.shift) {
-              timeline.commands.selectRange({ to: id });
+              runCommand({ command: 'selectRange', args: { to: id } });
             } else if (event.mod) {
-              timeline.commands.toggleSelection();
+              runCommand({ command: 'toggleSelection' });
             } else {
-              timeline.commands.select({ ids: [id] });
+              runCommand({ command: 'select', args: { ids: [id] } });
             }
           });
         }
       } else if (!(event.shift || event.mod)) {
-        timeline.commands.clearSelection();
+        runCommand({ command: 'clearSelection' });
       }
       return true;
     },

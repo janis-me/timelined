@@ -1,4 +1,4 @@
-import { createTimeline, type Plugin, type TimelineInstance } from '@timelined/core';
+import { createTimeline, createView, type Plugin, type TimelineInstance } from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
 
 declare module '@timelined/core' {
@@ -320,5 +320,100 @@ describe('the default Plugins', () => {
     const timeline = createTimeline({ plugins: defaults => defaults.filter(plugin => plugin.name !== 'editing') });
 
     expect(timeline.state.config.get().constraints).toEqual([]);
+  });
+});
+
+describe('a View of a Timeline without a default Plugin', () => {
+  /** `a` from 0 to 1000, selected, on a Timeline without the Plugin `left`. */
+  function without(left: string) {
+    const timeline = createTimeline({
+      defaultItems: [{ id: 'a', start: 0, duration: 1000 }],
+      defaultSelection: { kind: 'item', ids: ['a'] },
+      plugins: defaults => defaults.filter(plugin => plugin.name !== left),
+    });
+    timeline.commands.focus?.({ id: 'a' });
+    return { timeline, view: createView(timeline) };
+  }
+
+  it('starts no drag on an Item without editing', () => {
+    const { view } = without('editing');
+
+    expect(view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 0, trackIndex: 0 })).toBe(false);
+  });
+
+  it('leaves a key of a Command that is not there to the page', () => {
+    const { view } = without('editing');
+
+    expect(view.input({ type: 'key', key: 'Delete', shift: false, alt: false, mod: false, repeat: false })).toBe(false);
+  });
+
+  it('takes a click on an Item without selection, and the Selection stays', () => {
+    const { timeline, view } = without('selection');
+    view.input({ type: 'click', target: { kind: 'item', id: 'a' }, x: 0 });
+
+    expect(timeline.state.selection.get().ids).toEqual(['a']);
+  });
+
+  it('does not move the Clock with a click on the Ruler without playback', () => {
+    const { timeline, view } = without('playback');
+
+    view.input({ type: 'click', target: { kind: 'ruler' }, x: 500 });
+
+    expect(timeline.now()).toBe(0);
+  });
+});
+
+describe('the default Plugins that are left on without the others', () => {
+  /** `a` and `b` on one Track, `a` with the Focus, nothing selected, without the Plugin `left`. */
+  function without(left: string) {
+    const timeline = createTimeline({
+      defaultItems: [
+        { id: 'a', start: 0, duration: 100 },
+        { id: 'b', start: 200, duration: 100 },
+      ],
+      plugins: defaults => defaults.filter(plugin => plugin.name !== left),
+    });
+    timeline.commands.focus({ id: 'a' });
+    return timeline;
+  }
+
+  it('move the Focus without selection, and select nothing', () => {
+    const timeline = without('selection');
+
+    timeline.commands.focusNext({ direction: 'next' });
+
+    expect([timeline.state.focus.get()?.id, timeline.state.selection.get().ids]).toEqual(['b', []]);
+  });
+
+  it('move the Focus with extend without selection, and do not throw', () => {
+    const timeline = without('selection');
+
+    timeline.commands.focusNext({ direction: 'next', extend: true });
+
+    expect(timeline.state.focus.get()?.id).toBe('b');
+  });
+
+  it('do not grab without editing, which would edit the Items', () => {
+    const timeline = without('editing');
+
+    expect(timeline.commands.grab({})).toBe(false);
+  });
+
+  it('cancel a Gesture without editing, from the grab Plugin', () => {
+    const timeline = without('editing');
+
+    expect('cancel' in timeline.commands).toBe(true);
+  });
+});
+
+describe('the config with a new plugins function', () => {
+  it('stays the same object when the function gives the same Plugins', () => {
+    const own: Plugin = { name: 'own' };
+    const timeline = createTimeline({ plugins: defaults => [...defaults, own] });
+    const before = timeline.state.config.get();
+
+    timeline.setOptions({ plugins: defaults => [...defaults, own] });
+
+    expect(timeline.state.config.get()).toBe(before);
   });
 });

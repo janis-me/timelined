@@ -86,7 +86,10 @@ describe('the source of a Transaction', () => {
 
   it('is that of the outer Command, which a View ran, for a Command it runs', () => {
     const { timeline, last } = setup({
-      commands: { moveTwenty: { run: ({ timeline: own }) => own.commands.move({ delta: 20 }) } },
+      plugins: defaults => [
+        ...defaults,
+        { name: 'app', commands: { moveTwenty: { run: ({ timeline: own }) => own.commands.move({ delta: 20 }) } } },
+      ],
     });
 
     timeline.run({ command: 'moveTwenty' }, createView(timeline));
@@ -96,13 +99,19 @@ describe('the source of a Transaction', () => {
 
   it('is "api" again after a Command that threw', () => {
     const { timeline, last } = setup({
-      commands: {
-        fail: {
-          run: () => {
-            throw new Error('fail');
+      plugins: defaults => [
+        ...defaults,
+        {
+          name: 'app',
+          commands: {
+            fail: {
+              run: () => {
+                throw new Error('fail');
+              },
+            },
           },
         },
-      },
+      ],
     });
     expect(() => timeline.run({ command: 'fail' }, createView(timeline))).toThrow('fail');
 
@@ -161,7 +170,10 @@ describe('the command of a Transaction', () => {
 
   it('is the name of the outer Command when one Command runs another', () => {
     const { timeline, last } = setup({
-      commands: { moveTwenty: { run: ({ timeline: own }) => own.commands.move({ delta: 20 }) } },
+      plugins: defaults => [
+        ...defaults,
+        { name: 'app', commands: { moveTwenty: { run: ({ timeline: own }) => own.commands.move({ delta: 20 }) } } },
+      ],
     });
 
     timeline.commands.moveTwenty();

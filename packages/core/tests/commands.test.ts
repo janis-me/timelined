@@ -15,18 +15,24 @@ function timelineWithTwoItems() {
       { id: 'a', start: 0, duration: 1000 },
       { id: 'b', start: 2000, duration: 1000 },
     ],
-    commands: {
-      selectFirst: {
-        run({ timeline }, { count }) {
-          const ids = [...timeline.state.items.get().keys()].slice(0, count);
-          if (ids.length === 0) {
-            return false;
-          }
-          timeline.commands.select({ ids });
-          return true;
+    plugins: defaults => [
+      ...defaults,
+      {
+        name: 'app',
+        commands: {
+          selectFirst: {
+            run({ timeline }, { count }) {
+              const ids = [...timeline.state.items.get().keys()].slice(0, count);
+              if (ids.length === 0) {
+                return false;
+              }
+              timeline.commands.select({ ids });
+              return true;
+            },
+          },
         },
       },
-    },
+    ],
   });
 }
 
@@ -64,7 +70,9 @@ describe('a Command of the app', () => {
 
   it('gets no View when it is called from code', () => {
     const run = vi.fn();
-    const timeline = createTimeline({ commands: { selectFirst: { run } } });
+    const timeline = createTimeline({
+      plugins: defaults => [...defaults, { name: 'app', commands: { selectFirst: { run } } }],
+    });
 
     timeline.commands.selectFirst({ count: 1 });
 
@@ -73,7 +81,9 @@ describe('a Command of the app', () => {
 
   it('gets the View that it is run with', () => {
     const run = vi.fn();
-    const timeline = createTimeline({ commands: { selectFirst: { run } } });
+    const timeline = createTimeline({
+      plugins: defaults => [...defaults, { name: 'app', commands: { selectFirst: { run } } }],
+    });
     const view = createView(timeline);
 
     timeline.run({ command: 'selectFirst', args: { count: 1 } }, view);
@@ -85,7 +95,7 @@ describe('a Command of the app', () => {
     const timeline = createTimeline({
       defaultSelection: { kind: 'item', ids: ['a'] },
       defaultItems: [{ id: 'a', start: 0 }],
-      commands: { clearSelection: { run: () => false } },
+      plugins: defaults => [...defaults, { name: 'app', commands: { clearSelection: { run: () => false } } }],
     });
 
     timeline.commands.clearSelection();
@@ -110,7 +120,7 @@ describe('a Command that a key runs', () => {
   it('gets the View that the key came through', () => {
     const run = vi.fn();
     const timeline = createTimeline({
-      commands: { selectFirst: { run } },
+      plugins: defaults => [...defaults, { name: 'app', commands: { selectFirst: { run } } }],
       bindings: [{ key: 'f', command: 'selectFirst', args: { count: 1 } }],
     });
     const view = createView(timeline);
@@ -122,7 +132,7 @@ describe('a Command that a key runs', () => {
 
   it('leaves the key to the page when it returns false', () => {
     const timeline = createTimeline({
-      commands: { selectFirst: { run: () => false } },
+      plugins: defaults => [...defaults, { name: 'app', commands: { selectFirst: { run: () => false } } }],
       bindings: [{ key: 'f', command: 'selectFirst', args: { count: 1 } }],
     });
 

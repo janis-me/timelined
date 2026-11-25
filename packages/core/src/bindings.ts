@@ -94,6 +94,7 @@ export const grabBindings: readonly Binding[] = [
   { key: 'Escape', command: 'cancel', when: 'grab' },
 ];
 
+/** Space plays or pauses. */
 export const playbackBindings: readonly Binding[] = [{ key: 'Space', command: 'togglePlay' }];
 
 /** The Bindings of the default Plugins, in their order. */
