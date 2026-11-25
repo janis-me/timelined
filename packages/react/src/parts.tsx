@@ -50,7 +50,10 @@ export type ProviderProps = { children?: ReactNode } & (
 export function Provider({ children, timeline: external, ...options }: ProviderProps): ReactNode {
   const [own] = useState(() => (external ? null : createTimeline(options)));
   useSetOptions(own, options);
-  return <TimelineContext value={external ?? own}>{children}</TimelineContext>;
+  const timeline = external ?? own;
+  // Each user mounts it, so the setups of its Plugins run while one of them is on the page.
+  useEffect(() => timeline?.mount(), [timeline]);
+  return <TimelineContext value={timeline}>{children}</TimelineContext>;
 }
 
 type WithoutViewOptions = { [TName in keyof ViewOptions]?: undefined };
@@ -124,6 +127,7 @@ export function Root({
   if (!timeline) {
     throw new Error('<Timeline.Root> lost its Timeline: the timeline prop or the Provider was removed.');
   }
+  useEffect(() => timeline.mount(), [timeline]);
 
   const [instances] = useState(() => {
     const view = externalView ?? createView(timeline, viewOptions);

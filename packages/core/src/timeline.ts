@@ -17,6 +17,7 @@ import {
   type PartialItemOptions,
   resolveItemOptions,
 } from './item-options';
+import { configKeys, type ListOption, type Plugin, pluginList, resolveConfig, type TimelineConfig } from './plugins';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
 import type {
@@ -101,6 +102,11 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
    */
   selectionRange?(context: { from: TItem; to: TItem; timeline: TimelineInstance<TItem> }): readonly string[];
   /**
+   * The Plugins of the Timeline. A list replaces `defaultPlugins`. A function gets them and returns the list to use,
+   * which is the way to add to them or to leave one out. A Plugin with the name of a default takes its place.
+   */
+  plugins?: ListOption<Plugin<TItem>>;
+  /**
    * Gives the id of a new Item that a Command makes, such as the right part of a split, and of every Transaction. A
    * random UUID without it. `context.source` is there only for an Item, so check `context.kind` first.
    */
@@ -163,8 +169,23 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
     /** The current time, updated ten times a second while playing. For text such as a timecode. `now()` is exact. */
     readonly time: Readable<number>;
     readonly playing: Readable<boolean>;
+    /**
+     * What the default Plugins, the Plugins and the options configure, merged. It changes with any of them. Typed with
+     * the loose Item type, so a Timeline of a narrower one still is a `TimelineInstance`.
+     */
+    readonly config: Readable<TimelineConfig>;
   };
-  /** Every Command as a function: `timeline.commands.select({ ids })`. */
+  /** Adds a Plugin after the others. Returns the function that removes it. */
+  use(plugin: Plugin<TItem>): () => void;
+  /**
+   * Runs the `setup` of every Plugin, and of every Plugin added later, until the function it returns is called. It can
+   * run again after that. Several owners can mount one Timeline: the setups are undone when the last one unmounts.
+   */
+  mount(): () => void;
+  /**
+   * Every Command of the config as a function: `timeline.commands.select({ ids })`. A Command that no Plugin in the list
+   * brings is `undefined` here, though its type says it is there: check with `'select' in timeline.commands`.
+   */
   readonly commands: CommandFunctions;
   /**
    * Runs a Command that is given as data, for example from a list of them. Returns whether it did something.
@@ -412,13 +433,13 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   // Item records are immutable, so the options of one stay the same until the Tracks or the options change.
   let optionsCache: {
     tracks: ReadonlyMap<string, AnyTrack>;
-    itemOptions: PartialItemOptions | undefined;
-    itemTypes: TimelineOptions<TItem>['itemTypes'];
+    itemOptions: PartialItemOptions;
+    itemTypes: TimelineConfig<TItem>['itemTypes'];
     byItem: WeakMap<TItem, ItemOptions>;
   } | null = null;
 
   function optionsOf(item: TItem): ItemOptions {
-    const { itemOptions, itemTypes } = options;
+    const { itemOptions, itemTypes } = config.get();
     if (
       optionsCache?.tracks !== tracks.get() ||
       optionsCache.itemOptions !== itemOptions ||
@@ -688,11 +709,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
 
   const emitter = createEmitter<TimelineEvents<TItem>>(callSafely);
 
-  /** The Bindings in use, with the option they were made from, so a function is called once per option. */
-  let bindings: { from: TimelineOptions<TItem>['bindings']; list: readonly Binding[] } | null = null;
-  let constraints: { from: TimelineOptions<TItem>['constraints']; list: readonly Constraint<TItem>[] } | null = null;
-  let snapSources: { from: TimelineOptions<TItem>['snapSources']; list: readonly SnapSource<TItem>[] } | null = null;
-
   /** Cuts each Item at `at`, in one Transaction. The left part keeps the id. */
   function splitItems(group: readonly TItem[], at: number): void {
     if (group.length === 0) {
@@ -709,7 +725,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   function splitParts(item: TItem, at: number): [Partial<Omit<TItem, 'id'>>, TItem] {
     const end = item.start + (item.duration ?? 0);
     const id = options.createId ? options.createId({ kind: 'item', source: item }) : randomId();
-    const [left, right] = itemTypeOf(item, options.itemTypes)?.onSplit?.(item, at) ?? [{}, {}];
+    const [left, right] = itemTypeOf(item, config.get().itemTypes)?.onSplit?.(item, at) ?? [{}, {}];
     return [
       { ...left, duration: at - item.start } as Partial<Omit<TItem, 'id'>>,
       { ...item, ...right, id, start: at, duration: end - at },
@@ -717,12 +733,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   }
 
   function constraintList(): readonly Constraint<TItem>[] {
-    if (!constraints || constraints.from !== options.constraints) {
-      const given = options.constraints;
-      const list = typeof given === 'function' ? given(defaultConstraints) : (given ?? defaultConstraints);
-      constraints = { from: given, list };
-    }
-    return constraints.list;
+    return config.get().constraints;
   }
 
   /** The change after the Constraints, for the selected Items. `null` when one of them rejected it. */
@@ -761,11 +772,12 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
 
   /** Runs the `beforeCommit` hooks in rounds, until a round changes nothing. */
   function runHooks(current: Draft<TItem>, about: Pick<Transaction<TItem>, 'source' | 'command' | 'meta'>): void {
-    if (hooks.size === 0) {
+    const list = [...config.get().hooks, ...hooks];
+    if (list.length === 0) {
       return;
     }
     const context: BeforeCommitContext<TItem> = { ...about, edit: current.writer.diff(), timeline };
-    for (let round = 0; hooks.size > 0 && !current.aborted(); round++) {
+    for (let round = 0; !current.aborted(); round++) {
       if (round === MAX_HOOK_ROUNDS) {
         throw new TimelinedError(
           'too-many-rounds',
@@ -773,9 +785,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         );
       }
       current.startRound();
-      for (const hook of [...hooks]) {
+      for (const hook of list) {
         // A hook that an earlier one removed does not run any more.
-        if (hooks.has(hook)) {
+        if (hooks.has(hook) || new Set(config.get().hooks).has(hook)) {
           hook(current.writer, context);
         }
         if (current.aborted()) {
@@ -1056,10 +1068,83 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     pause: { run: () => clock.pause() },
     togglePlay: { run: () => (clock.playing ? clock.pause() : clock.play()) },
   };
-  const defs: Partial<CommandDefs<TItem>> = { ...baseline, ...options.commands };
+  // The behavior of the core, as one default Plugin, until it is cut into Plugins by feature.
+  const baselinePlugin: Plugin<TItem> = {
+    name: 'baseline',
+    commands: baseline as Partial<CommandDefs<TItem>>,
+    bindings: defaultBindings,
+    // The casts: the defaults read only the fields of the loose Item type.
+    constraints: defaultConstraints as unknown as readonly Constraint<TItem>[],
+    snapSources: defaultSnapSources as unknown as readonly SnapSource<TItem>[],
+  };
+  // Each call of `use`, so its remover removes its own entry, also when the same Plugin was added twice.
+  const addedEntries: { plugin: Plugin<TItem> }[] = [];
+  // What the config is made from. `added` are the Plugins of `use`.
+  const configInputs = atom<{ options: TimelineOptions<TItem>; added: readonly Plugin<TItem>[] }>({
+    options,
+    added: [],
+  });
+  const config = computed(() => {
+    const { options: current, added } = configInputs.get();
+    return resolveConfig(pluginList([baselinePlugin], current.plugins, added), current);
+  });
+
+  /** Changes what the config is made from, after a check of the list of Plugins, so a mistake changes nothing. */
+  function setConfigInputs(next: { options: TimelineOptions<TItem>; added: readonly Plugin<TItem>[] }): void {
+    pluginList([baselinePlugin], next.options.plugins, next.added);
+    configInputs.set(next);
+  }
+
+  // The setups that ran, by the name of their Plugin, with what undoes them, while the Timeline is mounted. By name, so
+  // a Plugin that is made again, such as one written in the options of a component, is not set up again. Each owner,
+  // such as a component, mounts it once, and the setups are undone when the last one unmounts.
+  let mounted: Map<string, (() => void) | undefined> | null = null;
+  let mounts = 0;
+
+  /** Runs the setup of the Plugins that came, and undoes it for the ones that went. */
+  function syncSetups(): void {
+    if (!mounted) {
+      return;
+    }
+    const current = config.get().plugins;
+    const names = new Set(current.map(plugin => plugin.name));
+    for (const [name, undo] of [...mounted].reverse()) {
+      if (!names.has(name)) {
+        mounted.delete(name);
+        callSafely(() => undo?.());
+      }
+    }
+    for (const plugin of current) {
+      if (!mounted.has(plugin.name)) {
+        // Marked before the setup runs, so a setup that changes the Plugins does not run again.
+        mounted.set(plugin.name, undefined);
+        callSafely(() => {
+          const undo = plugin.setup?.(timeline) ?? undefined;
+          if (mounted?.has(plugin.name)) {
+            mounted.set(plugin.name, undo);
+          } else {
+            undo?.();
+          }
+        });
+      }
+    }
+  }
 
   const timeline: TimelineInstance<TItem> = {
-    state: { items, tracks, visibleTracks, selection, focus, gesture, grab, previews, time, playing },
+    // The cast: the same config, read with the loose Item type.
+    state: {
+      items,
+      tracks,
+      visibleTracks,
+      selection,
+      focus,
+      gesture,
+      grab,
+      previews,
+      time,
+      playing,
+      config: config as unknown as Readable<TimelineConfig>,
+    },
     transact(write, meta = {}) {
       if (draft) {
         write(draft.writer);
@@ -1142,7 +1227,15 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         next.items?.forEach(checkItem);
       }
       const previous = options;
+      const changesConfig = configKeys.some(key => key in next && next[key] !== options[key]);
+      if (changesConfig) {
+        setConfigInputs({ ...configInputs.get(), options: { ...options, ...next } });
+      }
       options = { ...options, ...next };
+      if (changesConfig) {
+        configInputs.set({ ...configInputs.get(), options });
+        syncSetups();
+      }
       // Passing records, changed or not, is the answer of the owner to what it was told.
       if ('items' in next) {
         reportedItems.clear();
@@ -1172,25 +1265,11 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     },
     timeModel,
     now,
-    getSnapSources() {
-      if (!snapSources || snapSources.from !== options.snapSources) {
-        const given = options.snapSources;
-        const list = typeof given === 'function' ? given(defaultSnapSources) : (given ?? defaultSnapSources);
-        snapSources = { from: given, list };
-      }
-      return snapSources.list;
-    },
-    getBindings() {
-      if (!bindings || bindings.from !== options.bindings) {
-        const given = options.bindings;
-        const list = typeof given === 'function' ? given(defaultBindings) : (given ?? defaultBindings);
-        bindings = { from: given, list };
-      }
-      return bindings.list;
-    },
+    getSnapSources: () => config.get().snapSources,
+    getBindings: () => config.get().bindings,
     run(call, view = null) {
       // The cast: the registry holds a definition per name, and the call pairs a name with the argument of that name.
-      const def = defs[call.command] as CommandDef<unknown, TItem> | undefined;
+      const def = config.get().commands[call.command] as CommandDef<unknown, TItem> | undefined;
       if (!def) {
         throw new TimelinedError('unknown-command', `The Command "${call.command}" is not registered.`);
       }
@@ -1203,10 +1282,61 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         activeCall = outer;
       }
     },
-    // The cast: built by name from the registry, which the type of each function follows.
-    commands: Object.fromEntries(
-      Object.keys(defs).map(command => [command, (args?: unknown) => timeline.run({ command, args } as CommandCall)]),
-    ) as unknown as CommandFunctions,
+    // The cast: a function for each Command that the config has, by name, which runs it.
+    commands: new Proxy({} as Record<string, (args?: unknown) => boolean>, {
+      get: (_, command) =>
+        typeof command === 'string' && Object.hasOwn(config.get().commands, command)
+          ? (args?: unknown) => timeline.run({ command, args } as CommandCall)
+          : undefined,
+      has: (_, command) => typeof command === 'string' && Object.hasOwn(config.get().commands, command),
+      ownKeys: () => Object.keys(config.get().commands),
+      getOwnPropertyDescriptor: (_, command) =>
+        typeof command === 'string' && Object.hasOwn(config.get().commands, command)
+          ? {
+              configurable: true,
+              enumerable: true,
+              value: (args?: unknown) => timeline.run({ command, args } as CommandCall),
+            }
+          : undefined,
+    }) as unknown as CommandFunctions,
+    use(plugin) {
+      const entry = { plugin };
+      setConfigInputs({ ...configInputs.get(), added: [...configInputs.get().added, plugin] });
+      addedEntries.push(entry);
+      syncSetups();
+      return () => {
+        const index = addedEntries.indexOf(entry);
+        if (index === -1) {
+          return;
+        }
+        addedEntries.splice(index, 1);
+        configInputs.set({ ...configInputs.get(), added: addedEntries.map(({ plugin: added }) => added) });
+        syncSetups();
+      };
+    },
+    mount() {
+      mounts += 1;
+      if (mounts === 1) {
+        mounted = new Map();
+        syncSetups();
+      }
+      let done = false;
+      return () => {
+        if (done) {
+          return;
+        }
+        done = true;
+        mounts -= 1;
+        if (mounts > 0) {
+          return;
+        }
+        const undos = [...(mounted ?? [])].reverse();
+        mounted = null;
+        for (const [, undo] of undos) {
+          callSafely(() => undo?.());
+        }
+      };
+    },
     setGesture(change) {
       batch(() => {
         // A Gesture of the app or a drag is not a grab.

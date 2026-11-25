@@ -15,6 +15,7 @@ export type { Target, ViewInput } from './input';
 export type { ItemOptions, ItemPatch, ItemTypeDef, PartialItemOptions } from './item-options';
 export { defaultItemOptions } from './item-options';
 export { overwrite } from './overwrite';
+export type { ListOption, Plugin, TimelineConfig } from './plugins';
 export type { Readable } from './reactive';
 export type {
   AnyItem,
