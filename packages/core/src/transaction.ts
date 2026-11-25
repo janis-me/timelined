@@ -48,6 +48,14 @@ export interface TransactionWriter<TItem extends AnyItem = AnyItem> {
   getItem(id: string): TItem | undefined;
   /** A Track as the Transaction has it so far. */
   getTrack(id: string): AnyTrack | undefined;
+  /** The Items of a Track that overlap a range of times, as the Transaction has them so far, in time order. */
+  queryRange(trackId: string | undefined, start: number, end: number): TItem[];
+  /**
+   * Cuts an Item into two at `at`, as the split Command does: the left part keeps the id, the right part gets one from
+   * `createId`, and `onSplit` of its type changes both. Returns the id of the right part, or `null` when `at` is not
+   * inside the Item. The Constraints do not run. A `createId` that gives the same id twice makes a second split throw.
+   */
+  splitItem(id: string, at: number): string | null;
   addItem(item: TItem): void;
   updateItem(id: string, patch: Partial<Omit<TItem, 'id'>>): void;
   /** Sets the whole Item: replaces the one with its id, which keeps its place in the order, or adds it. */
@@ -101,6 +109,7 @@ function createRecords<TRecord extends { id: string }>(base: ReadonlyMap<string,
 
   return {
     next,
+    touched,
     /** The records as a round found them, for the ids written in the round. */
     roundStart: null as Map<string, TRecord | undefined> | null,
     /** Keeps the record before the first write of a round. */
@@ -187,9 +196,17 @@ function createRecords<TRecord extends { id: string }>(base: ReadonlyMap<string,
   };
 }
 
+/** What a draft needs from its Timeline: the Items of a Track as they were, and how to cut one. */
+export interface DraftContext<TItem extends AnyItem> {
+  queryBase(trackId: string | undefined, start: number, end: number): TItem[];
+  /** The two parts of a split, before `at` and from `at` on. */
+  splitParts(item: TItem, at: number): [left: Partial<Omit<TItem, 'id'>>, right: TItem];
+}
+
 export function createDraft<TItem extends AnyItem>(
   baseItems: ReadonlyMap<string, TItem>,
   baseTracks: ReadonlyMap<string, AnyTrack>,
+  context: DraftContext<TItem>,
 ): Draft<TItem> {
   const items = createRecords(baseItems, 'Item');
   const tracks = createRecords(baseTracks, 'Track');
@@ -244,6 +261,39 @@ export function createDraft<TItem extends AnyItem>(
       diff: () => ({ items: items.result().diff, tracks: tracks.result().diff }),
       getItem: id => items.next.get(id),
       getTrack: id => tracks.next.get(id),
+      queryRange(trackId, start, end) {
+        const overlaps = (item: TItem) =>
+          item.trackId === trackId && item.start <= end && item.start + (item.duration ?? 0) >= start;
+        const found = new Map<string, TItem>();
+        // The records as they were, with the ones the Transaction changed as they are now, and the ones it added.
+        for (const record of context.queryBase(trackId, start, end)) {
+          const now = items.next.get(record.id);
+          if (now && overlaps(now)) {
+            found.set(now.id, now);
+          }
+        }
+        for (const id of items.touched) {
+          const now = items.next.get(id);
+          if (now && overlaps(now)) {
+            found.set(id, now);
+          } else {
+            found.delete(id);
+          }
+        }
+        return [...found.values()].sort((a, b) => a.start - b.start || Number(a.id > b.id) - Number(a.id < b.id));
+      },
+      splitItem(id, at) {
+        const item = items.next.get(id);
+        if (!(item?.duration !== undefined && item.start < at && at < item.start + item.duration)) {
+          return null;
+        }
+        const [left, right] = context.splitParts(item, at);
+        checkItem({ ...item, ...left });
+        checkItem(right);
+        items.update(id, left);
+        items.add(right);
+        return right.id;
+      },
     },
     startRound: () => {
       items.roundStart = new Map();

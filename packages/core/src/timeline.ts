@@ -123,10 +123,22 @@ export interface TimelineEvents<TItem extends AnyItem = AnyItem> {
   announce: { message: string };
 }
 
-/** A hook of `beforeCommit`. It gets the writer of the Transaction, and where it came from. */
+/** What a `beforeCommit` hook knows besides the writer. */
+export interface BeforeCommitContext<TItem extends AnyItem = AnyItem>
+  extends Pick<Transaction<TItem>, 'source' | 'command' | 'meta'> {
+  /**
+   * What the function of the Transaction changed, before any hook ran. A hook that reacts to an edit reads it here,
+   * so it does not react to what hooks wrote, its own writes included. A hook that keeps records right whoever changed
+   * them, such as one that moves the offset of an audio clip with a trim of its start, reads `tx.diff()` instead.
+   */
+  edit: Pick<Transaction<TItem>, 'items' | 'tracks'>;
+  timeline: TimelineInstance<TItem>;
+}
+
+/** A hook of `beforeCommit`. It gets the writer of the Transaction, and what it is about. */
 export type BeforeCommitHook<TItem extends AnyItem = AnyItem> = (
   tx: TransactionWriter<TItem>,
-  transaction: Pick<Transaction<TItem>, 'source' | 'command' | 'meta'>,
+  context: BeforeCommitContext<TItem>,
 ) => void;
 
 const MAX_HOOK_ROUNDS = 100;
@@ -688,13 +700,20 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
     timeline.transact(tx => {
       for (const item of group) {
-        const end = item.start + (item.duration ?? 0);
-        const id = options.createId ? options.createId({ kind: 'item', source: item }) : randomId();
-        const [left, right] = itemTypeOf(item, options.itemTypes)?.onSplit?.(item, at) ?? [{}, {}];
-        tx.updateItem(item.id, { ...left, duration: at - item.start } as Partial<Omit<TItem, 'id'>>);
-        tx.addItem({ ...item, ...right, id, start: at, duration: end - at });
+        tx.splitItem(item.id, at);
       }
     });
+  }
+
+  /** The two parts of a split: the left keeps the id, the right gets a new one, and the type changes their data. */
+  function splitParts(item: TItem, at: number): [Partial<Omit<TItem, 'id'>>, TItem] {
+    const end = item.start + (item.duration ?? 0);
+    const id = options.createId ? options.createId({ kind: 'item', source: item }) : randomId();
+    const [left, right] = itemTypeOf(item, options.itemTypes)?.onSplit?.(item, at) ?? [{}, {}];
+    return [
+      { ...left, duration: at - item.start } as Partial<Omit<TItem, 'id'>>,
+      { ...item, ...right, id, start: at, duration: end - at },
+    ];
   }
 
   function constraintList(): readonly Constraint<TItem>[] {
@@ -742,6 +761,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
 
   /** Runs the `beforeCommit` hooks in rounds, until a round changes nothing. */
   function runHooks(current: Draft<TItem>, about: Pick<Transaction<TItem>, 'source' | 'command' | 'meta'>): void {
+    if (hooks.size === 0) {
+      return;
+    }
+    const context: BeforeCommitContext<TItem> = { ...about, edit: current.writer.diff(), timeline };
     for (let round = 0; hooks.size > 0 && !current.aborted(); round++) {
       if (round === MAX_HOOK_ROUNDS) {
         throw new TimelinedError(
@@ -753,7 +776,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       for (const hook of [...hooks]) {
         // A hook that an earlier one removed does not run any more.
         if (hooks.has(hook)) {
-          hook(current.writer, about);
+          hook(current.writer, context);
         }
         if (current.aborted()) {
           return;
@@ -1047,7 +1070,17 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       const about = aboutOf(meta);
       let result: DraftResult<TItem> | null;
       try {
-        const current = createDraft(baseItems, baseTracks);
+        const current = createDraft(baseItems, baseTracks, {
+          // The index is of the displayed Items. While the owner of controlled Items has not passed the last change
+          // back, the base is the reported Items, which the index does not have.
+          queryBase: (trackId, start, end) =>
+            baseItems === items.get()
+              ? rangeIndex.query(trackId, start, end)
+              : [...baseItems.values()].filter(
+                  item => item.trackId === trackId && item.start <= end && item.start + (item.duration ?? 0) >= start,
+                ),
+          splitParts,
+        });
         draft = current;
         write(current.writer);
         // A diff from a history or from another copy of the document is complete already.
