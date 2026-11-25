@@ -1,4 +1,4 @@
-import type { View } from '@timelined/core';
+import type { AnyItem, View } from '@timelined/core';
 import type { Cleanup } from './cleanup';
 import { writeWhilePlaying } from './playing';
 import type { Registry } from './registry';
@@ -46,6 +46,40 @@ export function createWriter(view: View, registry: Registry): Writer {
     // One Item element is a stop of the Tab key: the one with the Focus, or else the first that registered.
     const tabStop = focusedId === undefined ? registry.items.keys().next().value === id : focusedId === id;
     setAttribute(element, 'tabindex', tabStop ? '0' : '-1');
+  }
+
+  /**
+   * Whether a Span overlaps another Span on its Track, where the Gesture shows them: the Items of the Gesture at their
+   * Previews, the others where they are. Edges that only touch are no overlap.
+   */
+  // The Previews as a list, made once for all the Items of a pass.
+  let previewList: { from: ReadonlyMap<string, AnyItem>; list: AnyItem[] } | null = null;
+
+  function overlaps(id: string): boolean {
+    const previews = timeline.state.previews.get();
+    if (previewList?.from !== previews) {
+      previewList = { from: previews, list: [...previews.values()] };
+    }
+    const item = previews.get(id) ?? timeline.getItem(id);
+    if (item?.duration === undefined) {
+      return false;
+    }
+    const { start, trackId } = item;
+    const end = start + item.duration;
+    const crosses = (other: AnyItem): boolean =>
+      other.id !== id &&
+      other.trackId === trackId &&
+      other.duration !== undefined &&
+      other.start < end &&
+      other.start + other.duration > start;
+    return (
+      timeline.queryRange(trackId, start, end).some(other => !previews.has(other.id) && crosses(other)) ||
+      previewList.list.some(crosses)
+    );
+  }
+
+  function writeOverlap(id: string, element: HTMLElement): void {
+    setAttribute(element, 'data-overlap', overlaps(id) ? '' : null);
   }
 
   function writeGeometry(id: string, element: HTMLElement): void {
@@ -111,6 +145,7 @@ export function createWriter(view: View, registry: Registry): Writer {
     item(id, element) {
       writeState(id, element);
       writeGeometry(id, element);
+      writeOverlap(id, element);
     },
     tick: writeTick,
     content: writeOffset,
@@ -124,6 +159,8 @@ export function createWriter(view: View, registry: Registry): Writer {
         timeline.state.items.subscribe(forItems(writeState)),
         timeline.state.gesture.subscribe(forItems(writeState)),
         timeline.state.previews.subscribe(forItems(writeGeometry)),
+        timeline.state.items.subscribe(forItems(writeOverlap)),
+        timeline.state.previews.subscribe(forItems(writeOverlap)),
         view.state.layout.subscribe(forItems(writeGeometry)),
         view.state.layout.subscribe(writeTicks),
         view.state.offset.subscribe(writeOffsets),
@@ -136,6 +173,7 @@ export function createWriter(view: View, registry: Registry): Writer {
       ];
       forItems(writeState)();
       forItems(writeGeometry)();
+      forItems(writeOverlap)();
       writeTicks();
       writeOffsets();
       writePlayheads();
