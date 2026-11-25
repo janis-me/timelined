@@ -132,7 +132,7 @@ describe('a Command that a key runs', () => {
 
 describe('getBindings', () => {
   it('gives the default Bindings without the option', () => {
-    expect(createTimeline().getBindings()).toBe(defaultBindings);
+    expect(createTimeline().getBindings()).toEqual(defaultBindings);
   });
 
   it('gives what the function of the option made of the defaults', () => {

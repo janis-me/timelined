@@ -1,5 +1,7 @@
-import { Timeline } from '@timelined/react';
-import { describe, expect, it } from 'vitest';
+import { createTimeline, Timeline } from '@timelined/react';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { describe, expect, it, vi } from 'vitest';
 import { Clip, Editor, ProviderWithOwnTimeline, RootWithOwnTimeline } from './fixtures/components';
 import { itemElements, render } from './fixtures/render';
 
@@ -236,5 +238,22 @@ describe('Timeline.Item', () => {
     const container = await render(<Editor items={[...items, { id: 'marker', start: 5000 }]} />);
 
     expect(itemElements(container).map(element => element.hasAttribute('data-point'))).toEqual([false, false, true]);
+  });
+});
+
+describe('the setup of a Plugin in React', () => {
+  it('runs while a Provider of its Timeline is on the page, and is undone when it goes', async () => {
+    const undo = vi.fn();
+    const setup = vi.fn(() => undo);
+    const timeline = createTimeline({ plugins: defaults => [...defaults, { name: 'setup', setup }] });
+    const container = document.createElement('div');
+    document.body.replaceChildren(container);
+    const root = createRoot(container);
+    await act(() => root.render(<Timeline.Provider timeline={timeline} />));
+    const whileShown = [setup.mock.calls.length, undo.mock.calls.length];
+
+    await act(() => root.unmount());
+
+    expect([whileShown, undo.mock.calls.length]).toEqual([[1, 0], 1]);
   });
 });

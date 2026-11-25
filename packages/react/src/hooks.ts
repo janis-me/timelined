@@ -11,7 +11,7 @@ import {
   type ViewOptions,
   type Viewport,
 } from '@timelined/core';
-import { use, useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { use, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { TimelineContext, ViewContext } from './context';
 
 export function useValue<T>(readable: Readable<T>): T {
@@ -53,6 +53,7 @@ export function useCreateTimeline<TItem extends AnyItem = AnyItem>(
 ): TimelineInstance<TItem> {
   const [timeline] = useState(() => createTimeline(options));
   useSetOptions(timeline, options);
+  useEffect(() => timeline.mount(), [timeline]);
   return timeline;
 }
 
