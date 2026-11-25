@@ -30,6 +30,14 @@ describe('the element of an Item', () => {
     expect(a.hasAttribute('aria-selected')).toBe(false);
   });
 
+  it('has no aria-selected once the options of the Timeline stop Items from being selected', () => {
+    const { timeline, a } = mountRegistered();
+
+    timeline.setOptions({ itemOptions: { selectable: false } });
+
+    expect(a.hasAttribute('aria-selected')).toBe(false);
+  });
+
   it('is written when it registers while the root is active', () => {
     const { timeline, dom, root, a } = mount();
     dom.root(root);

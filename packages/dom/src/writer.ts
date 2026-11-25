@@ -157,6 +157,8 @@ export function createWriter(view: View, registry: Registry): Writer {
         timeline.state.focus.subscribe(forItems(writeState)),
         timeline.state.items.subscribe(forItems(writeGeometry)),
         timeline.state.items.subscribe(forItems(writeState)),
+        // The Item options, such as `selectable`, can change with an option or a Plugin.
+        timeline.state.config.subscribe(forItems(writeState)),
         timeline.state.gesture.subscribe(forItems(writeState)),
         timeline.state.previews.subscribe(forItems(writeGeometry)),
         timeline.state.items.subscribe(forItems(writeOverlap)),
