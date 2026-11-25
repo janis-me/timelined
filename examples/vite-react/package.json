@@ -15,9 +15,11 @@
     "react-dom": "catalog:react"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "catalog:styling",
     "@timelined/typescript-config": "workspace:*",
     "@types/react": "catalog:react",
     "@types/react-dom": "catalog:react",
+    "tailwindcss": "catalog:styling",
     "typescript": "catalog:typescript",
     "vite": "catalog:tooling"
   }

@@ -187,17 +187,12 @@ export function Audio(): ReactNode {
   return (
     <main>
       <h1>Audio</h1>
-      <p>
-        Every region plays a part of a recording and draws that part of its waveform. No sound is played here: the clock
-        only counts time.
-      </p>
+      <p>Each region plays a part of a recording.</p>
       <TryThis
         steps={[
-          'Drag the start of a region to the right: the sound under it stays where it is, and the region shows less of it.',
-          'Drag it back to the left: the region stops where the recording begins. The end stops where it ends.',
-          'Move a region: its sound moves with it.',
-          'Select a region, move the playhead into it and split: the right part goes on with the same sound.',
-          'Hold Ctrl and scroll, or pinch, to zoom: the waveform keeps its shape.',
+          'Trim the start of a region: the sound stays in place.',
+          'Trim past the start of the recording: it stops there.',
+          'Split a region: the right part goes on with the same sound.',
         ]}
       />
       <Timeline.Provider timeline={timeline}>

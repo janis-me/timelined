@@ -87,18 +87,8 @@ export function Styling(): ReactNode {
   return (
     <main>
       <h1>Styling</h1>
-      <p>
-        The library renders bare elements with data attributes and writes only their place and size. The look comes from
-        the components and the CSS of the app: here, avatars in the headers, cards with a progress bar, and the labels
-        of the Ruler.
-      </p>
-      <TryThis
-        steps={[
-          'Switch between the two looks: the data, the Selection and the zoom stay.',
-          'Select, drag and trim a task: the state attributes (data-selected, data-dragging) drive the styles.',
-          'Move a task to another person: the count in both headers follows.',
-        ]}
-      />
+      <p>The same Timeline in two looks.</p>
+      <TryThis steps={['Switch the look.', 'Drag a task to another person.']} />
       <fieldset className="toolbar">
         <legend>Look</legend>
         {themes.map(({ id, name }) => (

@@ -169,6 +169,14 @@
       }
     },
     {
+      "includes": ["examples/**/*.css"],
+      "css": {
+        "parser": {
+          "tailwindDirectives": true
+        }
+      }
+    },
+    {
       "includes": ["**/vitest.config.ts"],
       "linter": {
         "rules": {
