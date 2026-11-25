@@ -1,9 +1,6 @@
 /* Styles of the examples only, on the palette of Tailwind. */
 
-/*
- * The structure of the Timeline goes above the reset of Tailwind, which sets the margin of every element to 0, and below
- * the utilities. Without this order, `timelined` would be the first layer and lose to the reset.
- */
+/* The structure of the Timeline goes above the reset of Tailwind and below its utilities, so a utility can change it. */
 @layer theme, base, timelined, components, utilities;
 @import "tailwindcss";
 @import "@timelined/react/base.css";
