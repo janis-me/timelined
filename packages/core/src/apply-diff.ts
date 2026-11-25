@@ -32,3 +32,17 @@ export function applyDiffToArray<TRecord extends { id: string }>(
   }
   return next;
 }
+
+/** The diff that undoes a diff: added records are removed, removed ones are added, and each update goes back. */
+export function invertDiff<TRecord>(diff: RecordsDiff<TRecord>): RecordsDiff<TRecord> {
+  // Without a prototype, as the diffs of a Transaction, so an id such as `toString` is a key like any other.
+  const updated: Record<string, [from: TRecord, to: TRecord]> = Object.create(null);
+  for (const [id, [from, to]] of Object.entries(diff.updated)) {
+    updated[id] = [to, from];
+  }
+  return {
+    added: Object.assign(Object.create(null), diff.removed),
+    updated,
+    removed: Object.assign(Object.create(null), diff.added),
+  };
+}

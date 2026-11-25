@@ -196,11 +196,66 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
    * A call inside `write` joins the running Transaction and returns `null`.
    */
   transact(write: (tx: TransactionWriter<TItem>) => void, meta?: TransactionMeta): Transaction<TItem> | null;
+  /**
+   * Makes the changes of a diff from outside in one Transaction, such as the inverted diff of an undo or a change of a
+   * collaborator. An update writes only the fields that it changed onto the record as it is now, so a change made in
+   * between to another field is kept, and it is skipped for a record that is gone. Fields are compared by identity, so
+   * an object that was created again, such as `data` parsed from JSON, counts as changed. An added record replaces the
+   * one with its id, and a removed one goes if it is there, with the Items that are still on a removed Track.
+   */
+  apply(
+    diff: { items?: RecordsDiff<TItem> | undefined; tracks?: RecordsDiff<AnyTrack> | undefined },
+    meta?: TransactionMeta,
+  ): Transaction<TItem> | null;
   /** Listens to an event. Returns the function that stops listening. */
   on<TName extends keyof TimelineEvents>(
     event: TName,
     listener: (payload: TimelineEvents<TItem>[TName]) => void,
   ): () => void;
+}
+
+/**
+ * A record with the fields that an update changed, from `from` to `to`, written onto it: a field that `to` lacks is
+ * removed. The other fields stay as they are now, so a change made in between is kept.
+ */
+function patched<TRecord extends object>(current: TRecord, from: TRecord, to: TRecord): TRecord {
+  const next = new Map(Object.entries(current));
+  const before = new Map(Object.entries(from));
+  const after = new Map(Object.entries(to));
+  for (const key of new Set([...before.keys(), ...after.keys()])) {
+    if (before.has(key) !== after.has(key) || before.get(key) !== after.get(key)) {
+      if (after.has(key)) {
+        next.set(key, after.get(key));
+      } else {
+        next.delete(key);
+      }
+    }
+  }
+  // The cast: a copy of the record with some of its own fields set or removed, as the diff has them.
+  return Object.fromEntries(next) as TRecord;
+}
+
+/** Puts the added records, and writes each update onto its record as it is now. An update of a record that is gone is skipped. */
+function putChanges<TRecord extends object>(
+  diff: RecordsDiff<TRecord> | undefined,
+  get: (id: string) => TRecord | undefined,
+  put: (record: TRecord) => void,
+): void {
+  for (const record of Object.values(diff?.added ?? {})) {
+    put(record);
+  }
+  for (const [id, [from, to]] of Object.entries(diff?.updated ?? {})) {
+    const current = get(id);
+    if (current) {
+      put(patched(current, from, to));
+    }
+  }
+}
+
+function removeChanges(diff: RecordsDiff<unknown> | undefined, remove: (id: string) => void): void {
+  for (const id of Object.keys(diff?.removed ?? {})) {
+    remove(id);
+  }
 }
 
 /** What changed between two sets of records. A record is unchanged when it is the same object. */
@@ -1125,6 +1180,24 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         grabPart.set(null);
         changeGesture(change);
       });
+    },
+    apply(diff, meta) {
+      return timeline.transact(tx => {
+        // Records are put before any is removed: an Item can go to a Track that comes back, and Items move away from a
+        // Track before it is removed.
+        putChanges(
+          diff.tracks,
+          id => tx.getTrack(id),
+          track => tx.putTrack(track),
+        );
+        putChanges(
+          diff.items,
+          id => tx.getItem(id),
+          item => tx.putItem(item),
+        );
+        removeChanges(diff.items, id => tx.removeItem(id));
+        removeChanges(diff.tracks, id => tx.removeTrack(id));
+      }, meta);
     },
     beforeCommit(hook) {
       hooks.add(hook);
