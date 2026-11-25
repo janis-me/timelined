@@ -20,7 +20,10 @@ describe('a Transaction', () => {
     const transaction = timeline.transact(tx => tx.addItem(c));
 
     expect(timeline.getItem('c')).toBe(c);
-    expect(transaction).toEqual({ items: { added: { c }, updated: {}, removed: {} }, tracks: none });
+    expect({ items: transaction?.items, tracks: transaction?.tracks }).toEqual({
+      items: { added: { c }, updated: {}, removed: {} },
+      tracks: none,
+    });
   });
 
   it('updates an Item with a new record and leaves the other records as they are', () => {
@@ -30,7 +33,7 @@ describe('a Transaction', () => {
 
     expect(timeline.getItem('a')).toEqual({ id: 'a', start: 500, duration: 1000 });
     expect(timeline.getItem('b')).toBe(b);
-    expect(transaction).toEqual({
+    expect({ items: transaction?.items, tracks: transaction?.tracks }).toEqual({
       items: { added: {}, updated: { a: [a, { id: 'a', start: 500, duration: 1000 }] }, removed: {} },
       tracks: none,
     });
@@ -42,7 +45,10 @@ describe('a Transaction', () => {
     const transaction = timeline.transact(tx => tx.removeItem('a'));
 
     expect(timeline.getItem('a')).toBeUndefined();
-    expect(transaction).toEqual({ items: { added: {}, updated: {}, removed: { a } }, tracks: none });
+    expect({ items: transaction?.items, tracks: transaction?.tracks }).toEqual({
+      items: { added: {}, updated: {}, removed: { a } },
+      tracks: none,
+    });
   });
 
   it('squashes several changes of one Item into one', () => {

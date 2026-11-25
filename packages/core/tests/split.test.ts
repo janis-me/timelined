@@ -16,7 +16,11 @@ const noMods = { shift: false, alt: false, mod: false, repeat: false };
  * Point. `a` has the Focus.
  */
 /** The right part of `a` is `a-right`, unless `options` says otherwise. */
-function setup(options: TimelineOptions = { createId: ({ source }) => `${source.id}-right` }) {
+function setup(
+  options: TimelineOptions = {
+    createId: context => (context.kind === 'item' ? `${context.source.id}-right` : 'transaction'),
+  },
+) {
   const timeline = createTimeline({
     defaultTracks: [{ id: 't1' }, { id: 't2' }, { id: 't3' }],
     defaultItems: [
@@ -148,9 +152,12 @@ describe('the ids of the right parts', () => {
   it('come from createId, which gets the Item that was cut as it was before', () => {
     const contexts: string[][] = [];
     const { timeline } = setup({
-      createId: ({ kind, source }) => {
-        contexts.push([kind, source.id, String(source.duration)]);
-        return `${source.id}-right`;
+      createId: context => {
+        if (context.kind !== 'item') {
+          return 'transaction';
+        }
+        contexts.push([context.kind, context.source.id, String(context.source.duration)]);
+        return `${context.source.id}-right`;
       },
     });
 
