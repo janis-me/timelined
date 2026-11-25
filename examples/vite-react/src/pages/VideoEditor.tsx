@@ -4,6 +4,7 @@ import {
   type Constraint,
   durationConstraint,
   frames,
+  overwrite,
   Timeline,
   useCreateTimeline,
   useCreateView,
@@ -11,7 +12,7 @@ import {
   useSelection,
   useTimeline,
 } from '@timelined/react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { TryThis } from '../TryThis';
 
 const FPS = 30;
@@ -87,6 +88,9 @@ const constraints = (defaults: readonly Constraint[]): Constraint[] => [
 
 function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap: boolean) => void }): ReactNode {
   const timeline = useTimeline();
+  const [overwriting, setOverwriting] = useState(false);
+  // A clip that is dropped on others cuts them, as the overwrite of an editor does.
+  useEffect(() => (overwriting ? timeline.beforeCommit(overwrite()) : undefined), [timeline, overwriting]);
   const playing = usePlaying();
   const { ids } = useSelection();
 
@@ -117,6 +121,10 @@ function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap:
         <input type="checkbox" checked={snap} onChange={event => onSnapChange(event.target.checked)} />
         Snap
       </label>
+      <label>
+        <input type="checkbox" checked={overwriting} onChange={event => setOverwriting(event.target.checked)} />
+        Overwrite
+      </label>
     </div>
   );
 }
@@ -142,6 +150,7 @@ export function VideoEditor(): ReactNode {
           'Drag a clip near another: it snaps. Hold Cmd or Ctrl to drag freely.',
           'Drag the edge of a clip to trim it.',
           'Select a clip, click the Ruler and press S to split.',
+          'Turn on Overwrite and drop a clip on another: the covered part is cut.',
         ]}
       />
       <Timeline.Provider timeline={timeline}>
