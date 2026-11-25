@@ -9,6 +9,7 @@ import { createReported } from './controlled';
 import { createEmitter } from './emitter';
 import { TimelinedError } from './errors';
 import { neighbourOf } from './focus';
+import { type CreateIdContext, randomId } from './ids';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
 import type {
@@ -80,6 +81,8 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
     | readonly SnapSource<TItem>[]
     | ((defaults: readonly SnapSource<TItem>[]) => readonly SnapSource<TItem>[])
     | undefined;
+  /** Gives the id of a new Item that a Command makes, such as the right part of a split. A random UUID without it. */
+  createId?(context: CreateIdContext<TItem>): string;
   /** The texts that screen readers announce while keys edit Items, in place of the ones of `defaultMessages`. */
   messages?: Partial<Messages<TItem>> | undefined;
   /** The authority on the current time. A Clock that counts real time without it. Read once, when the Timeline is created. */
@@ -468,14 +471,33 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   let constraints: { from: TimelineOptions<TItem>['constraints']; list: readonly Constraint<TItem>[] } | null = null;
   let snapSources: { from: TimelineOptions<TItem>['snapSources']; list: readonly SnapSource<TItem>[] } | null = null;
 
-  /** The change after the Constraints, for the selected Items. `null` when one of them rejected it. */
-  function constrainedChange(change: GestureChange, group: readonly TItem[]): GestureChange | null {
+  /** Cuts each Item at `at`, in one Transaction. The left part keeps the id. */
+  function splitItems(group: readonly TItem[], at: number): void {
+    if (group.length === 0) {
+      return;
+    }
+    timeline.transact(tx => {
+      for (const item of group) {
+        const end = item.start + (item.duration ?? 0);
+        const id = options.createId ? options.createId({ kind: 'item', source: item }) : randomId();
+        tx.updateItem(item.id, { duration: at - item.start } as Partial<Omit<TItem, 'id'>>);
+        tx.addItem({ ...item, id, start: at, duration: end - at });
+      }
+    });
+  }
+
+  function constraintList(): readonly Constraint<TItem>[] {
     if (!constraints || constraints.from !== options.constraints) {
       const given = options.constraints;
       const list = typeof given === 'function' ? given(defaultConstraints) : (given ?? defaultConstraints);
       constraints = { from: given, list };
     }
-    const next = constrained(constraints.list, { ...change, items: group }, { timeline });
+    return constraints.list;
+  }
+
+  /** The change after the Constraints, for the selected Items. `null` when one of them rejected it. */
+  function constrainedChange(change: GestureChange, group: readonly TItem[]): GestureChange | null {
+    const next = constrained(constraintList(), { ...change, items: group }, { timeline });
     // A group moves to other Tracks only when every Item has one to go to, also without the Track rule.
     if (
       next?.kind === 'move' &&
@@ -650,6 +672,25 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       run(_, { edge, delta }) {
         checkFinite('The delta of a resize', delta);
         return runChange({ kind: 'resize', edge, delta }) !== false;
+      },
+    },
+    split: {
+      run(_, { at = timeline.now() }) {
+        checkFinite('The time of a split', at);
+        const inside = (cut: number) => (item: TItem) =>
+          item.duration !== undefined && item.start < cut && cut < item.start + item.duration;
+        const group = selectedItems().filter(inside(at));
+        if (group.length === 0) {
+          return false;
+        }
+        const next = constrained(constraintList(), { kind: 'split', at, items: group }, { timeline });
+        batch(() => {
+          gesture.set(null);
+          if (next) {
+            splitItems(group.filter(inside(next.at)), next.at);
+          }
+        });
+        return true;
       },
     },
     cancel: {

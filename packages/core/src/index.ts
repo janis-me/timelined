@@ -10,6 +10,7 @@ export type { Constraint, ConstraintContext, Proposal } from './constraints';
 export { defaultConstraints, durationConstraint, tracksConstraint } from './constraints';
 export type { TimelinedErrorCode } from './errors';
 export { TimelinedError } from './errors';
+export type { CreateIdContext } from './ids';
 export type { Target, ViewInput } from './input';
 export type { Readable } from './reactive';
 export type {
@@ -21,6 +22,7 @@ export type {
   Grab,
   GrabPart,
   Selection,
+  SplitChange,
   VisibleTrack,
 } from './records';
 export type { Snap, SnapContext, SnapSource } from './snapping';

@@ -14,7 +14,10 @@ const invalid = expect.objectContaining({ code: 'invalid-argument' });
 /** Keeps every Item at a start of 0 or later. */
 const notBeforeZero: Constraint = {
   key: 'not-before-zero',
-  apply: proposal => ({ ...proposal, delta: Math.max(proposal.delta, -Math.min(...proposal.items.map(i => i.start))) }),
+  apply: proposal =>
+    proposal.kind === 'split'
+      ? proposal
+      : { ...proposal, delta: Math.max(proposal.delta, -Math.min(...proposal.items.map(i => i.start))) },
 };
 
 const rejectAll: Constraint = { key: 'reject', apply: () => null };
@@ -88,7 +91,10 @@ describe('a Constraint', () => {
   });
 
   it('gets the Proposal that the one before it returned', () => {
-    const halve: Constraint = { key: 'halve', apply: proposal => ({ ...proposal, delta: proposal.delta / 2 }) };
+    const halve: Constraint = {
+      key: 'halve',
+      apply: proposal => (proposal.kind === 'split' ? proposal : { ...proposal, delta: proposal.delta / 2 }),
+    };
     const { timeline, startOf } = setup([notBeforeZero, halve]);
 
     timeline.commands.move({ delta: -300 });

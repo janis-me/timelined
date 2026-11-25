@@ -40,6 +40,12 @@ export type GestureChange =
   | { kind: 'move'; delta: number; trackDelta: number }
   | { kind: 'resize'; edge: 'start' | 'end'; delta: number };
 
+/** What the split Command does: it cuts each selected Item that `at` is inside into two at that time. */
+export interface SplitChange {
+  kind: 'split';
+  at: number;
+}
+
 /**
  * What an input in progress, such as a drag, would change, with the Items it is about. It is shown as a Preview
  * and changes no Item until it commits.

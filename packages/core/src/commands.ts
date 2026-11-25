@@ -25,6 +25,13 @@ export interface BaselineCommands {
    */
   resize: { edge: 'start' | 'end'; delta: number };
   /**
+   * Cuts each selected Item that `at` is inside into two at that time, in one Transaction, unless a Constraint rejects
+   * it: by default when a part would be shorter than 1. `at` is the current time without it. The left part keeps the id,
+   * so the Selection and the Focus stay on it. The right part is a copy with a new id from `createId`. Points and Items
+   * that `at` is on the edge of stay whole. It ends the Gesture in progress.
+   */
+  split: { at?: number };
+  /**
    * Moves the selected Items by one key step, in one Transaction, as far as the Constraints allow: the Item with the
    * Focus, or else the first selected one, starts one step from where it started. With the View of a key the step goes
    * to the next line of its grid or is its fixed step (`View.stepFrom`); without a View it is the fixed step of the
