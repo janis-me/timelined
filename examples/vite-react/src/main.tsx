@@ -1,7 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Page } from './Page';
-import '@timelined/react/base.css';
 import './app.css';
 
 const root = document.getElementById('root');

@@ -120,18 +120,12 @@ export function SnappingLab(): ReactNode {
   return (
     <main>
       <h1>Snapping lab</h1>
-      <p>
-        A drag snaps an edge to the closest time of the sources within reach, and a source of a higher priority wins
-        over a closer time of a lower one. The grid has priority -1, the others 0. Hold Cmd or Ctrl during a drag to
-        turn snapping around.
-      </p>
+      <p>Turn snap sources on and off, and change how close a drag snaps.</p>
       <TryThis
         steps={[
-          'Drag a clip near a marker and another clip edge at once: the marker wins. Turn off "Markers first" and the closer one wins.',
-          'Zoom in until the grid is dense: clip edges and the playhead still win over a closer grid line.',
-          'Turn off every source and drag a clip: it moves freely.',
-          'Move the snap distance to 30 px: edges snap from further away.',
-          'Each guide is colored by its source: markers orange, Items blue, the playhead red, the grid gray.',
+          'Drag a clip near a marker and a clip edge at once.',
+          'Turn off "Markers first" and try again.',
+          'Change the snap distance.',
         ]}
       />
       <Timeline.Provider timeline={timeline}>

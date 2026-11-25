@@ -136,14 +136,12 @@ export function VideoEditor(): ReactNode {
   return (
     <main>
       <h1>Video editor</h1>
-      <p>A cut of 20 seconds at {FPS} frames per second. Every time is a frame, and the Ruler shows timecode.</p>
+      <p>Clips at {FPS} frames per second.</p>
       <TryThis
         steps={[
-          'Drag a clip onto another clip: it snaps to its edges, and to the playhead. Hold Cmd or Ctrl to drag freely.',
-          'Drag the edge of a clip to trim it. A clip stays at least half a second long.',
-          'Click the Ruler to move the playhead, select clips and press S or Split: they are cut on the frame.',
-          'Try to drag a title onto the video Track: titles and audio stay on their Tracks.',
-          'Cmd or Ctrl and a click adds a clip to the selection, Shift and a click selects the clips between.',
+          'Drag a clip near another: it snaps. Hold Cmd or Ctrl to drag freely.',
+          'Drag the edge of a clip to trim it.',
+          'Select a clip, click the Ruler and press S to split.',
         ]}
       />
       <Timeline.Provider timeline={timeline}>

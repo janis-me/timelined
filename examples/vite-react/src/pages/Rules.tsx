@@ -141,17 +141,12 @@ export function Rules(): ReactNode {
   return (
     <main>
       <h1>Rules</h1>
-      <p>
-        What an edit may do comes from Item options (on the Timeline, a Track, a type of Item or one Item) and from
-        Constraints, which narrow or stop each move, resize and split. Times are milliseconds.
-      </p>
+      <p>Each switch turns one rule on or off.</p>
       <TryThis
         steps={[
-          'Drag a voice line onto the video Track: it moves in time but stays on its Track. Turn off the lane rule and try again.',
-          'Shrink a clip from its end: it stops at one second. Turn off the minimum and it goes down to one millisecond.',
-          'Drag the first shot to the left: it stops at 0.',
-          'The title has no handles: its type says it cannot be resized.',
-          'Lock the music Track, then try to move, trim, split (S) or delete (Delete) the score.',
+          'Drag a voice line onto the video Track.',
+          'Shrink a clip from its end.',
+          'Lock the music Track, then try to edit the score.',
         ]}
       />
       <Timeline.Provider timeline={timeline}>

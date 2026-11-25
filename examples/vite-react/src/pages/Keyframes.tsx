@@ -143,17 +143,12 @@ export function Keyframes(): ReactNode {
   return (
     <main>
       <h1>Keyframes</h1>
-      <p>
-        An animation timeline: each Track is a property of one layer, and each keyframe is a Point, an Item without a
-        duration. The headers show the value of each property at the playhead.
-      </p>
+      <p>One Track per property. The headers show the values at the playhead.</p>
       <TryThis
         steps={[
-          'Play, or drag the Ruler, and watch the values in the headers follow the keyframes.',
-          'Drag a keyframe: it moves frame by frame and snaps to the keyframes of the other properties and the playhead.',
-          'Shift and a click on another keyframe selects every keyframe in between, across the properties. Drag them together.',
-          'Move the playhead and press + in a header to add a keyframe there.',
-          'With the keys: arrows move between keyframes, Alt and an arrow nudges by a frame, Shift and Alt by ten.',
+          'Play, or drag the Ruler, and watch the values.',
+          'Drag a keyframe, or Shift-click to select several.',
+          'Press + in a header to add a keyframe at the playhead.',
         ]}
       />
       <Timeline.Provider timeline={timeline}>
