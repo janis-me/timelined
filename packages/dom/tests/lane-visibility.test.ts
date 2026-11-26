@@ -18,7 +18,10 @@ function mountBelow(px: number): Fixture {
   return fixture;
 }
 
-/** An IntersectionObserver reports after layout, so two frames are enough for it to have run. */
+/**
+ * Two frames, for a test that checks that nothing changes: an IntersectionObserver reports after layout. A test that
+ * waits for a change polls for it instead, as a slow machine can report later.
+ */
 async function afterLayout(): Promise<void> {
   for (let frames = 0; frames < 2; frames++) {
     await new Promise(resolve => {
@@ -56,9 +59,8 @@ describe('a lane that is far below the visible part of the page', () => {
     dom.trackLane(undefined, lane);
 
     window.scrollTo(0, FAR);
-    await afterLayout();
 
-    expect(view.visibleItems(undefined).get()).toEqual(['a', 'b']);
+    await expect.poll(() => view.visibleItems(undefined).get()).toEqual(['a', 'b']);
   });
 
   it('has its Items again after its cleanup ran', () => {
@@ -100,9 +102,8 @@ describe('a lane in the visible part of the page', () => {
     dom.trackLane(undefined, lane);
 
     window.scrollTo(0, FAR);
-    await afterLayout();
 
-    expect(view.visibleItems(undefined).get()).toEqual([]);
+    await expect.poll(() => view.visibleItems(undefined).get()).toEqual([]);
   });
 
   it('keeps its Items when the page is scrolled after the cleanup of the root ran', async () => {
@@ -159,9 +160,7 @@ describe('a lane in a panel that scrolls, 200 px high', () => {
     dom.root(root);
     dom.trackLane(undefined, lane);
 
-    await afterLayout();
-
-    expect(view.visibleItems(undefined).get()).toEqual(['a', 'b']);
+    await expect.poll(() => view.visibleItems(undefined).get()).toEqual(['a', 'b']);
   });
 
   it('has its Items once the panel is scrolled to it', async () => {
@@ -170,8 +169,7 @@ describe('a lane in a panel that scrolls, 200 px high', () => {
     dom.trackLane(undefined, lane);
 
     panel.scrollTop = 1000;
-    await afterLayout();
 
-    expect(view.visibleItems(undefined).get()).toEqual(['a', 'b']);
+    await expect.poll(() => view.visibleItems(undefined).get()).toEqual(['a', 'b']);
   });
 });
