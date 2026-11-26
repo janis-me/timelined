@@ -60,6 +60,8 @@ interface Step<TItem extends AnyItem> {
   at: number;
   /** The ids of the records that its first change touched. */
   ids: ReadonlySet<string>;
+  /** The Selection before its first change, which an undo restores, and after its last, which a redo restores. */
+  selection: Transaction['selection'];
 }
 
 /** The ids of every Item and Track that a Transaction changed, with a prefix, as an Item and a Track can share one. */
@@ -72,12 +74,20 @@ function touchedIds(transaction: Transaction<AnyItem>): Set<string> {
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
   a.size === b.size && [...a].every(id => b.has(id));
 
+/** Whether a diff changes a record. */
+function changes(diff: Pick<Transaction<AnyItem>, 'items' | 'tracks'>): boolean {
+  return [diff.items, diff.tracks].some(
+    ({ added, updated, removed }) =>
+      Object.keys(added).length + Object.keys(updated).length + Object.keys(removed).length > 0,
+  );
+}
+
 /**
  * Undo and redo. It records every committed Transaction, except those of another copy of the document (source
  * `remote`), its own (source `history`), and those whose `meta.history` is `'ignore'`. An undo makes the inverted diff
  * with `timeline.apply`, so it keeps a change made since to other fields, and goes through the owner of controlled
- * Items. Make it once, and pass the same object to the Timeline. It keeps the history of one Timeline: set up on
- * another one, it starts empty.
+ * Items. An undo restores the Selection from before the step, and a redo the one from after it. Make it once, and
+ * pass the same object to the Timeline. It keeps the history of one Timeline: set up on another one, it starts empty.
  *
  * ```ts
  * const undo = history();
@@ -125,6 +135,7 @@ export function history<TItem extends AnyItem = AnyItem>(options: HistoryOptions
     if (joins) {
       last.items = composeDiffs(last.items, transaction.items);
       last.tracks = composeDiffs(last.tracks, transaction.tracks);
+      last.selection = { before: last.selection.before, after: transaction.selection.after };
       last.at = at;
     } else {
       open = {
@@ -134,6 +145,7 @@ export function history<TItem extends AnyItem = AnyItem>(options: HistoryOptions
         source: transaction.source,
         at,
         ids,
+        selection: transaction.selection,
       };
       done.push(open);
       if (done.length > limit) {
@@ -156,7 +168,18 @@ export function history<TItem extends AnyItem = AnyItem>(options: HistoryOptions
     for (let step = from.pop(); step; step = from.pop()) {
       const items = invert ? invertDiff(step.items) : step.items;
       const tracks = invert ? invertDiff(step.tracks) : step.tracks;
-      if (timeline.apply({ items, tracks }, { source: 'history', command })) {
+      const own = timeline;
+      // The records and the Selection of the step in one Transaction: the `apply` inside joins it.
+      const applied = own.transact(
+        tx => {
+          own.apply({ items, tracks });
+          if (changes(tx.diff())) {
+            tx.setSelection(invert ? step.selection.before : step.selection.after);
+          }
+        },
+        { source: 'history', command },
+      );
+      if (applied) {
         // After the change: a change that a callback or a listener makes during it is a new step, which empties
         // `undone` before this step is put there.
         to.push(step);

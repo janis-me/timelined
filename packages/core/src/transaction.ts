@@ -1,7 +1,7 @@
 import { checkItem } from './check';
 import { TimelinedError } from './errors';
 import { checkTrackOrder, type OrderKey, orderAfter } from './order';
-import type { AnyItem, AnyTrack } from './records';
+import type { AnyItem, AnyTrack, Selection } from './records';
 
 /** The changes to one kind of record. A record that ends up as it started is in none of the three. */
 export interface RecordsDiff<TRecord> {
@@ -44,6 +44,12 @@ export interface Transaction<TItem extends AnyItem = AnyItem> {
   meta?: TransactionData;
   items: RecordsDiff<TItem>;
   tracks: RecordsDiff<AnyTrack>;
+  /**
+   * The Selection before the Transaction, and after it: with what `tx.setSelection` set, and without the Items that
+   * it removed. With controlled Items those go only when the owner passes the Items back, so `after` can still have
+   * them. A history restores `before` on an undo.
+   */
+  selection: { before: Selection; after: Selection };
 }
 
 /** What the function of `transact` and a `beforeCommit` hook write with. */
@@ -75,6 +81,12 @@ export interface TransactionWriter<TItem extends AnyItem = AnyItem> {
   putTrack(track: AnyTrack): void;
   /** Also removes the Items of the Track and every Track below it. */
   removeTrack(id: string): void;
+  /**
+   * Sets the Selection when the Transaction commits, together with its records, so a change can select what it made,
+   * such as the part of a split or the Items of a paste. Without a change of a record it sets the Selection alone:
+   * `transact` returns `null` and emits no Transaction. It does nothing in the Preview of a Gesture.
+   */
+  setSelection(selection: Selection): void;
 }
 
 interface DraftResult<TItem extends AnyItem> {
@@ -91,6 +103,8 @@ export interface Draft<TItem extends AnyItem> {
   startRound(): void;
   roundChanged(): boolean;
   aborted(): boolean;
+  /** What `setSelection` set last, or `null`. */
+  selection(): Selection | null;
   /** `null` when nothing changed, or when the Transaction was aborted. */
   finish(): DraftResult<TItem> | null;
   /** The diff that `finish` would commit, without the next maps, which take a copy. `null` when it was aborted. */
@@ -249,6 +263,7 @@ export function createDraft<TItem extends AnyItem>(
   const items = createRecords(baseItems, 'Item');
   const tracks = createRecords(baseTracks, 'Track');
   let aborted = false;
+  let nextSelection: Selection | null = null;
 
   // A key after the last of the siblings, so the Track keeps its place through an undo. A sibling without a key sorts
   // after every key, so a key would put the Track above it: then the Track goes without one, last as it came.
@@ -324,6 +339,9 @@ export function createDraft<TItem extends AnyItem>(
         tracks.put(record);
       },
       removeTrack: id => tracks.remove(id),
+      setSelection: selection => {
+        nextSelection = selection;
+      },
       abort: () => {
         aborted = true;
       },
@@ -370,6 +388,7 @@ export function createDraft<TItem extends AnyItem>(
     },
     roundChanged: () => items.roundChanged() || tracks.roundChanged(),
     aborted: () => aborted,
+    selection: () => nextSelection,
 
     finishDiff() {
       if (aborted) {

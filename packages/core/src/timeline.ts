@@ -913,23 +913,23 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       const baseItems = reportedItems.get() ?? items.get();
       const baseTracks = reportedTracks.get() ?? tracks.get();
       const about = aboutOf(meta);
-      const result = withDraft(baseItems, baseTracks, splitParts, current => {
+      const selectionBefore = selection.get();
+      const { result, nextSelection } = withDraft(baseItems, baseTracks, splitParts, current => {
         write(current.writer);
         // A diff from a history or from another copy of the document is complete already.
         if (about.source !== 'history' && about.source !== 'remote') {
           runHooks(current, about, false);
         }
-        return current.finish();
+        const finished = current.finish();
+        return { result: finished, nextSelection: current.aborted() ? null : current.selection() };
       });
       if (!result) {
+        if (nextSelection) {
+          setSelection(nextSelection);
+        }
         return null;
       }
       const { items: nextItems, tracks: nextTracks } = result;
-      const transaction: Transaction<TItem> = {
-        id: options.createId ? options.createId({ kind: 'transaction' }) : randomId(),
-        ...about,
-        ...result.transaction,
-      };
       const itemsChanged = nextItems !== baseItems;
       const tracksChanged = nextTracks !== baseTracks;
       if (itemsChanged && options.items !== undefined) {
@@ -939,9 +939,12 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         reportedTracks.set(nextTracks);
       }
       batch(() => {
+        if (nextSelection) {
+          setSelection(nextSelection);
+        }
         if (itemsChanged && options.items === undefined) {
           // Before the Items, so that nothing reads the new Items with the old index.
-          rangeIndex.apply(transaction.items, nextItems.values());
+          rangeIndex.apply(result.transaction.items, nextItems.values());
           const before = items.get();
           items.set(nextItems);
           pruneSelection(before);
@@ -950,6 +953,12 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
           tracks.set(nextTracks);
         }
       });
+      const transaction: Transaction<TItem> = {
+        id: options.createId ? options.createId({ kind: 'transaction' }) : randomId(),
+        ...about,
+        ...result.transaction,
+        selection: { before: selectionBefore, after: selection.get() },
+      };
       // Outside the Command that runs, so a Transaction of the app in a callback is not labeled as one of its own.
       const call = activeCall;
       activeCall = null;
