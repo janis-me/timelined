@@ -140,14 +140,14 @@ describe('a Command that a key runs', () => {
   });
 });
 
-describe('getBindings', () => {
+describe('the Bindings of the config', () => {
   it('gives the default Bindings without the option', () => {
-    expect(createTimeline().getBindings()).toEqual(defaultBindings);
+    expect(createTimeline().state.config.get().bindings).toEqual(defaultBindings);
   });
 
   it('gives what the function of the option made of the defaults', () => {
     const timeline = createTimeline({ bindings: defaults => [...defaults, { key: 'x', command: 'remove' }] });
 
-    expect(timeline.getBindings().at(-1)).toEqual({ key: 'x', command: 'remove' });
+    expect(timeline.state.config.get().bindings.at(-1)).toEqual({ key: 'x', command: 'remove' });
   });
 });

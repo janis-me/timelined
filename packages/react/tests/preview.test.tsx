@@ -15,7 +15,7 @@ describe('a lane during a Gesture', () => {
           { id: 'short', start: 900, duration: 50 },
         ]}
         defaultSelection={{ kind: 'item', ids: ['cutter'] }}
-        plugins={defaults => [...defaults, { name: 'overwrite', beforeCommit: overwrite() }]}
+        plugins={defaults => [...defaults, overwrite()]}
       >
         <Timeline.Root style={{ width: 1000 }} defaultViewport={{ zoom: 1 }}>
           <Timeline.Tracks>

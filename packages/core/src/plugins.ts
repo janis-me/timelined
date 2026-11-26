@@ -25,6 +25,12 @@ export interface Plugin<TItem extends AnyItem = AnyItem> {
   itemTypes?: Readonly<Record<string, ItemTypeDef<TItem>>>;
   /** Defaults for every Item, below the `itemOptions` option of the Timeline. */
   itemOptions?: PartialItemOptions;
+  /**
+   * Runs before each Transaction commits, after its function, and for the Preview of a Gesture: it can write more into
+   * the Transaction, or abort it. The hooks of all Plugins run in list order, and again until a round leaves every
+   * record as it found it, compared one level deep, so a hook writes a value that did not change as the same object.
+   * They do not run for the sources `history` and `remote`. A hook added at runtime comes with `timeline.use`.
+   */
   beforeCommit?(...args: Parameters<BeforeCommitHook<TItem>>): void;
   // biome-ignore lint/suspicious/noConfusingVoidType: a setup that undoes nothing has no return statement.
   setup?(timeline: TimelineInstance<TItem>): void | (() => void);

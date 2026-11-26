@@ -3,14 +3,14 @@ import {
   type AnyTrack,
   type Constraint,
   type ItemPatch,
+  type Plugin,
   Timeline,
-  type TimelineInstance,
   useCreateTimeline,
   usePlaying,
   useSelection,
   useTimeline,
 } from '@timelined/react';
-import { type ReactNode, useEffect } from 'react';
+import type { ReactNode } from 'react';
 import { TryThis } from '../TryThis';
 
 const tracks: AnyTrack[] = [{ id: 'voice' }, { id: 'music' }];
@@ -144,8 +144,9 @@ const itemTypes = {
  * its shape, a new start with the same end, so a change of code that has that shape moves the offset too. It does not
  * run for an undo or a change of a collaborator, whose diff has the offset already.
  */
-function keepSoundInPlace(timeline: TimelineInstance<Region>): () => void {
-  return timeline.beforeCommit(tx => {
+const keepSoundInPlace: Plugin<Region> = {
+  name: 'keep-sound-in-place',
+  beforeCommit(tx) {
     for (const [id, [from, to]] of Object.entries(tx.diff().items.updated)) {
       const fromEnd = from.start + (from.duration ?? 0);
       const toEnd = to.start + (to.duration ?? 0);
@@ -155,8 +156,10 @@ function keepSoundInPlace(timeline: TimelineInstance<Region>): () => void {
         tx.updateItem(id, { offset });
       }
     }
-  });
-}
+  },
+};
+
+const plugins = (defaults: readonly Plugin<Region>[]): Plugin<Region>[] => [...defaults, keepSoundInPlace];
 
 function Transport(): ReactNode {
   const timeline = useTimeline();
@@ -182,8 +185,8 @@ export function Audio(): ReactNode {
     defaultTracks: tracks,
     constraints,
     itemTypes,
+    plugins,
   });
-  useEffect(() => keepSoundInPlace(timeline), [timeline]);
   return (
     <main>
       <h1>Audio</h1>

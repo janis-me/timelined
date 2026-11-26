@@ -43,7 +43,7 @@ describe('a Plugin', () => {
       plugins: defaults => [...defaults, { name: 'keys', bindings: [{ key: 'h', command: 'hello' }] }],
     });
 
-    expect(timeline.getBindings().at(-1)).toEqual({ key: 'h', command: 'hello' });
+    expect(timeline.state.config.get().bindings.at(-1)).toEqual({ key: 'h', command: 'hello' });
   });
 
   it('replaces a Constraint of an earlier Plugin that has the same key', () => {
@@ -288,7 +288,7 @@ describe('the beforeCommit hook of a Plugin', () => {
   it('still runs in a round after another hook changed the config', () => {
     const beforeCommit = vi.fn();
     const timeline = createTimeline({ defaultItems: [{ id: 'a', start: 0, duration: 10 }] });
-    timeline.beforeCommit(() => timeline.setOptions({ itemOptions: { movable: true } }));
+    timeline.use({ name: 'options', beforeCommit: () => timeline.setOptions({ itemOptions: { movable: true } }) });
     timeline.use({ name: 'watch', beforeCommit });
 
     timeline.transact(tx => tx.updateItem('a', { start: 5 }));
@@ -311,7 +311,7 @@ describe('the default Plugins', () => {
 
     expect([
       'move' in timeline.commands,
-      timeline.getBindings().some(binding => binding.command === 'move'),
+      timeline.state.config.get().bindings.some(binding => binding.command === 'move'),
       'select' in timeline.commands,
     ]).toEqual([false, false, true]);
   });

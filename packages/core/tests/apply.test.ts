@@ -83,8 +83,11 @@ describe('timeline.apply', () => {
   it('runs the beforeCommit hooks for a diff from code', () => {
     const { timeline } = setup();
     let runs = 0;
-    timeline.beforeCommit(() => {
-      runs += 1;
+    timeline.use({
+      name: 'count',
+      beforeCommit() {
+        runs += 1;
+      },
     });
 
     timeline.apply({ items: { added: {}, updated: { a: [a, { ...a, start: 5 }] }, removed: {} } });

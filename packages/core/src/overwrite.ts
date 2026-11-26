@@ -1,6 +1,7 @@
 import type { ItemOptions } from './item-options';
+import type { Plugin } from './plugins';
 import type { AnyItem } from './records';
-import type { BeforeCommitHook } from './timeline';
+import type { BeforeCommitContext } from './timeline';
 import type { TransactionWriter } from './transaction';
 
 const endOf = (item: AnyItem): number => item.start + (item.duration ?? 0);
@@ -37,38 +38,42 @@ function cut<TItem extends AnyItem>(
 }
 
 /**
- * A `beforeCommit` hook that lets an edited Item cut the Items it covers on its Track, in the same Transaction, as the
- * overwrite of a video editor does: an Item it covers whole is removed, one it covers in part is trimmed, and one it
- * lands inside is split around it. An Item whose options do not allow the cut stays as it is. Only Spans that the
- * edit added or changed cut, and Points neither cut nor are cut.
+ * A Plugin named `overwrite` whose `beforeCommit` hook lets an edited Item cut the Items it covers on its Track, in
+ * the same Transaction, as the overwrite of a video editor does: an Item it covers whole is removed, one it covers in
+ * part is trimmed, and one it lands inside is split around it. An Item whose options do not allow the cut stays as it
+ * is. Only Spans that the edit added or changed cut, and Points neither cut nor are cut. The Preview of a drag shows
+ * the cut.
  *
  * ```ts
- * const stop = timeline.beforeCommit(overwrite());
+ * const stop = timeline.use(overwrite());
  * ```
  */
-export function overwrite<TItem extends AnyItem = AnyItem>(): BeforeCommitHook<TItem> {
-  return (tx, { edit, timeline }) => {
-    const edited = [...Object.values(edit.items.added), ...Object.values(edit.items.updated).map(([, to]) => to)];
-    const ids = new Set(edited.map(item => item.id));
-    for (const { id } of edited) {
-      const cutter = tx.getItem(id);
-      if (cutter?.duration === undefined) {
-        continue;
-      }
-      const start = cutter.start;
-      const end = endOf(cutter);
-      // Edges that only touch are no overlap. Items of the same edit keep their overlaps with each other.
-      const covered = tx
-        .queryRange(cutter.trackId, start, end)
-        .filter(
-          other => !ids.has(other.id) && other.duration !== undefined && other.start < end && endOf(other) > start,
-        );
-      for (const other of covered) {
-        // The options are known for Items that are committed. A part that this Transaction added stays as it is.
-        if (timeline.getItem(other.id)) {
-          cut(tx, other, start, end, timeline.getItemOptions(other.id));
-        }
+export function overwrite<TItem extends AnyItem = AnyItem>(): Plugin<TItem> {
+  return { name: 'overwrite', beforeCommit: overwriteCovered };
+}
+
+function overwriteCovered<TItem extends AnyItem>(
+  tx: TransactionWriter<TItem>,
+  { edit, timeline }: BeforeCommitContext<TItem>,
+): void {
+  const edited = [...Object.values(edit.items.added), ...Object.values(edit.items.updated).map(([, to]) => to)];
+  const ids = new Set(edited.map(item => item.id));
+  for (const { id } of edited) {
+    const cutter = tx.getItem(id);
+    if (cutter?.duration === undefined) {
+      continue;
+    }
+    const start = cutter.start;
+    const end = endOf(cutter);
+    // Edges that only touch are no overlap. Items of the same edit keep their overlaps with each other.
+    const covered = tx
+      .queryRange(cutter.trackId, start, end)
+      .filter(other => !ids.has(other.id) && other.duration !== undefined && other.start < end && endOf(other) > start);
+    for (const other of covered) {
+      // The options are known for Items that are committed. A part that this Transaction added stays as it is.
+      if (timeline.getItem(other.id)) {
+        cut(tx, other, start, end, timeline.getItemOptions(other.id));
       }
     }
-  };
+  }
 }
