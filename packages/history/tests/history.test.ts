@@ -153,6 +153,15 @@ describe('what the history Plugin records', () => {
 
     expect(plugin.state.get().canUndo).toBe(false);
   });
+
+  it('types meta.history, so a value it does not know is a type error', () => {
+    const { plugin, timeline } = setup();
+
+    // @ts-expect-error: the history Plugin knows only 'ignore'.
+    timeline.transact(tx => tx.updateItem('a', { start: 10 }), { meta: { history: 'skip' } });
+
+    expect(plugin.state.get().canUndo).toBe(true);
+  });
 });
 
 describe('the grouping of the history Plugin', () => {
@@ -179,6 +188,26 @@ describe('the grouping of the history Plugin', () => {
     plugin.undo();
 
     expect(start()).toBe(afterFirst);
+  });
+
+  it('makes two steps of changes of the user to other Items, also by the same Command within 500 ms', () => {
+    const { plugin, timeline } = setup(
+      {},
+      {
+        defaultItems: [
+          { id: 'a', start: 0, duration: 100 },
+          { id: 'b', start: 200, duration: 100 },
+        ],
+      },
+    );
+    const view = createView(timeline);
+    timeline.run({ command: 'remove' }, view);
+    timeline.run({ command: 'select', args: { ids: ['b'] } }, view);
+    timeline.run({ command: 'remove' }, view);
+
+    plugin.undo();
+
+    expect([...timeline.state.items.get().keys()]).toEqual(['b']);
   });
 
   it('makes two steps of changes from code, also within 500 ms', () => {
