@@ -234,6 +234,50 @@ describe('focusNext', () => {
   });
 });
 
+describe('focusNext through a View', () => {
+  it('gives the select Command of the app the View that the key came through', () => {
+    const views: unknown[] = [];
+    const timeline = createTimeline({
+      defaultTracks: [{ id: 'video' }],
+      defaultItems: [
+        { id: 'intro', trackId: 'video', start: 0, duration: 1000 },
+        { id: 'scene', trackId: 'video', start: 1000, duration: 1000 },
+      ],
+      plugins: defaults => [
+        ...defaults,
+        { name: 'app', commands: { select: { run: ({ view: from }) => void views.push(from) } } },
+      ],
+    });
+    timeline.commands.focus({ id: 'intro' });
+    const view = createView(timeline);
+
+    view.input({ type: 'key', key: 'ArrowRight', shift: false, alt: false, mod: false, repeat: false });
+
+    expect(views).toEqual([view]);
+  });
+
+  it('gives the selectRange Command of the app the View, with Shift', () => {
+    const views: unknown[] = [];
+    const timeline = createTimeline({
+      defaultTracks: [{ id: 'video' }],
+      defaultItems: [
+        { id: 'intro', trackId: 'video', start: 0, duration: 1000 },
+        { id: 'scene', trackId: 'video', start: 1000, duration: 1000 },
+      ],
+      plugins: defaults => [
+        ...defaults,
+        { name: 'app', commands: { selectRange: { run: ({ view: from }) => void views.push(from) } } },
+      ],
+    });
+    timeline.commands.focus({ id: 'intro' });
+    const view = createView(timeline);
+
+    view.input({ type: 'key', key: 'ArrowRight', shift: true, alt: false, mod: false, repeat: false });
+
+    expect(views).toEqual([view]);
+  });
+});
+
 describe('the visible Items of a Track', () => {
   it('contain the Item with the Focus when it is outside the window', () => {
     const timeline = timelineWithTracks();

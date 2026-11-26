@@ -1,0 +1,227 @@
+import {
+  createTimeline,
+  createView,
+  defaultPlugins,
+  type Plugin,
+  playbackPlugin,
+  type TimelineOptions,
+} from '@timelined/core';
+import { describe, expect, it, vi } from 'vitest';
+
+/** `a` and `b` on one Track, `a` selected. */
+function setup(options: TimelineOptions = {}) {
+  return createTimeline({
+    defaultItems: [
+      { id: 'a', start: 0, duration: 100 },
+      { id: 'b', start: 200, duration: 100 },
+    ],
+    defaultSelection: { kind: 'item', ids: ['a'] },
+    ...options,
+  });
+}
+
+describe('setSelection', () => {
+  it('sets the Selection and ends the Gesture, which is about the selected Items', () => {
+    const timeline = setup();
+    timeline.setGesture({ kind: 'move', delta: 10, trackDelta: 0 });
+
+    timeline.setSelection({ kind: 'item', ids: ['b'] });
+
+    expect([timeline.state.selection.get(), timeline.state.gesture.get()]).toEqual([
+      { kind: 'item', ids: ['b'] },
+      null,
+    ]);
+  });
+
+  it('keeps an id that is no Item yet, as of an Item the owner of controlled Items has not passed back', () => {
+    const timeline = setup();
+
+    timeline.setSelection({ kind: 'item', ids: ['new'] });
+
+    expect(timeline.state.selection.get().ids).toEqual(['new']);
+  });
+
+  it('keeps the Selection object when the ids are the same', () => {
+    const timeline = setup();
+    const before = timeline.state.selection.get();
+
+    timeline.setSelection({ kind: 'item', ids: ['a'] });
+
+    expect(timeline.state.selection.get()).toBe(before);
+  });
+});
+
+describe('setFocus', () => {
+  it('moves the Focus to an Item, and null takes it away', () => {
+    const timeline = setup();
+
+    timeline.setFocus('b');
+    const focused = timeline.state.focus.get();
+    timeline.setFocus(null);
+
+    expect([focused, timeline.state.focus.get()]).toEqual([{ kind: 'item', id: 'b' }, null]);
+  });
+
+  it('throws for an Item that does not exist', () => {
+    expect(() => setup().setFocus('missing')).toThrow(expect.objectContaining({ code: 'unknown-item' }));
+  });
+});
+
+describe('announce', () => {
+  it('emits the text of a message, from the messages option when it has one', () => {
+    const timeline = setup({ messages: { limit: () => 'End' } });
+    const announced = vi.fn();
+    timeline.on('announce', announced);
+
+    timeline.announce('limit', undefined);
+
+    expect(announced).toHaveBeenCalledWith({ message: 'End' });
+  });
+
+  it('emits nothing for a message that gives an empty text', () => {
+    const timeline = setup({ messages: { limit: () => '' } });
+    const announced = vi.fn();
+    timeline.on('announce', announced);
+
+    timeline.announce('limit', undefined);
+
+    expect(announced).not.toHaveBeenCalled();
+  });
+});
+
+describe('the clock of a Timeline', () => {
+  it('is the Clock that it plays with', () => {
+    const timeline = setup();
+
+    timeline.clock.seek(2);
+
+    expect(timeline.state.time.get()).toBe(2000);
+  });
+});
+
+describe('getOptions', () => {
+  it('gives the options as they are now', () => {
+    const timeline = setup();
+    const selectionRange = () => [];
+
+    timeline.setOptions({ selectionRange });
+
+    expect(timeline.getOptions().selectionRange).toBe(selectionRange);
+  });
+});
+
+describe('setGesture with grab', () => {
+  it('makes the Gesture one of the grab mode, for the part that is given', () => {
+    const timeline = setup();
+
+    timeline.setGesture({ kind: 'resize', edge: 'end', delta: 0 }, { grab: 'end' });
+
+    expect(timeline.state.grab.get()).toEqual({ part: 'end' });
+  });
+
+  it('is not a grab without it', () => {
+    const timeline = setup();
+    timeline.setGesture({ kind: 'resize', edge: 'end', delta: 0 }, { grab: 'end' });
+
+    timeline.setGesture({ kind: 'resize', edge: 'end', delta: 10 });
+
+    expect(timeline.state.grab.get()).toBeNull();
+  });
+});
+
+describe('commitChange', () => {
+  it('makes a change to the selected Items at once, after the Constraints', () => {
+    const timeline = setup();
+
+    const transaction = timeline.commitChange({ kind: 'resize', edge: 'end', delta: -500 });
+
+    // The duration Constraint keeps each Item at least 1 long.
+    expect([transaction && Object.keys(transaction.items.updated), timeline.getItem('a')?.duration]).toEqual([
+      ['a'],
+      1,
+    ]);
+  });
+
+  it('returns null when a hook stops the change, and ends the Gesture in progress', () => {
+    const timeline = setup();
+    timeline.use({ name: 'stop', beforeCommit: tx => tx.abort() });
+    timeline.setGesture({ kind: 'move', delta: 10, trackDelta: 0 });
+
+    const transaction = timeline.commitChange({ kind: 'move', delta: 50, trackDelta: 0 });
+
+    expect([transaction, timeline.state.gesture.get(), timeline.getItem('a')?.start]).toEqual([null, null, 0]);
+  });
+
+  it('returns false when no selected Item can take the change', () => {
+    const timeline = setup({ defaultSelection: { kind: 'item', ids: [] } });
+
+    expect(timeline.commitChange({ kind: 'move', delta: 10, trackDelta: 0 })).toBe(false);
+  });
+});
+
+describe('a Plugin in the place of a default one', () => {
+  it('has the same power through the public API, so a click selects with its own select Command', () => {
+    const selected: string[][] = [];
+    const selection: Plugin = {
+      name: 'selection',
+      commands: {
+        select: {
+          run(context, { ids }) {
+            selected.push([...ids]);
+            context.timeline.setSelection({ kind: 'item', ids });
+          },
+        },
+      },
+    };
+    const timeline = setup({
+      plugins: defaults => defaults.map(plugin => (plugin.name === 'selection' ? selection : plugin)),
+    });
+    const view = createView(timeline, { defaultViewport: { zoom: 1 } });
+    view.setWidth(1000);
+
+    view.input({ type: 'click', target: { kind: 'item', id: 'b' }, x: 0 });
+
+    expect([selected, timeline.state.selection.get().ids]).toEqual([[['b']], ['b']]);
+  });
+});
+
+describe('the default Plugins', () => {
+  it('are exported, so a list of them in another order or with one left out works as the defaults do', () => {
+    const timeline = setup({ plugins: defaultPlugins.filter(plugin => plugin !== playbackPlugin) });
+
+    expect([timeline.state.config.get().plugins.map(plugin => plugin.name), 'play' in timeline.commands]).toEqual([
+      ['selection', 'focus', 'editing', 'grab', 'snapping'],
+      false,
+    ]);
+  });
+});
+
+describe('the default Plugins on two Timelines', () => {
+  it('keep the anchor of a range apart for each Timeline', () => {
+    const first = setup();
+    const second = setup();
+    first.commands.select({ ids: ['a'] });
+    second.commands.select({ ids: ['b'] });
+
+    first.commands.selectRange({ to: 'b' });
+
+    expect([first.state.selection.get().ids, second.state.selection.get().ids]).toEqual([['a', 'b'], ['b']]);
+  });
+});
+
+describe('focusNext with a select Command of the app', () => {
+  it('selects the next Item with that Command', () => {
+    const select = vi.fn();
+    const timeline = setup({
+      plugins: defaults => [
+        ...defaults.filter(plugin => plugin.name !== 'selection'),
+        { name: 'app', commands: { select: { run: select } } },
+      ],
+    });
+    timeline.commands.focus({ id: 'a' });
+
+    timeline.commands.focusNext({ direction: 'next' });
+
+    expect(select).toHaveBeenCalledWith({ timeline, view: null }, { ids: ['b'] });
+  });
+});
