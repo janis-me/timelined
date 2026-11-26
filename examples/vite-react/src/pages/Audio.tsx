@@ -7,6 +7,7 @@ import {
   Timeline,
   useCreateTimeline,
   usePlaying,
+  usePreviewItem,
   useSelection,
   useTimeline,
 } from '@timelined/react';
@@ -91,12 +92,14 @@ function waveformPath(seed: number, length: number): string {
 
 /** The part of the recording that the region plays, cut out of the whole waveform by the view box of the drawing. */
 function RegionItem({ item }: { item: AnyItem }): ReactNode {
-  if (!isRegion(item)) {
+  // As a trim shows it while it goes on, so the sound stays in place during the drag and not only after it.
+  const shown = usePreviewItem(item.id) ?? item;
+  if (!(isRegion(item) && isRegion(shown))) {
     return <Timeline.Item>{item.label}</Timeline.Item>;
   }
   return (
     <Timeline.Item className="region">
-      <svg viewBox={`${item.offset} 0 ${item.duration ?? 0} 100`} preserveAspectRatio="none" aria-hidden="true">
+      <svg viewBox={`${shown.offset} 0 ${shown.duration ?? 0} 100`} preserveAspectRatio="none" aria-hidden="true">
         <path d={waveformPath(item.seed, item.length)} />
       </svg>
       <span className="region-label">{item.label}</span>

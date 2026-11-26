@@ -8,6 +8,7 @@ export {
   useItem,
   useItems,
   usePlaying,
+  usePreviewItem,
   useSelection,
   useTicks,
   useTime,

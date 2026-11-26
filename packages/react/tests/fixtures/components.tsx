@@ -8,6 +8,7 @@ import {
   useCreateView,
   useItem,
   usePlaying,
+  usePreviewItem,
   useSelection,
   useTime,
   useTimeline,
@@ -368,4 +369,9 @@ export function RootWithSwappedTimeline(): ReactNode {
       <Timeline.Root timeline={swapped ? second : first} />
     </>
   );
+}
+
+/** Shows the start of an Item as the Preview has it. */
+export function PreviewStart({ itemId }: { itemId: string }): ReactNode {
+  return <output>{usePreviewItem(itemId)?.start}</output>;
 }
