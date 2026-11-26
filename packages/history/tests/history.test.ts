@@ -248,7 +248,7 @@ describe('the keys of the history Plugin', () => {
   it('are not there with bindings: false', () => {
     const { timeline } = setup({ bindings: false });
 
-    expect(timeline.getBindings().some(binding => binding.command === 'undo')).toBe(false);
+    expect(timeline.state.config.get().bindings.some(binding => binding.command === 'undo')).toBe(false);
   });
 });
 

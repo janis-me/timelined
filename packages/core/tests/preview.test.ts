@@ -4,13 +4,14 @@ import {
   createTimeline,
   createView,
   overwrite,
+  type Plugin,
   type Transaction,
   type TransactionWriter,
 } from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
 
 /** `a` is selected, `b` follows it on the same Track, and `long` is on a second Track. */
-function setup(hook: (tx: TransactionWriter, context: BeforeCommitContext) => void) {
+function setup(policy: Plugin | ((tx: TransactionWriter, context: BeforeCommitContext) => void)) {
   let ids = 0;
   const onError = vi.fn();
   const timeline = createTimeline({
@@ -22,7 +23,10 @@ function setup(hook: (tx: TransactionWriter, context: BeforeCommitContext) => vo
     ],
     defaultSelection: { kind: 'item', ids: ['a'] },
     createId: () => `new${++ids}`,
-    plugins: defaults => [...defaults, { name: 'policy', beforeCommit: hook }],
+    plugins: defaults => [
+      ...defaults,
+      typeof policy === 'function' ? { name: 'policy', beforeCommit: policy } : policy,
+    ],
     onError,
   });
   const transactions: Transaction[] = [];
@@ -186,6 +190,16 @@ describe('the Preview of a Gesture', () => {
     timeline.commitGesture();
 
     expect(shown).toEqual(reported.at(-1)?.find(item => item.id === 'b'));
+  });
+
+  it('shows the hook of a Plugin that is added during the Gesture', () => {
+    const { timeline } = setup(() => undefined);
+    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    timeline.state.previews.get();
+
+    timeline.use({ name: 'follow', beforeCommit: follow });
+
+    expect(timeline.state.previews.get().get('b')?.start).toBe(250);
   });
 
   it('is empty without a Gesture', () => {

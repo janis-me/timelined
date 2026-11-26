@@ -399,7 +399,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       // The Mod key turns snapping around while it is held, as in tldraw.
       (options.snap !== false) === mod
         ? { change: next, snap: null }
-        : snapped(timeline.getSnapSources(), next, reach, { timeline, view, items });
+        : snapped(timeline.state.config.get().snapSources, next, reach, { timeline, view, items });
     batch(() => {
       timeline.setGesture(result.change);
       const reached = timeline.state.gesture.get()?.delta === result.change.delta;
@@ -481,7 +481,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   function keyInput(event: KeyPress): boolean {
     // A Binding of a Command that no Plugin has leaves its key to the page.
-    const bindings = timeline.getBindings().filter(({ command }) => command in timeline.commands);
+    const bindings = timeline.state.config.get().bindings.filter(({ command }) => command in timeline.commands);
     const binding = findBinding(bindings, event, timeline.state.grab.get() ? 'grab' : undefined);
     if (!binding) {
       return false;

@@ -99,7 +99,7 @@ function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap:
   const { canUndo, canRedo } = useValue(undo.state);
   const [overwriting, setOverwriting] = useState(false);
   // A clip that is dropped on others cuts them, as the overwrite of an editor does.
-  useEffect(() => (overwriting ? timeline.beforeCommit(overwrite()) : undefined), [timeline, overwriting]);
+  useEffect(() => (overwriting ? timeline.use(overwrite()) : undefined), [timeline, overwriting]);
   const playing = usePlaying();
   const { ids } = useSelection();
 

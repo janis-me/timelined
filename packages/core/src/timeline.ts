@@ -229,10 +229,6 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
   announce<TName extends keyof Messages>(name: TName, context: Parameters<Messages<TItem>[TName]>[0]): void;
   /** The exact current time, in the unit of the TimeModel, with fractions. */
   now(): number;
-  /** The snap sources in use: the defaults, or what the `snapSources` option made of them. */
-  getSnapSources(): readonly SnapSource<TItem>[];
-  /** The Bindings in use: the defaults, or what the `bindings` option made of them. */
-  getBindings(): readonly Binding[];
   /**
    * Starts the Gesture, or changes the one in progress: what an input such as a drag would do to the selected Items.
    * No Item changes until `commitGesture`. `null` ends the Gesture without a change, as the `cancel` Command does.
@@ -254,13 +250,6 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
    * and for the Preview.
    */
   commitGesture(meta?: TransactionMeta): Transaction<TItem> | null;
-  /**
-   * Adds a hook that runs before each Transaction commits, after its function: it can write more into it, or abort it.
-   * The hooks run again until a round leaves every record as it found it, compared one level deep, so a hook writes a
-   * value that did not change as the same object. They do not run for the sources `history` and `remote`. Returns the
-   * function that removes it.
-   */
-  beforeCommit(hook: BeforeCommitHook<TItem>): () => void;
   getItem(id: string): TItem | undefined;
   /** What may happen to an Item, from all the levels of options. Throws for an Item that does not exist. */
   getItemOptions(id: string): ItemOptions;
@@ -715,7 +704,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   }
 
   let draft: Draft<TItem> | null = null;
-  const hooks = new Set<BeforeCommitHook<TItem>>();
 
   /** Where a Transaction came from: what `transact` was given, or else the Command that runs. */
   function aboutOf(meta: TransactionMeta): Pick<Transaction<TItem>, 'source' | 'command' | 'meta'> {
@@ -733,7 +721,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     about: Pick<Transaction<TItem>, 'source' | 'command' | 'meta'>,
     preview: boolean,
   ): void {
-    const list = [...config.get().hooks, ...hooks];
+    const list = config.get().hooks;
     if (list.length === 0) {
       return;
     }
@@ -748,7 +736,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       current.startRound();
       for (const hook of list) {
         // A hook that an earlier one removed does not run any more.
-        if (hooks.has(hook) || new Set(config.get().hooks).has(hook)) {
+        if (config.get().hooks.includes(hook)) {
           hook(current.writer, context);
         }
         if (current.aborted()) {
@@ -1022,8 +1010,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     },
     timeModel,
     now,
-    getSnapSources: () => config.get().snapSources,
-    getBindings: () => config.get().bindings,
     run(call, view = null) {
       // The cast: the registry holds a definition per name, and the call pairs a name with the argument of that name.
       const def = config.get().commands[call.command] as CommandDef<unknown, TItem> | undefined;
@@ -1125,12 +1111,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         removeChanges(diff.tracks, id => tx.removeTrack(id));
       }, meta);
     },
-    beforeCommit(hook) {
-      hooks.add(hook);
-      return () => {
-        hooks.delete(hook);
-      };
-    },
+
     commitGesture(meta) {
       const current = gesture.get();
       if (!current) {

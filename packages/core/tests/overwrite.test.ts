@@ -13,7 +13,7 @@ function setup(options: TimelineOptions = {}) {
     createId: context => (context.kind === 'item' ? 'right' : 'transaction'),
     ...options,
   });
-  timeline.beforeCommit(overwrite());
+  timeline.use(overwrite());
   const spans = () =>
     [...timeline.state.items.get().values()]
       .filter(item => item.trackId === 't1')
@@ -100,7 +100,7 @@ describe('the overwrite hook', () => {
         { id: 'c', start: 5000, duration: 100 },
       ],
     });
-    timeline.beforeCommit(overwrite());
+    timeline.use(overwrite());
 
     timeline.transact(tx => tx.updateItem('c', { start: 100 }));
 

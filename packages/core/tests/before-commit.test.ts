@@ -1,5 +1,19 @@
-import { createTimeline, createView, type Transaction } from '@timelined/core';
+import {
+  type BeforeCommitHook,
+  createTimeline,
+  createView,
+  type TimelineInstance,
+  type Transaction,
+} from '@timelined/core';
 import { describe, expect, it } from 'vitest';
+
+let hooks = 0;
+
+/** Adds a hook in a Plugin of its own, as an app adds one at runtime. Returns the function that removes it. */
+function addHook(timeline: TimelineInstance, beforeCommit: BeforeCommitHook): () => void {
+  hooks += 1;
+  return timeline.use({ name: `hook-${hooks}`, beforeCommit });
+}
 
 /** `a` from 0 to 100 and `b` from 200 to 300, on the Track `t1`. */
 function setup() {
@@ -53,7 +67,7 @@ describe('tx.abort', () => {
 describe('a beforeCommit hook', () => {
   it('writes into the same Transaction', () => {
     const { timeline, transactions } = setup();
-    timeline.beforeCommit(tx => {
+    addHook(timeline, tx => {
       if (tx.getItem('a')?.start === 50) {
         tx.updateItem('b', { start: 250 });
       }
@@ -67,7 +81,7 @@ describe('a beforeCommit hook', () => {
   it('sees the squashed changes so far', () => {
     const { timeline } = setup();
     const seen: unknown[] = [];
-    timeline.beforeCommit(tx => {
+    addHook(timeline, tx => {
       const { items } = tx.diff();
       seen.push([Object.keys(items.added), Object.keys(items.updated), Object.keys(items.removed)]);
     });
@@ -85,7 +99,7 @@ describe('a beforeCommit hook', () => {
   it('reads a Track as the Transaction has it so far', () => {
     const { timeline } = setup();
     const seen: unknown[] = [];
-    timeline.beforeCommit(tx => {
+    addHook(timeline, tx => {
       seen.push(tx.getTrack('t1')?.collapsed);
     });
 
@@ -97,7 +111,7 @@ describe('a beforeCommit hook', () => {
   it('runs again until a round changes nothing', () => {
     const { timeline } = setup();
     let rounds = 0;
-    timeline.beforeCommit(tx => {
+    addHook(timeline, tx => {
       rounds += 1;
       const start = tx.getItem('a')?.start ?? 0;
       if (start < 30) {
@@ -113,7 +127,7 @@ describe('a beforeCommit hook', () => {
   it('does not count a record that a round adds and removes again as a change', () => {
     const { timeline } = setup();
     let rounds = 0;
-    timeline.beforeCommit(tx => {
+    addHook(timeline, tx => {
       rounds += 1;
       tx.addItem({ id: 'scratch', trackId: 't1', start: 0, duration: 1 });
       tx.removeItem('scratch');
@@ -126,7 +140,7 @@ describe('a beforeCommit hook', () => {
 
   it('leaves the committed Transaction as it is when it reads the diff', () => {
     const { timeline, transactions } = setup();
-    timeline.beforeCommit(tx => {
+    addHook(timeline, tx => {
       tx.diff();
     });
 
@@ -141,7 +155,7 @@ describe('a beforeCommit hook', () => {
   it('gets the source and the name of a Command that a key ran', () => {
     const { timeline } = setup();
     const seen: unknown[] = [];
-    timeline.beforeCommit((_, { source, command }) => seen.push([source, command]));
+    addHook(timeline, (_, { source, command }) => seen.push([source, command]));
     timeline.commands.select({ ids: ['a'] });
 
     timeline.run({ command: 'move', args: { delta: 5 } }, createView(timeline));
@@ -152,7 +166,7 @@ describe('a beforeCommit hook', () => {
   it('does not count a write that leaves a record as it was as a change', () => {
     const { timeline } = setup();
     let rounds = 0;
-    timeline.beforeCommit(tx => {
+    addHook(timeline, tx => {
       rounds += 1;
       tx.updateItem('b', { start: 200 });
     });
@@ -164,7 +178,7 @@ describe('a beforeCommit hook', () => {
 
   it('makes the Timeline throw after 100 rounds that all changed something', () => {
     const { timeline, transactions } = setup();
-    timeline.beforeCommit(tx => tx.updateItem('a', { start: (tx.getItem('a')?.start ?? 0) + 1 }));
+    addHook(timeline, tx => tx.updateItem('a', { start: (tx.getItem('a')?.start ?? 0) + 1 }));
 
     expect(() => timeline.transact(tx => tx.updateItem('b', { start: 210 }))).toThrow(
       expect.objectContaining({ code: 'too-many-rounds' }),
@@ -174,7 +188,7 @@ describe('a beforeCommit hook', () => {
 
   it('can abort the Transaction', () => {
     const { timeline, transactions } = setup();
-    timeline.beforeCommit(tx => {
+    addHook(timeline, tx => {
       if ((tx.getItem('a')?.start ?? 0) < 0) {
         tx.abort();
       }
@@ -187,8 +201,8 @@ describe('a beforeCommit hook', () => {
 
   it('can abort after an earlier hook wrote', () => {
     const { timeline, transactions } = setup();
-    timeline.beforeCommit(tx => tx.updateItem('b', { start: 250 }));
-    timeline.beforeCommit(tx => tx.abort());
+    addHook(timeline, tx => tx.updateItem('b', { start: 250 }));
+    addHook(timeline, tx => tx.abort());
 
     timeline.transact(tx => tx.updateItem('a', { start: 5 }));
 
@@ -199,8 +213,8 @@ describe('a beforeCommit hook', () => {
     const { timeline } = setup();
     let runs = 0;
     const removeSecond = () => second();
-    timeline.beforeCommit(() => removeSecond());
-    const second = timeline.beforeCommit(() => {
+    addHook(timeline, () => removeSecond());
+    const second = addHook(timeline, () => {
       runs += 1;
     });
 
@@ -211,7 +225,7 @@ describe('a beforeCommit hook', () => {
 
   it('aborts the Transaction with an error it throws, which the caller gets', () => {
     const { timeline, transactions } = setup();
-    timeline.beforeCommit(() => {
+    addHook(timeline, () => {
       throw new Error('no');
     });
 
@@ -222,7 +236,7 @@ describe('a beforeCommit hook', () => {
   it('gets the source, the command and the meta of the Transaction', () => {
     const { timeline } = setup();
     const seen: unknown[] = [];
-    timeline.beforeCommit((_, { source, command, meta }) => seen.push({ source, command, meta }));
+    addHook(timeline, (_, { source, command, meta }) => seen.push({ source, command, meta }));
 
     timeline.transact(tx => tx.updateItem('a', { start: 5 }), { command: 'edit', meta: { reason: 'test' } });
 
@@ -232,8 +246,8 @@ describe('a beforeCommit hook', () => {
   it('gets the edit of the function of the Transaction, without what hooks wrote', () => {
     const { timeline } = setup();
     const edits: string[][] = [];
-    timeline.beforeCommit(tx => tx.updateItem('b', { start: 250 }));
-    timeline.beforeCommit((_, { edit }) => edits.push(Object.keys(edit.items.updated)));
+    addHook(timeline, tx => tx.updateItem('b', { start: 250 }));
+    addHook(timeline, (_, { edit }) => edits.push(Object.keys(edit.items.updated)));
 
     timeline.transact(tx => tx.updateItem('a', { start: 5 }));
 
@@ -243,7 +257,7 @@ describe('a beforeCommit hook', () => {
   it('gets the Timeline', () => {
     const { timeline } = setup();
     let seen: unknown;
-    timeline.beforeCommit((_, context) => {
+    addHook(timeline, (_, context) => {
       seen = context.timeline;
     });
 
@@ -255,7 +269,7 @@ describe('a beforeCommit hook', () => {
   it('does not run for a Transaction from a history or another copy of the document', () => {
     const { timeline } = setup();
     let runs = 0;
-    timeline.beforeCommit(() => {
+    addHook(timeline, () => {
       runs += 1;
     });
 
@@ -268,7 +282,7 @@ describe('a beforeCommit hook', () => {
   it('runs before the cascade, so it can move the Items of a removed Track away', () => {
     const { timeline } = setup();
     timeline.transact(tx => tx.addTrack({ id: 't2' }));
-    timeline.beforeCommit(tx => {
+    addHook(timeline, tx => {
       if (tx.getTrack('t1') === undefined && tx.getItem('a')?.trackId === 't1') {
         tx.updateItem('a', { trackId: 't2' });
       }
@@ -282,7 +296,7 @@ describe('a beforeCommit hook', () => {
   it('stops running once it is removed', () => {
     const { timeline } = setup();
     let runs = 0;
-    const remove = timeline.beforeCommit(() => {
+    const remove = addHook(timeline, () => {
       runs += 1;
     });
 
@@ -299,7 +313,7 @@ describe('an announcement after a beforeCommit hook stopped the change', () => {
     const { timeline } = setup();
     timeline.commands.select({ ids: ['a'] });
     timeline.commands.focus({ id: 'a' });
-    timeline.beforeCommit(tx => tx.abort());
+    addHook(timeline, tx => tx.abort());
     const messages: string[] = [];
     timeline.on('announce', ({ message }) => messages.push(message));
     return { timeline, messages };
