@@ -1,7 +1,7 @@
 import { Timeline, type View } from '@timelined/react';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
-import { CountedClip, ExposeView, ItemProbe } from './fixtures/components';
+import { CountedClip, ExposeView, ItemProbe, PreviewStart } from './fixtures/components';
 import { clipRenders } from './fixtures/counts';
 import { render } from './fixtures/render';
 
@@ -45,5 +45,29 @@ describe('useItem', () => {
     );
 
     expect(seen).toEqual([{ id: 'a', start: 0 }, undefined]);
+  });
+});
+
+describe('usePreviewItem', () => {
+  it('gives the Item as the Preview of a Gesture has it, and as it is again when the Gesture ends', async () => {
+    let view: View | undefined;
+    const container = await render(
+      <Timeline.Provider
+        defaultItems={[{ id: 'a', start: 0, duration: 100 }]}
+        defaultSelection={{ kind: 'item', ids: ['a'] }}
+      >
+        <PreviewStart itemId="a" />
+        <Timeline.Root style={{ width: 1000 }}>
+          <ExposeView onView={found => (view = found)} />
+        </Timeline.Root>
+      </Timeline.Provider>,
+    );
+    const text = () => container.querySelector('output')?.textContent;
+
+    act(() => view?.timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 }));
+    const during = text();
+    act(() => view?.timeline.setGesture(null));
+
+    expect([during, text()]).toEqual(['50', '0']);
   });
 });

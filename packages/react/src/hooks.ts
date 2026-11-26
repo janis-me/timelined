@@ -79,6 +79,29 @@ export function useItem(id: string): AnyItem | undefined {
   return useItemOf(useTimeline(), id);
 }
 
+/**
+ * The Item with an id as the Preview of a Gesture has it, or else as it is, also when the Preview removes it
+ * (`state.previewRemoved` says so). For content that follows a drag, such as a label with the duration or a waveform
+ * of the part that shows: a component that uses it renders again in every frame in which the Preview changes its
+ * Item. The DOM package places the Item without it.
+ */
+export function usePreviewItem(id: string): AnyItem | undefined {
+  const timeline = useTimeline();
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const stops = [timeline.state.items.subscribe(onChange), timeline.state.previews.subscribe(onChange)];
+      return () => {
+        for (const stop of stops) {
+          stop();
+        }
+      };
+    },
+    [timeline],
+  );
+  const get = () => timeline.state.previews.get().get(id) ?? timeline.state.items.get().get(id);
+  return useSyncExternalStore(subscribe, get, get);
+}
+
 /** `useItem` for a given Timeline. An Item that only the Preview has, such as a part that a hook adds, is found too. */
 export function useItemOf<TItem extends AnyItem>(timeline: TimelineInstance<TItem>, id: string): TItem | undefined {
   const subscribe = useCallback((onChange: () => void) => timeline.state.items.subscribe(onChange), [timeline]);
