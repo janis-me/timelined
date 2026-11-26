@@ -14,6 +14,7 @@ import { createViewDom, followTime } from '@timelined/dom';
 import {
   type ComponentProps,
   type ContextType,
+  memo,
   type ReactNode,
   use,
   useCallback,
@@ -29,7 +30,7 @@ import {
   ViewContext,
   VisibleTrackContext,
 } from './context';
-import { useItems, useSetOptions, useTicks, useTimeline, useValue } from './hooks';
+import { useItemOf, useSetOptions, useTicks, useTimeline, useValue } from './hooks';
 
 type DivProps = Omit<ComponentProps<'div'>, 'ref'>;
 
@@ -220,11 +221,25 @@ function DefaultItem({ item }: { item: AnyItem }): ReactNode {
   return <Item>{item.label ?? item.id}</Item>;
 }
 
+/** One Item of a lane. It renders again when its Item changes, not when the lane does or another Item changes. */
+const LaneItem = memo(function ItemOfLane({ id }: { id: string }): ReactNode {
+  const { view, itemComponents } = useViewContext('TrackLane');
+  const item = useItemOf(view.timeline, id);
+  if (!item) {
+    return null;
+  }
+  const Component = itemComponents[item.type ?? 'default'] ?? DefaultItem;
+  return (
+    <ItemContext value={item}>
+      <Component item={item} />
+    </ItemContext>
+  );
+});
+
 /** Holds the Items of its Track and renders each one, inside an element that a pan moves. */
 export function TrackLane(divProps: Omit<DivProps, 'children'>): ReactNode {
-  const { view, dom, itemComponents } = useViewContext('TrackLane');
+  const { view, dom } = useViewContext('TrackLane');
   const visibleTrack = useVisibleTrack('TrackLane');
-  const items = useItems();
   const ids = useValue(view.visibleItems(visibleTrack.trackId));
   const { trackId } = visibleTrack;
   const ref = useCallback((element: HTMLDivElement) => dom.trackLane(trackId, element), [dom, trackId]);
@@ -232,19 +247,9 @@ export function TrackLane(divProps: Omit<DivProps, 'children'>): ReactNode {
   return (
     <div {...divProps} data-timelined="track-lane" ref={ref}>
       <div data-timelined="track-lane-content" ref={contentRef}>
-        {ids.map(id => {
-          // An Item that only the Preview has, such as a part that a hook adds, comes in a new list of ids.
-          const item = items.get(id) ?? view.timeline.state.previews.get().get(id);
-          if (!item) {
-            return null;
-          }
-          const Component = itemComponents[item.type ?? 'default'] ?? DefaultItem;
-          return (
-            <ItemContext key={id} value={item}>
-              <Component item={item} />
-            </ItemContext>
-          );
-        })}
+        {ids.map(id => (
+          <LaneItem key={id} id={id} />
+        ))}
       </div>
     </div>
   );

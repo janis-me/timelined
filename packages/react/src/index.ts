@@ -5,6 +5,7 @@ export type { ItemComponent } from './context';
 export {
   useCreateTimeline,
   useCreateView,
+  useItem,
   useItems,
   usePlaying,
   useSelection,

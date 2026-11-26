@@ -6,6 +6,7 @@ import {
   type TransactionWriter,
   useCreateTimeline,
   useCreateView,
+  useItem,
   usePlaying,
   useSelection,
   useTime,
@@ -15,6 +16,7 @@ import {
   type View,
 } from '@timelined/react';
 import { type CSSProperties, type ReactNode, useState } from 'react';
+import { clipRenders } from './counts';
 
 /** Shows the ids of the Selection as text. */
 function SelectedIds(): ReactNode {
@@ -339,4 +341,16 @@ export function WithState<T>({
   const [value, set] = useState(initial);
   onSet(set);
   return children(value);
+}
+
+/** An Item component that notes each of its renders in `clipRenders`. */
+export function CountedClip({ item }: { item: AnyItem }): ReactNode {
+  clipRenders.push(item.id);
+  return <Timeline.Item>{item.id}</Timeline.Item>;
+}
+
+/** Gives what `useItem` returns for each id, on each render. */
+export function ItemProbe({ ids, onItems }: { ids: string[]; onItems: (items: unknown[]) => void }): null {
+  onItems(ids.map(useItem));
+  return null;
 }
