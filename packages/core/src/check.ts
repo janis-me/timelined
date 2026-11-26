@@ -41,6 +41,13 @@ export function checkAtMost(name: string, value: number, limitName: string, limi
   }
 }
 
+/** A limit of time: a number, where an infinity means that there is none. */
+export function checkLimit(name: string, value: number): void {
+  if (Number.isNaN(value)) {
+    fail(name, 'a number', value);
+  }
+}
+
 /** `Infinity` is allowed: it means no limit. */
 export function checkAboveZero(name: string, value: number): void {
   if (!(value > 0)) {

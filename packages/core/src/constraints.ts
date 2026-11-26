@@ -1,4 +1,4 @@
-import { checkAboveZero, checkAtMost, checkFinite, checkInteger, checkNotNegative } from './check';
+import { checkAboveZero, checkAtMost, checkFinite, checkInteger, checkLimit, checkNotNegative } from './check';
 import { TimelinedError } from './errors';
 import type { AnyItem, GestureChange, SplitChange, VisibleTrack } from './records';
 import type { TimelineInstance } from './timeline';
@@ -118,7 +118,46 @@ export function durationConstraint({
   };
 }
 
-export const defaultConstraints: readonly Constraint[] = [tracksConstraint(), durationConstraint()];
+/**
+ * A move and a resize keep every Item between `start` and `end`, in the unit of the TimeModel: the Item that reaches
+ * a bound first stops the group. `start` is 0 without it, and there is no `end` without it; an infinity is no bound.
+ * An Item that is outside the bounds already may move toward them, but not further out. As every Constraint, it holds
+ * for the Commands and the Gestures that move and resize; a Transaction of code can still write any time.
+ */
+export function boundsConstraint({
+  start = 0,
+  end = Number.POSITIVE_INFINITY,
+}: {
+  start?: number;
+  end?: number;
+} = {}): Constraint {
+  checkLimit('The start of boundsConstraint', start);
+  checkLimit('The end of boundsConstraint', end);
+  checkAtMost('The start of boundsConstraint', start, 'its end', end);
+  return {
+    key: 'bounds',
+    apply(proposal) {
+      if (proposal.kind === 'split') {
+        return proposal;
+      }
+      const movesStart = proposal.kind === 'move' || proposal.edge === 'start';
+      const movesEnd = proposal.kind === 'move' || proposal.edge === 'end';
+      // A loop and not a spread into Math.min: a Selection can hold more Items than a call can take arguments.
+      let first = Number.POSITIVE_INFINITY;
+      let last = Number.NEGATIVE_INFINITY;
+      for (const item of proposal.items) {
+        first = Math.min(first, item.start);
+        last = Math.max(last, item.start + (item.duration ?? 0));
+      }
+      // A bound on the other side of 0 would push an Item that is outside already: it only stays where it is.
+      const lowest = movesStart ? Math.min(start - first, 0) : Number.NEGATIVE_INFINITY;
+      const highest = movesEnd ? Math.max(end - last, 0) : Number.POSITIVE_INFINITY;
+      return { ...proposal, delta: Math.min(Math.max(proposal.delta, lowest), highest) };
+    },
+  };
+}
+
+export const defaultConstraints: readonly Constraint[] = [tracksConstraint(), durationConstraint(), boundsConstraint()];
 
 /** The change after every Constraint, or `null` when one of them rejected it. */
 export function constrained<TItem extends AnyItem, TChange extends GestureChange | SplitChange>(

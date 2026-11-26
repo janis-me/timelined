@@ -39,8 +39,8 @@ function setup(constraints?: TimelineOptions['constraints']) {
 }
 
 describe('the default Constraints', () => {
-  it('are the Track rule and the duration rule', () => {
-    expect(defaultConstraints.map(constraint => constraint.key)).toEqual(['tracks', 'duration']);
+  it('are the Track rule, the duration rule and the bounds of time', () => {
+    expect(defaultConstraints.map(constraint => constraint.key)).toEqual(['tracks', 'duration', 'bounds']);
   });
 });
 
