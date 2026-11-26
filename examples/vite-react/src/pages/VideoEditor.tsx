@@ -59,21 +59,6 @@ const itemComponents = { default: Clip, title: Title, audio: AudioClip };
 /** Titles and audio stay on their own Tracks. */
 const itemTypes = { title: { options: { trackChangeable: false } }, audio: { options: { trackChangeable: false } } };
 
-/** Nothing starts before the first frame: a move or a resize of the start stops there. */
-const notBeforeStart: Constraint = {
-  key: 'not-before-start',
-  apply: proposal =>
-    proposal.kind === 'split' || (proposal.kind === 'resize' && proposal.edge === 'end')
-      ? proposal
-      : {
-          ...proposal,
-          delta: Math.max(
-            proposal.delta,
-            -proposal.items.reduce((first, item) => Math.min(first, item.start), Infinity),
-          ),
-        },
-};
-
 /** A split cuts at the frame that is showing: the Clock is between two frames while it plays. */
 const splitOnFrames: Constraint = {
   key: 'split-on-frames',
@@ -86,7 +71,6 @@ const constraints = (defaults: readonly Constraint[]): Constraint[] => [
   splitOnFrames,
   ...defaults.filter(constraint => constraint.key !== 'duration'),
   durationConstraint({ min: FPS / 2 }),
-  notBeforeStart,
 ];
 
 /** Made once for the page: a new Plugin object would be a new history, with an empty stack. */
