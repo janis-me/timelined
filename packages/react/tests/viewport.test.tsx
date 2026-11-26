@@ -5,6 +5,7 @@ import {
   OwnViewWithLaterLimit,
   RootWithLaterLimit,
   RootWithOwnView,
+  RootWithSwappedTimeline,
   RootWithSwappedView,
   ZoomControl,
 } from './fixtures/components';
@@ -130,6 +131,16 @@ describe('Timeline.Root with another View in its view prop than before', () => {
 
     await expect(click(button(container, 'Swap'))).rejects.toThrow(
       '<Timeline.Root> got another View: its view prop has to stay the same.',
+    );
+  });
+});
+
+describe('Timeline.Root with another Timeline in its timeline prop than before', () => {
+  it('throws, as its View is of the first one', async () => {
+    const container = await render(<RootWithSwappedTimeline />);
+
+    await expect(click(button(container, 'Swap'))).rejects.toThrow(
+      '<Timeline.Root> got another Timeline: its View is of the first one. Give the Root a key to start over with another.',
     );
   });
 });
