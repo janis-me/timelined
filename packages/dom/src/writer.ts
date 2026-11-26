@@ -43,18 +43,20 @@ export function createWriter(view: View, registry: Registry): Writer {
     const focusedId = timeline.state.focus.get()?.id;
     setAttribute(element, 'data-focused', focusedId === id ? '' : null);
     setAttribute(element, 'data-dragging', timeline.state.gesture.get()?.ids.includes(id) ? '' : null);
+    // An Item that the Preview removes keeps its element only while it has the Focus. The app can hide it.
+    setAttribute(element, 'data-removed', timeline.state.previewRemoved.get().has(id) ? '' : null);
     // One Item element is a stop of the Tab key: the one with the Focus, or else the first that registered.
     const tabStop = focusedId === undefined ? registry.items.keys().next().value === id : focusedId === id;
     setAttribute(element, 'tabindex', tabStop ? '0' : '-1');
   }
 
-  /**
-   * Whether a Span overlaps another Span on its Track, where the Gesture shows them: the Items of the Gesture at their
-   * Previews, the others where they are. Edges that only touch are no overlap.
-   */
   // The Previews as a list, made once for all the Items of a pass.
   let previewList: { from: ReadonlyMap<string, AnyItem>; list: AnyItem[] } | null = null;
 
+  /**
+   * Whether a Span overlaps another Span on its Track, where the Gesture shows them: the Items of the Preview as it has
+   * them, without the ones it removes, and the others where they are. Edges that only touch are no overlap.
+   */
   function overlaps(id: string): boolean {
     const previews = timeline.state.previews.get();
     if (previewList?.from !== previews) {
@@ -72,8 +74,11 @@ export function createWriter(view: View, registry: Registry): Writer {
       other.duration !== undefined &&
       other.start < end &&
       other.start + other.duration > start;
+    const removed = timeline.state.previewRemoved.get();
     return (
-      timeline.queryRange(trackId, start, end).some(other => !previews.has(other.id) && crosses(other)) ||
+      timeline
+        .queryRange(trackId, start, end)
+        .some(other => !(previews.has(other.id) || removed.has(other.id)) && crosses(other)) ||
       previewList.list.some(crosses)
     );
   }
@@ -83,7 +88,8 @@ export function createWriter(view: View, registry: Registry): Writer {
   }
 
   function writeGeometry(id: string, element: HTMLElement): void {
-    const item = timeline.getItem(id);
+    // An Item that only the Preview has, such as a part that a hook adds, is placed too.
+    const item = timeline.getItem(id) ?? timeline.state.previews.get().get(id);
     if (item) {
       const { x, width } = view.geometry(item);
       setStyle(element, 'transform', `translateX(${x}px)`);
@@ -160,6 +166,7 @@ export function createWriter(view: View, registry: Registry): Writer {
         // The Item options, such as `selectable`, can change with an option or a Plugin.
         timeline.state.config.subscribe(forItems(writeState)),
         timeline.state.gesture.subscribe(forItems(writeState)),
+        timeline.state.previewRemoved.subscribe(forItems(writeState)),
         timeline.state.previews.subscribe(forItems(writeGeometry)),
         timeline.state.items.subscribe(forItems(writeOverlap)),
         timeline.state.previews.subscribe(forItems(writeOverlap)),

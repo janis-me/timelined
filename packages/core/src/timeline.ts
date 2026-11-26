@@ -44,7 +44,7 @@ import { milliseconds, type TimeModel } from './time-model';
 import {
   createDraft,
   type Draft,
-  type DraftResult,
+  type DraftContext,
   type RecordsDiff,
   type Transaction,
   type TransactionMeta,
@@ -143,6 +143,12 @@ export interface BeforeCommitContext<TItem extends AnyItem = AnyItem>
    * them, such as one that moves the offset of an audio clip with a trim of its start, reads `tx.diff()` instead.
    */
   edit: Pick<Transaction<TItem>, 'items' | 'tracks'>;
+  /**
+   * True while the hook runs for the Preview of a Gesture: on a draft that is thrown away, again for each change of the
+   * Gesture, so in every frame of a drag. A hook must only write into `tx`; one that also does something else, such as
+   * a request, does it only when this is false.
+   */
+  preview: boolean;
   timeline: TimelineInstance<TItem>;
 }
 
@@ -154,6 +160,11 @@ export type BeforeCommitHook<TItem extends AnyItem = AnyItem> = (
 
 const MAX_HOOK_ROUNDS = 100;
 
+const NO_PREVIEW: { items: ReadonlyMap<string, never>; removed: ReadonlySet<string> } = {
+  items: new Map<string, never>(),
+  removed: new Set(),
+};
+
 export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
   readonly state: {
     readonly items: Readable<ReadonlyMap<string, TItem>>;
@@ -164,8 +175,14 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
     readonly focus: Readable<Focus | null>;
     /** The Gesture in progress. It is not part of the Items, so the owner of controlled Items hears of it only when it commits. */
     readonly gesture: Readable<Gesture | null>;
-    /** The Preview: each Item of the Gesture as the Gesture would leave it, by id. Empty without a Gesture. */
+    /**
+     * The Preview: each Item that the commit of the Gesture would change or add, as it would leave it, by id. The
+     * `beforeCommit` hooks run for it, so it shows what they write too. An added Item has an id of the Preview, which
+     * stays while the Gesture changes; the commit gives it one from `createId`. Empty without a Gesture.
+     */
     readonly previews: Readable<ReadonlyMap<string, TItem>>;
+    /** The ids of the Items that the commit of the Gesture would remove. Empty without a Gesture. */
+    readonly previewRemoved: Readable<ReadonlySet<string>>;
     /**
      * The part of the selected Items that keys grabbed, while the grab mode is on: Bindings with `when: 'grab'` apply
      * then, and no others. `null` without a grab, also during a Gesture of a drag.
@@ -212,7 +229,9 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
   setGesture(change: GestureChange | null): void;
   /**
    * Ends the Gesture and makes its change, in one Transaction. Returns it, or `null` when nothing changed.
-   * It writes the Items itself: a `move` Command of the app is not run for it.
+   * It writes the Items itself, so a `move` Command of the app is not run for it: Commands are the entries for keys
+   * and code. A rule for every edit, such as a ripple, goes in a `beforeCommit` hook, which runs for a drag, for keys
+   * and for the Preview.
    */
   commitGesture(meta?: TransactionMeta): Transaction<TItem> | null;
   /**
@@ -404,18 +423,55 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     },
     (current, next) => current?.part === next?.part,
   );
-  const previews = computed((): ReadonlyMap<string, TItem> => {
+  // What threw last for which Items, so a broken hook is reported once for a drag and not in every frame of it.
+  let failed: { ids: readonly string[]; message: string } | null = null;
+  const previewState = computed((): { items: ReadonlyMap<string, TItem>; removed: ReadonlySet<string> } => {
     const current = gesture.get();
+    if (!current) {
+      return NO_PREVIEW;
+    }
+    // A Gesture that changes nothing commits nothing, so no hook runs for it either.
+    const changes = current.delta !== 0 || (current.kind === 'move' && current.trackDelta !== 0);
+    let diff: Pick<Transaction<TItem>, 'items' | 'tracks'> | null;
+    try {
+      diff = previewOf(current, changes);
+    } catch (error) {
+      // The commit would throw it to its caller. Until then the Preview shows the change of the Gesture alone.
+      const message = String(error);
+      if (!(failed && failed.message === message && sameIds(failed.ids, current.ids))) {
+        failed = { ids: current.ids, message };
+        callSafely(() => {
+          throw error;
+        });
+      }
+      try {
+        diff = previewOf(current, false);
+      } catch {
+        // The change itself is invalid, so the commit would throw for it, without a Preview to show.
+        return NO_PREVIEW;
+      }
+    }
+    if (!diff) {
+      return NO_PREVIEW;
+    }
+    const { updated, added, removed } = diff.items;
     const all = items.get();
-    return new Map(
-      (current?.ids ?? []).flatMap(id => {
-        const item = all.get(id);
-        return item && current
-          ? [[id, { ...item, ...changed(visibleTracks.get(), item, changeFor(item, current)) }]]
-          : [];
-      }),
-    );
+    // Every Item of the Gesture is in it, also one that does not change, so it is where the Gesture shows it.
+    const ofGesture = current.ids.flatMap((id): [string, TItem][] => {
+      const item = updated[id]?.[1] ?? all.get(id);
+      return item && !(id in removed) ? [[id, item]] : [];
+    });
+    return {
+      items: new Map([
+        ...ofGesture,
+        ...Object.entries(updated).map(([id, [, to]]): [string, TItem] => [id, to]),
+        ...Object.entries(added),
+      ]),
+      removed: new Set(Object.keys(removed)),
+    };
   });
+  const previews = computed(() => previewState.get().items);
+  const previewRemoved = computed(() => previewState.get().removed);
 
   // An equal Selection keeps its object, so nothing that reads it updates.
   function setSelection(next: Selection): void {
@@ -605,9 +661,11 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   /** The time of the grabbed part of that Item, in the Preview or as the Item is. */
   function grabbedTime(current: Gesture, preview = true): number | null {
     const shown = grabbedItem(current, preview);
-    if (!shown) {
-      return null;
-    }
+    return shown ? timeOfGrab(current, shown) : null;
+  }
+
+  /** The time of the grabbed part of the Item: its end for a resize of the end, else its start. */
+  function timeOfGrab(current: Gesture, shown: TItem): number {
     const isEnd = current.kind === 'resize' && current.edge === 'end';
     return isEnd ? shown.start + (shown.duration ?? 0) : shown.start;
   }
@@ -632,10 +690,13 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       const trackStep = direction === 'down' ? 1 : -1;
       return current.kind === 'move' ? { ...current, trackDelta: current.trackDelta + trackStep } : null;
     }
-    const from = grabbedTime(current);
-    return from === null
-      ? null
-      : { ...current, delta: current.delta + Math.round(keyStepFrom(view, from, direction, large) - from) };
+    // From where the Gesture alone puts the Item, not where a hook holds it, or a held Item would build up delta.
+    const item = grabbedItem(current, false);
+    if (!item) {
+      return null;
+    }
+    const from = timeOfGrab(current, { ...item, ...changed(visibleTracks.get(), item, changeFor(item, current)) });
+    return { ...current, delta: current.delta + Math.round(keyStepFrom(view, from, direction, large) - from) };
   }
 
   // Whether the last step changed nothing, so the limit is said once.
@@ -741,9 +802,12 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   }
 
   /** The two parts of a split: the left keeps the id, the right gets a new one, and the type changes their data. */
-  function splitParts(item: TItem, at: number): [Partial<Omit<TItem, 'id'>>, TItem] {
+  function splitParts(
+    item: TItem,
+    at: number,
+    id = options.createId ? options.createId({ kind: 'item', source: item }) : randomId(),
+  ): [Partial<Omit<TItem, 'id'>>, TItem] {
     const end = item.start + (item.duration ?? 0);
-    const id = options.createId ? options.createId({ kind: 'item', source: item }) : randomId();
     const [left, right] = itemTypeOf(item, config.get().itemTypes)?.onSplit?.(item, at) ?? [{}, {}];
     return [
       { ...left, duration: at - item.start } as Partial<Omit<TItem, 'id'>>,
@@ -790,12 +854,16 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   }
 
   /** Runs the `beforeCommit` hooks in rounds, until a round changes nothing. */
-  function runHooks(current: Draft<TItem>, about: Pick<Transaction<TItem>, 'source' | 'command' | 'meta'>): void {
+  function runHooks(
+    current: Draft<TItem>,
+    about: Pick<Transaction<TItem>, 'source' | 'command' | 'meta'>,
+    preview: boolean,
+  ): void {
     const list = [...config.get().hooks, ...hooks];
     if (list.length === 0) {
       return;
     }
-    const context: BeforeCommitContext<TItem> = { ...about, edit: current.writer.diff(), timeline };
+    const context: BeforeCommitContext<TItem> = { ...about, edit: current.writer.diff(), preview, timeline };
     for (let round = 0; !current.aborted(); round++) {
       if (round === MAX_HOOK_ROUNDS) {
         throw new TimelinedError(
@@ -818,6 +886,75 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       }
     }
   }
+  /** Runs `use` with a draft of these records, which a `transact` inside it joins. */
+  function withDraft<TResult>(
+    baseItems: ReadonlyMap<string, TItem>,
+    baseTracks: ReadonlyMap<string, AnyTrack>,
+    parts: DraftContext<TItem>['splitParts'],
+    use: (current: Draft<TItem>) => TResult,
+  ): TResult {
+    const outer = draft;
+    try {
+      const current = createDraft(baseItems, baseTracks, {
+        // The index is of the displayed Items. While the owner of controlled Items has not passed the last change
+        // back, the base is the reported Items, which the index does not have.
+        queryBase: (trackId, start, end) =>
+          baseItems === items.get()
+            ? rangeIndex.query(trackId, start, end)
+            : [...baseItems.values()].filter(
+                item => item.trackId === trackId && item.start <= end && item.start + (item.duration ?? 0) >= start,
+              ),
+        splitParts: parts,
+      });
+      draft = current;
+      return use(current);
+    } finally {
+      draft = outer;
+    }
+  }
+
+  /**
+   * What the commit of a Gesture would change, from a draft that is thrown away. The hooks run on it unless
+   * `withHooks` is false. An added Item gets an id of the Preview from the Item that was cut, so it keeps it while the
+   * Gesture moves the cut.
+   */
+  function previewOf(current: Gesture, withHooks: boolean): Pick<Transaction<TItem>, 'items' | 'tracks'> | null {
+    const all = items.get();
+    // By the Item that is cut and the count of its cuts, so the part keeps its id while the Gesture moves the cut.
+    const cuts = new Map<string, number>();
+    const previewId = (source: TItem): string => {
+      let id: string;
+      do {
+        const count = (cuts.get(source.id) ?? 0) + 1;
+        cuts.set(source.id, count);
+        id = `preview:${source.id}:${count}`;
+      } while (all.has(id));
+      return id;
+    };
+    const about = { source: 'user', command: current.kind } as const;
+    // On the same base as the commit, which for controlled Items is what was last reported to the owner.
+    return withDraft(
+      reportedItems.get() ?? all,
+      reportedTracks.get() ?? tracks.get(),
+      (item, at) => splitParts(item, at, previewId(item)),
+      draftOfPreview => {
+        for (const id of current.ids) {
+          const item = all.get(id);
+          if (item) {
+            draftOfPreview.writer.updateItem(
+              id,
+              changed(visibleTracks.get(), item, changeFor(item, current)) as Partial<Omit<TItem, 'id'>>,
+            );
+          }
+        }
+        if (withHooks) {
+          runHooks(draftOfPreview, about, true);
+        }
+        return draftOfPreview.finishDiff();
+      },
+    );
+  }
+
   // The Command that runs, for the source and the name of its Transactions.
   let activeCall: { source: TransactionSource; command: string } | null = null;
 
@@ -1190,6 +1327,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       gesture,
       grab,
       previews,
+      previewRemoved,
       time,
       playing,
       config: config as unknown as Readable<TimelineConfig>,
@@ -1202,29 +1340,14 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       const baseItems = reportedItems.get() ?? items.get();
       const baseTracks = reportedTracks.get() ?? tracks.get();
       const about = aboutOf(meta);
-      let result: DraftResult<TItem> | null;
-      try {
-        const current = createDraft(baseItems, baseTracks, {
-          // The index is of the displayed Items. While the owner of controlled Items has not passed the last change
-          // back, the base is the reported Items, which the index does not have.
-          queryBase: (trackId, start, end) =>
-            baseItems === items.get()
-              ? rangeIndex.query(trackId, start, end)
-              : [...baseItems.values()].filter(
-                  item => item.trackId === trackId && item.start <= end && item.start + (item.duration ?? 0) >= start,
-                ),
-          splitParts,
-        });
-        draft = current;
+      const result = withDraft(baseItems, baseTracks, splitParts, current => {
         write(current.writer);
         // A diff from a history or from another copy of the document is complete already.
         if (about.source !== 'history' && about.source !== 'remote') {
-          runHooks(current, about);
+          runHooks(current, about, false);
         }
-        result = current.finish();
-      } finally {
-        draft = null;
-      }
+        return current.finish();
+      });
       if (!result) {
         return null;
       }

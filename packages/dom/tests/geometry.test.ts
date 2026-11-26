@@ -111,3 +111,38 @@ describe('an element registered for an id that is not an Item', () => {
     expect(stray.style.transform).toBe('');
   });
 });
+
+describe('the element of an Item during a Gesture', () => {
+  it('is where a beforeCommit hook puts it in the Preview, though it is not in the Gesture', () => {
+    const { timeline, a } = mountRegistered();
+    // `a` moves with `b`, as a ripple would move it.
+    timeline.use({
+      name: 'follow',
+      beforeCommit(tx, { edit }) {
+        const moved = edit.items.updated.b;
+        if (moved) {
+          tx.updateItem('a', { start: moved[1].start - moved[0].start });
+        }
+      },
+    });
+    timeline.commands.select({ ids: ['b'] });
+
+    timeline.setGesture({ kind: 'move', delta: 500, trackDelta: 0 });
+
+    expect([a.style.transform, timeline.getItem('a')?.start]).toEqual(['translateX(50px)', 0]);
+  });
+
+  it('is placed for an Item that only the Preview has, such as a part that a hook adds', () => {
+    const { timeline, dom, content } = mountRegistered();
+    timeline.use({ name: 'cut', beforeCommit: tx => void tx.splitItem('a', 400) });
+    timeline.commands.select({ ids: ['b'] });
+    timeline.setGesture({ kind: 'move', delta: 100, trackDelta: 0 });
+    const [added = ''] = [...timeline.state.previews.get().keys()].filter(id => !timeline.getItem(id));
+    const part = document.createElement('div');
+    content.append(part);
+
+    dom.item(added, part);
+
+    expect([part.style.transform, part.style.width]).toEqual(['translateX(40px)', '60px']);
+  });
+});

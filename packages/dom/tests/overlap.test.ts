@@ -44,3 +44,22 @@ describe('data-overlap on an Item', () => {
     expect(a.hasAttribute('data-overlap')).toBe(false);
   });
 });
+
+describe('data-overlap during a Gesture', () => {
+  it('is not on an Item over one that the Preview removes', () => {
+    const { timeline, b } = mountRegistered();
+    timeline.use({
+      name: 'remove-covered',
+      beforeCommit(tx, { edit }) {
+        if (edit.items.updated.b && tx.getItem('a')) {
+          tx.removeItem('a');
+        }
+      },
+    });
+    timeline.commands.select({ ids: ['b'] });
+
+    timeline.setGesture({ kind: 'move', delta: -1500, trackDelta: 0 });
+
+    expect(b.hasAttribute('data-overlap')).toBe(false);
+  });
+});

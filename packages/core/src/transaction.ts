@@ -70,7 +70,7 @@ export interface TransactionWriter<TItem extends AnyItem = AnyItem> {
   removeTrack(id: string): void;
 }
 
-export interface DraftResult<TItem extends AnyItem> {
+interface DraftResult<TItem extends AnyItem> {
   /** The same map as before when no Item changed. */
   items: ReadonlyMap<string, TItem>;
   /** The same map as before when no Track changed. */
@@ -86,6 +86,8 @@ export interface Draft<TItem extends AnyItem> {
   aborted(): boolean;
   /** `null` when nothing changed, or when the Transaction was aborted. */
   finish(): DraftResult<TItem> | null;
+  /** The diff that `finish` would commit, without the next maps, which take a copy. `null` when it was aborted. */
+  finishDiff(): Pick<Transaction<TItem>, 'items' | 'tracks'> | null;
 }
 
 function sameRecord(a: object, b: object): boolean {
@@ -361,6 +363,14 @@ export function createDraft<TItem extends AnyItem>(
     },
     roundChanged: () => items.roundChanged() || tracks.roundChanged(),
     aborted: () => aborted,
+
+    finishDiff() {
+      if (aborted) {
+        return null;
+      }
+      cascade();
+      return { items: items.diff(), tracks: tracks.diff() };
+    },
 
     finish() {
       if (aborted) {
