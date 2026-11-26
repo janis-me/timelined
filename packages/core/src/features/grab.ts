@@ -6,7 +6,7 @@ import { batch } from '../reactive';
 import type { AnyItem, Gesture, GestureChange } from '../records';
 import type { TimelineInstance } from '../timeline';
 import type { View } from '../view';
-import { cancel, formatTime, grabbedItem, grabbedTime, keyStepFrom, takesChange, timeOfGrab } from './shared';
+import { cancel, canTake, formatTime, grabbedItem, grabbedTime, isSelectable, keyStepFrom, timeOfGrab } from './shared';
 
 const groupOf = (timeline: TimelineInstance, current: Gesture): AnyItem[] =>
   current.ids.flatMap(id => timeline.getItem(id) ?? []);
@@ -86,14 +86,13 @@ export function grabPlugin(): Plugin {
           const focused = timeline.state.focus.get()?.id;
           const { ids } = timeline.state.selection.get();
           // The grab is about the Item with the Focus, as a drag is about the Item under the pointer.
-          const grabbed = (focused !== undefined && !ids.includes(focused) ? [focused] : ids).filter(id => {
-            const item = timeline.getItem(id);
-            return item === undefined || timeline.getItemOptions(id).selectable;
-          });
+          const grabbed = (focused !== undefined && !ids.includes(focused) ? [focused] : ids).filter(id =>
+            isSelectable(timeline, id),
+          );
           // Nothing changes, not even the Selection, when no grabbed Item can take the change.
           const canGrab = grabbed.some(id => {
             const item = timeline.getItem(id);
-            return item !== undefined && takesChange(timeline, item, change);
+            return item !== undefined && canTake(timeline, item, change);
           });
           if (!canGrab) {
             return false;

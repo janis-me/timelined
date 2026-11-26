@@ -1,4 +1,19 @@
+import type { ItemOptions } from './item-options';
 import type { AnyItem, GestureChange, VisibleTrack } from './records';
+
+/**
+ * Whether the options of an Item allow a change, and for a resize, whether it has a duration. An Item that is not
+ * selectable takes no change, also when it was selected before its options said so.
+ */
+export function takesChange(item: AnyItem, options: ItemOptions, change: GestureChange): boolean {
+  if (!options.selectable) {
+    return false;
+  }
+  if (change.kind === 'move') {
+    return options.movable;
+  }
+  return item.duration !== undefined && (options.resizable === 'both' || options.resizable === change.edge);
+}
 
 /** What a change does to an Item. A resize of a Point changes nothing. */
 export function changed(

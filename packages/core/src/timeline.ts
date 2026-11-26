@@ -1,6 +1,6 @@
 import { defaultMessages, type Messages } from './announcements';
 import type { Binding } from './bindings';
-import { changed } from './change';
+import { changed, takesChange } from './change';
 import { checkAtMost, checkFinite, checkInteger, checkItem } from './check';
 import { type Clock, createClock, followClock } from './clock';
 import type { CommandCall, CommandDef, CommandFunctions } from './commands';
@@ -387,7 +387,7 @@ function toVisibleTracks(tracks: ReadonlyMap<string, AnyTrack>): VisibleTrack[] 
   return visibleTracks;
 }
 
-/** The Tracks, each without a key with one after the highest key so far among its siblings. */
+/** The Tracks, where each one without an order key gets one after the highest key of its siblings so far. */
 function withOrder(tracks: readonly AnyTrack[]): AnyTrack[] {
   const highest = new Map<string | undefined, OrderKey>();
   return tracks.map(track => {
@@ -534,21 +534,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     return resolved;
   }
 
-  /**
-   * Whether the options of an Item allow a change, and for a resize, whether it has a duration. An Item that is not
-   * selectable takes no change, also when it was selected before its options said so.
-   */
-  function canChange(item: TItem, change: GestureChange): boolean {
-    const { selectable: canSelect, movable, resizable } = optionsOf(item);
-    if (!canSelect) {
-      return false;
-    }
-    if (change.kind === 'move') {
-      return movable;
-    }
-    return item.duration !== undefined && (resizable === 'both' || resizable === change.edge);
-  }
-
   /** The change for one Item of a group: an Item that may not change its Track moves in time only. */
   function changeFor(item: TItem, change: GestureChange): GestureChange {
     return change.kind === 'move' && change.trackDelta !== 0 && !optionsOf(item).trackChangeable
@@ -562,7 +547,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     return selection
       .get()
       .ids.flatMap(id => all.get(id) ?? [])
-      .filter(item => canChange(item, change));
+      .filter(item => takesChange(item, optionsOf(item), change));
   }
 
   /** Makes a change in one Transaction, or none when it changes nothing. It has been through the Constraints already. */
@@ -620,7 +605,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
    * Makes a change to the selected Items, after the Constraints. Returns the Transaction, `null` when nothing changed
    * because a Constraint or a `beforeCommit` hook stopped it, or `false` when no selected Item can take the change.
    */
-  function runChange(change: GestureChange): Transaction<TItem> | null | false {
+  function commitChange(change: GestureChange): Transaction<TItem> | null | false {
     const group = groupFor(change);
     if (group.length === 0) {
       gesture.set(null);
@@ -891,7 +876,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   }
 
   const timeline: TimelineInstance<TItem> = {
-    // The cast: the same config, read with the loose Item type.
     state: {
       items,
       tracks,
@@ -904,6 +888,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       previewRemoved,
       time,
       playing,
+      // The cast: the same config, read with the loose Item type.
       config: config as unknown as Readable<TimelineConfig>,
     },
     transact(write, meta = {}) {
@@ -1097,7 +1082,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         changeGesture(change);
       });
     },
-    commitChange: runChange,
+    commitChange,
     clock,
     setSelection,
     setFocus,

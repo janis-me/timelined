@@ -1,19 +1,16 @@
+import { takesChange } from '../change';
 import type { CommandDef } from '../commands';
 import type { AnyItem, Gesture, GestureChange } from '../records';
 import type { TimelineInstance } from '../timeline';
 import type { View } from '../view';
 
-/** Whether the options of an Item let it take a change: it is selectable, and movable or resizable at that edge. */
-export function takesChange(timeline: TimelineInstance, item: AnyItem, change: GestureChange): boolean {
-  const { selectable, movable, resizable } = timeline.getItemOptions(item.id);
-  if (!selectable) {
-    return false;
-  }
-  if (change.kind === 'move') {
-    return movable;
-  }
-  return item.duration !== undefined && (resizable === 'both' || resizable === change.edge);
-}
+/** Whether the options of an Item let it take a change, as the core decides it for a Gesture. */
+export const canTake = (timeline: TimelineInstance, item: AnyItem, change: GestureChange): boolean =>
+  takesChange(item, timeline.getItemOptions(item.id), change);
+
+/** Whether an id may be selected: an Item whose options allow it, or an id that is not an Item yet. */
+export const isSelectable = (timeline: TimelineInstance, id: string): boolean =>
+  timeline.getItem(id) === undefined || timeline.getItemOptions(id).selectable;
 
 export function selectedItems(timeline: TimelineInstance): AnyItem[] {
   return timeline.state.selection.get().ids.flatMap(id => timeline.getItem(id) ?? []);

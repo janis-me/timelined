@@ -82,10 +82,6 @@ export type RootProps = DivProps & {
 
 const noItemComponents: Record<string, ItemComponent> = {};
 
-/**
- * One View. `defaultViewport` is read once.
- * Items and ticks render once the lanes have a width, so a Root that is not displayed renders none.
- */
 /** Every option of a View. The type fails when a View gets an option that is not here, so Root passes each one on. */
 const VIEW_OPTIONS = {
   viewport: true,
@@ -113,6 +109,10 @@ function splitViewOptions(props: Record<string, unknown>): { viewOptions: ViewOp
   return { viewOptions: viewOptions as ViewOptions, divProps: divProps as DivProps };
 }
 
+/**
+ * One View. `defaultViewport` is read once.
+ * Items and ticks render once the lanes have a width, so a Root that is not displayed renders none.
+ */
 export function Root({
   timeline: external,
   view: externalView,

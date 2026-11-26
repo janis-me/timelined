@@ -2,6 +2,7 @@ import { selectionBindings } from '../bindings';
 import type { Plugin } from '../plugins';
 import type { AnyItem } from '../records';
 import type { TimelineInstance } from '../timeline';
+import { isSelectable } from './shared';
 
 /** The Item that the next range starts from, and the range that last went from it. */
 interface Anchor {
@@ -13,7 +14,7 @@ type Anchors = WeakMap<TimelineInstance, Anchor | null>;
 
 /** The ids without the Items whose options keep them out of the Selection. An id that is not an Item stays. */
 function selectable(timeline: TimelineInstance, ids: readonly string[]): string[] {
-  return ids.filter(id => timeline.getItem(id) === undefined || timeline.getItemOptions(id).selectable);
+  return ids.filter(id => isSelectable(timeline, id));
 }
 
 /** Replaces the Selection. One Item is the anchor of the next range. */
