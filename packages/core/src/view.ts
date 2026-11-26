@@ -519,12 +519,17 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
             if (focused && focused.trackId === trackId && !found.includes(focused)) {
               listed = [...found, focused];
             }
-            // The Items of a Gesture are in the lane of their Preview, also when that is outside the window.
+            // The Items of a Gesture are in the lane of their Preview, also when that is outside the window, and the
+            // ones that its commit would remove are not, except the one with the Focus, which must keep its element.
             const previews = timeline.state.previews.get();
-            if (previews.size > 0) {
+            const removed = timeline.state.previewRemoved.get();
+            if (previews.size > 0 || removed.size > 0) {
               // The Previews themselves, so the order is the order on screen during the Gesture.
               const here = [...previews.values()].filter(preview => preview.trackId === trackId);
-              listed = [...listed.filter(item => !previews.has(item.id)), ...here];
+              listed = [
+                ...listed.filter(item => !previews.has(item.id) && !(removed.has(item.id) && item !== focused)),
+                ...here,
+              ];
             }
             if (listed !== found) {
               // The order of the range index: by start, and by id for the same start.

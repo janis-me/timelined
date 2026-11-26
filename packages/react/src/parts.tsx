@@ -233,7 +233,8 @@ export function TrackLane(divProps: Omit<DivProps, 'children'>): ReactNode {
     <div {...divProps} data-timelined="track-lane" ref={ref}>
       <div data-timelined="track-lane-content" ref={contentRef}>
         {ids.map(id => {
-          const item = items.get(id);
+          // An Item that only the Preview has, such as a part that a hook adds, comes in a new list of ids.
+          const item = items.get(id) ?? view.timeline.state.previews.get().get(id);
           if (!item) {
             return null;
           }
