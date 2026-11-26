@@ -110,25 +110,49 @@ function byId<TValue>(): Record<string, TValue> {
   return Object.create(null) as Record<string, TValue>;
 }
 
-/** The changes to one kind of record, collected against `base`. */
+/**
+ * The changes to one kind of record, collected against `base`. Only the changed records are held, so a draft that
+ * changes a few records costs as much with many as with few. The whole map is copied once, when it is committed.
+ */
 function createRecords<TRecord extends { id: string }>(base: ReadonlyMap<string, TRecord>, name: 'Item' | 'Track') {
-  const next = new Map(base);
-  const touched = new Set<string>();
+  // The record of each id that was written, or `undefined` when it is removed.
+  const changes = new Map<string, TRecord | undefined>();
+  const get = (id: string): TRecord | undefined => (changes.has(id) ? changes.get(id) : base.get(id));
+  const set = (id: string, record: TRecord | undefined): void => {
+    records.noteWrite(id);
+    changes.set(id, record);
+  };
 
-  return {
-    next,
-    touched,
+  const records = {
+    get,
+    has: (id: string): boolean => get(id) !== undefined,
+    /** The ids that were written. */
+    touched: (): IterableIterator<string> => changes.keys(),
+    /** Every record, in the order of `base`, then the added ones. Reads all of `base`. */
+    *values(): Generator<TRecord> {
+      for (const [id, record] of base) {
+        const now = changes.has(id) ? changes.get(id) : record;
+        if (now) {
+          yield now;
+        }
+      }
+      for (const [id, record] of changes) {
+        if (record && !base.has(id)) {
+          yield record;
+        }
+      }
+    },
     /** The records as a round found them, for the ids written in the round. */
     roundStart: null as Map<string, TRecord | undefined> | null,
     /** Keeps the record before the first write of a round. */
     noteWrite(id: string): void {
       if (this.roundStart && !this.roundStart.has(id)) {
-        this.roundStart.set(id, next.get(id));
+        this.roundStart.set(id, get(id));
       }
     },
     roundChanged(): boolean {
       for (const [id, before] of this.roundStart ?? []) {
-        const after = next.get(id);
+        const after = get(id);
         if (before === undefined ? after !== undefined : after === undefined || !sameRecord(before, after)) {
           return true;
         }
@@ -138,15 +162,13 @@ function createRecords<TRecord extends { id: string }>(base: ReadonlyMap<string,
     /** The ids that were removed at some point, whether or not they existed before. */
     removedIds: new Set<string>(),
     add(record: TRecord): void {
-      if (next.has(record.id)) {
+      if (get(record.id)) {
         throw new TimelinedError('duplicate-id', `The id "${record.id}" is already used by another ${name}.`);
       }
-      this.noteWrite(record.id);
-      next.set(record.id, record);
-      touched.add(record.id);
+      set(record.id, record);
     },
     update(id: string, patch: Partial<Omit<TRecord, 'id'>>): void {
-      const current = next.get(id);
+      const current = get(id);
       if (!current) {
         throw new TimelinedError(
           name === 'Item' ? 'unknown-item' : 'unknown-track',
@@ -155,53 +177,59 @@ function createRecords<TRecord extends { id: string }>(base: ReadonlyMap<string,
       }
       const updated = { ...current, ...patch };
       if (!sameRecord(current, updated)) {
-        this.noteWrite(id);
-        next.set(id, updated);
-        touched.add(id);
+        set(id, updated);
       }
     },
     put(record: TRecord): void {
-      const current = next.get(record.id);
+      const current = get(record.id);
       if (!(current && sameRecord(current, record))) {
-        this.noteWrite(record.id);
-        next.set(record.id, record);
-        touched.add(record.id);
+        set(record.id, record);
       }
     },
     remove(id: string): void {
-      if (next.has(id)) {
-        this.noteWrite(id);
-        next.delete(id);
-        touched.add(id);
+      if (get(id)) {
+        set(id, undefined);
         this.removedIds.add(id);
       }
     },
-    /** The diff against `base`, and the next records: `base` itself when the diff is empty. */
-    result(): { records: ReadonlyMap<string, TRecord>; diff: RecordsDiff<TRecord>; changed: boolean } {
+    /** The diff against `base`. An unchanged record keeps its object, so nothing that holds it updates. */
+    diff(): RecordsDiff<TRecord> {
       const diff: RecordsDiff<TRecord> = { added: byId(), updated: byId(), removed: byId() };
-      let changed = false;
-      for (const id of touched) {
+      for (const [id, to] of changes) {
         const from = base.get(id);
-        const to = next.get(id);
-        if (from && to && sameRecord(from, to)) {
-          // An unchanged record keeps its object, so nothing that holds it updates.
-          next.set(id, from);
-          continue;
-        }
         if (from && to) {
-          diff.updated[id] = [from, to];
+          if (!sameRecord(from, to)) {
+            diff.updated[id] = [from, to];
+          }
         } else if (to) {
           diff.added[id] = to;
         } else if (from) {
           diff.removed[id] = from;
-        } else {
-          continue;
         }
-        changed = true;
       }
-      return { records: changed ? next : base, diff, changed };
+      return diff;
+    },
+    /** The next records: `base` itself when the diff is empty. A record that is put back keeps its place. */
+    result(): { records: ReadonlyMap<string, TRecord>; diff: RecordsDiff<TRecord>; changed: boolean } {
+      const diff = this.diff();
+      const changed =
+        Object.keys(diff.added).length + Object.keys(diff.updated).length + Object.keys(diff.removed).length > 0;
+      if (!changed) {
+        return { records: base, diff, changed };
+      }
+      const next = new Map(base);
+      for (const [id, to] of changes) {
+        const from = base.get(id);
+        if (!to) {
+          next.delete(id);
+        } else {
+          next.set(id, from && sameRecord(from, to) ? from : to);
+        }
+      }
+      return { records: next, diff, changed };
     },
   };
+  return records;
 }
 
 /** What a draft needs from its Timeline: the Items of a Track as they were, and how to cut one. */
@@ -223,7 +251,7 @@ export function createDraft<TItem extends AnyItem>(
   // A key after the last of the siblings, so the Track keeps its place through an undo. A sibling without a key sorts
   // after every key, so a key would put the Track above it: then the Track goes without one, last as it came.
   function orderLast(parentId: string | undefined, id: string): OrderKey | undefined {
-    const keys = [...tracks.next.values()]
+    const keys = [...tracks.values()]
       .filter(track => track.parentId === parentId && track.id !== id)
       .map(track => track.order);
     return keys.includes(undefined) ? undefined : orderAfter(keys);
@@ -231,10 +259,13 @@ export function createDraft<TItem extends AnyItem>(
 
   // A record that points at a removed Track is removed too. It runs last, so the writer can move records away first.
   function cascade(): void {
-    const removed = new Set([...tracks.removedIds].filter(id => !tracks.next.has(id)));
+    const removed = new Set([...tracks.removedIds].filter(id => !tracks.has(id)));
+    if (removed.size === 0) {
+      return;
+    }
     for (let found = true; found; ) {
       found = false;
-      for (const track of tracks.next.values()) {
+      for (const track of [...tracks.values()]) {
         if (track.parentId !== undefined && removed.has(track.parentId)) {
           tracks.remove(track.id);
           removed.add(track.id);
@@ -242,7 +273,7 @@ export function createDraft<TItem extends AnyItem>(
         }
       }
     }
-    for (const item of items.next.values()) {
+    for (const item of [...items.values()]) {
       if (item.trackId !== undefined && removed.has(item.trackId)) {
         items.remove(item.id);
       }
@@ -256,7 +287,7 @@ export function createDraft<TItem extends AnyItem>(
         items.add(record);
       },
       updateItem: (id, patch) => {
-        const current = items.next.get(id);
+        const current = items.get(id);
         // Before the update, so a writer that catches the error does not commit the invalid Item.
         if (current) {
           checkItem({ ...current, ...patch });
@@ -275,7 +306,7 @@ export function createDraft<TItem extends AnyItem>(
       },
       updateTrack: (id, patch) => {
         checkTrackOrder(patch);
-        const current = tracks.next.get(id);
+        const current = tracks.get(id);
         // A Track that moves to another parent goes after its new siblings, unless the patch says where.
         const moves = current && Object.hasOwn(patch, 'parentId') && patch.parentId !== current.parentId;
         if (!moves || Object.hasOwn(patch, 'order')) {
@@ -294,22 +325,22 @@ export function createDraft<TItem extends AnyItem>(
       abort: () => {
         aborted = true;
       },
-      diff: () => ({ items: items.result().diff, tracks: tracks.result().diff }),
-      getItem: id => items.next.get(id),
-      getTrack: id => tracks.next.get(id),
+      diff: () => ({ items: items.diff(), tracks: tracks.diff() }),
+      getItem: id => items.get(id),
+      getTrack: id => tracks.get(id),
       queryRange(trackId, start, end) {
         const overlaps = (item: TItem) =>
           item.trackId === trackId && item.start <= end && item.start + (item.duration ?? 0) >= start;
         const found = new Map<string, TItem>();
         // The records as they were, with the ones the Transaction changed as they are now, and the ones it added.
         for (const record of context.queryBase(trackId, start, end)) {
-          const now = items.next.get(record.id);
+          const now = items.get(record.id);
           if (now && overlaps(now)) {
             found.set(now.id, now);
           }
         }
-        for (const id of items.touched) {
-          const now = items.next.get(id);
+        for (const id of items.touched()) {
+          const now = items.get(id);
           if (now && overlaps(now)) {
             found.set(id, now);
           } else {
@@ -319,7 +350,7 @@ export function createDraft<TItem extends AnyItem>(
         return [...found.values()].sort((a, b) => a.start - b.start || Number(a.id > b.id) - Number(a.id < b.id));
       },
       splitItem(id, at) {
-        const item = items.next.get(id);
+        const item = items.get(id);
         if (!(item?.duration !== undefined && item.start < at && at < item.start + item.duration)) {
           return null;
         }
