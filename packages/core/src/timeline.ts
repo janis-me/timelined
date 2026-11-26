@@ -1,21 +1,14 @@
 import { defaultMessages, type Messages } from './announcements';
-import {
-  type Binding,
-  editingBindings,
-  focusBindings,
-  grabBindings,
-  playbackBindings,
-  selectionBindings,
-} from './bindings';
+import type { Binding } from './bindings';
 import { changed } from './change';
 import { checkAtMost, checkFinite, checkInteger, checkItem } from './check';
 import { type Clock, createClock, followClock } from './clock';
-import type { BaselineCommands, CommandCall, CommandDef, CommandDefs, CommandFunctions } from './commands';
-import { type Constraint, constrained, defaultConstraints, limitedTrackDelta } from './constraints';
+import type { CommandCall, CommandDef, CommandFunctions } from './commands';
+import { type Constraint, constrained, limitedTrackDelta } from './constraints';
 import { createReported } from './controlled';
 import { createEmitter } from './emitter';
 import { TimelinedError } from './errors';
-import { neighbourOf } from './focus';
+import { defaultPlugins as builtInPlugins } from './features/defaults';
 import { type CreateIdContext, randomId } from './ids';
 import {
   type ItemOptions,
@@ -39,7 +32,7 @@ import type {
   Selection,
   VisibleTrack,
 } from './records';
-import { defaultSnapSources, type SnapSource } from './snapping';
+import type { SnapSource } from './snapping';
 import { milliseconds, type TimeModel } from './time-model';
 import {
   createDraft,
@@ -215,6 +208,25 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
    */
   run(call: CommandCall, view?: View | null): boolean;
   readonly timeModel: TimeModel;
+  /** The Clock that the Timeline plays with, which the playback Commands move. */
+  readonly clock: Clock;
+  /** The options as they are now: the ones the Timeline was created with, and every `setOptions` since. */
+  getOptions(): Readonly<TimelineOptions<TItem>>;
+  /**
+   * Replaces the Selection. The same ids keep the object, so nothing that reads it updates. It ends the Gesture, which
+   * is about the selected Items. An id that is not an Item yet stays: an app can select an Item it just added while
+   * the owner of controlled Items has not passed it back, and the next change of the Items drops ids that are still
+   * missing. Whether an Item may be selected is up to the Plugin that selects, as the selection Plugin leaves out the
+   * ones whose options say they are not `selectable`.
+   */
+  setSelection(selection: Selection): void;
+  /** Moves the Focus to an Item, or takes it away with `null`. Throws for an Item that does not exist. */
+  setFocus(id: string | null): void;
+  /**
+   * Emits the text of a message for screen readers as the `announce` event, from the `messages` option or else
+   * `defaultMessages`. A message that gives an empty text emits nothing.
+   */
+  announce<TName extends keyof Messages>(name: TName, context: Parameters<Messages<TItem>[TName]>[0]): void;
   /** The exact current time, in the unit of the TimeModel, with fractions. */
   now(): number;
   /** The snap sources in use: the defaults, or what the `snapSources` option made of them. */
@@ -224,9 +236,17 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
   /**
    * Starts the Gesture, or changes the one in progress: what an input such as a drag would do to the selected Items.
    * No Item changes until `commitGesture`. `null` ends the Gesture without a change, as the `cancel` Command does.
-   * There is no Gesture without a Selection, and a change of the Selection ends it.
+   * There is no Gesture without a Selection, and a change of the Selection ends it. With `grab`, it is a Gesture of
+   * the grab mode for that part, and `state.grab` has it until the Gesture ends. A call without it is no grab.
    */
-  setGesture(change: GestureChange | null): void;
+  setGesture(change: GestureChange | null, options?: { grab?: GrabPart | undefined }): void;
+  /**
+   * Makes a change to the selected Items at once, after the Constraints, as the commit of a Gesture with it would: the
+   * selected Items that can take it change as a group. It ends the Gesture in progress. Returns the Transaction, `null`
+   * when a Constraint or a hook stopped the change or it changes nothing, or `false` when no selected Item can take it.
+   * The move and resize Commands are made of it.
+   */
+  commitChange(change: GestureChange): Transaction<TItem> | null | false;
   /**
    * Ends the Gesture and makes its change, in one Transaction. Returns it, or `null` when nothing changed.
    * It writes the Items itself, so a `move` Command of the app is not run for it: Commands are the entries for keys
@@ -501,10 +521,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
-  function selectedItems(): TItem[] {
-    return selection.get().ids.flatMap(id => items.get().get(id) ?? []);
-  }
-
   // Item records are immutable, so the options of one stay the same until the Tracks or the options change.
   let optionsCache: {
     tracks: ReadonlyMap<string, AnyTrack>;
@@ -552,61 +568,13 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       : change;
   }
 
-  // Where a range of the Selection starts, and the ids of the last range from it, which the next range replaces.
-  let anchor: { id: string; range: readonly string[] } | null = null;
-
-  /** Replaces the Selection. One Item is the anchor of the next range. */
-  function selectOnly(ids: readonly string[]): void {
-    const allowed = selectable(ids);
-    const [only] = allowed;
-    anchor = allowed.length === 1 && only !== undefined ? { id: only, range: [only] } : null;
-    setSelection({ kind: 'item', ids: allowed });
-  }
-
-  /** The ids of a range of the Selection from one Item to another. */
-  function rangeOf(from: TItem, to: TItem): string[] {
-    return selectable(
-      options.selectionRange
-        ? options.selectionRange({ from, to, timeline })
-        : defaultRange(visibleTracks.get(), from, to),
-    );
-  }
-
-  /**
-   * The Items that overlap the time from the start of the earlier of two Items to the end of the later one, on the
-   * Tracks from the one to the other. An Item that only touches that time is not in it.
-   */
-  function defaultRange(visible: readonly VisibleTrack[], from: TItem, to: TItem): string[] {
-    const indexOf = (item: TItem) => visible.findIndex(visibleTrack => visibleTrack.trackId === item.trackId);
-    const [first, last] = [indexOf(from), indexOf(to)].sort((x, y) => x - y) as [number, number];
-    if (first === -1) {
-      return [from.id, to.id];
-    }
-    const start = Math.min(from.start, to.start);
-    const end = Math.max(from.start + (from.duration ?? 0), to.start + (to.duration ?? 0));
-    const inside = (item: TItem) =>
-      item.duration === undefined
-        ? item.start >= start && item.start <= end
-        : item.start < end && item.start + item.duration > start;
-    const ids = visible
-      .slice(first, last + 1)
-      .flatMap(({ trackId }) => rangeIndex.query(trackId, start, end).filter(inside))
-      .map(item => item.id);
-    return [...new Set([from.id, ...ids, to.id])];
-  }
-
-  /** The ids without the Items whose options keep them out of the Selection. */
-  function selectable(ids: readonly string[]): string[] {
-    const all = items.get();
-    return ids.filter(id => {
-      const item = all.get(id);
-      return item === undefined || optionsOf(item).selectable;
-    });
-  }
-
   /** The selected Items that a change is about: the ones that the change can be made to. */
   function groupFor(change: GestureChange): TItem[] {
-    return selectedItems().filter(item => canChange(item, change));
+    const all = items.get();
+    return selection
+      .get()
+      .ids.flatMap(id => all.get(id) ?? [])
+      .filter(item => canChange(item, change));
   }
 
   /** Makes a change in one Transaction, or none when it changes nothing. It has been through the Constraints already. */
@@ -651,57 +619,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
-  /** The Item with the Focus among the Items of a Gesture, or else the first one: what a grab is said about. */
-  function grabbedItem(current: Gesture, preview: boolean): TItem | undefined {
-    const focused = focus.get()?.id;
-    const id = current.ids.find(other => other === focused) ?? current.ids[0];
-    return id === undefined ? undefined : ((preview ? previews.get().get(id) : undefined) ?? items.get().get(id));
-  }
-
-  /** The time of the grabbed part of that Item, in the Preview or as the Item is. */
-  function grabbedTime(current: Gesture, preview = true): number | null {
-    const shown = grabbedItem(current, preview);
-    return shown ? timeOfGrab(current, shown) : null;
-  }
-
-  /** The time of the grabbed part of the Item: its end for a resize of the end, else its start. */
-  function timeOfGrab(current: Gesture, shown: TItem): number {
-    const isEnd = current.kind === 'resize' && current.edge === 'end';
-    return isEnd ? shown.start + (shown.duration ?? 0) : shown.start;
-  }
-
-  /** The time one key step away: from the View of the key, or without one by the fixed step of the TimeModel or 1. */
-  function keyStepFrom(view: View | null, from: number, direction: 'earlier' | 'later', large: boolean): number {
-    if (view) {
-      return view.stepFrom(from, direction, large);
-    }
-    const steps = timeModel.steps;
-    return from + (direction === 'later' ? 1 : -1) * ((large ? steps?.large : steps?.small) ?? 1);
-  }
-
-  /** The Gesture of a grab after one key step, or `null` when the step cannot apply, such as up for an edge. */
-  function steppedGesture(
-    current: Gesture,
-    direction: 'earlier' | 'later' | 'up' | 'down',
-    large: boolean,
-    view: View | null,
-  ): GestureChange | null {
-    if (direction === 'up' || direction === 'down') {
-      const trackStep = direction === 'down' ? 1 : -1;
-      return current.kind === 'move' ? { ...current, trackDelta: current.trackDelta + trackStep } : null;
-    }
-    // From where the Gesture alone puts the Item, not where a hook holds it, or a held Item would build up delta.
-    const item = grabbedItem(current, false);
-    if (!item) {
-      return null;
-    }
-    const from = timeOfGrab(current, { ...item, ...changed(visibleTracks.get(), item, changeFor(item, current)) });
-    return { ...current, delta: current.delta + Math.round(keyStepFrom(view, from, direction, large) - from) };
-  }
-
-  // Whether the last step changed nothing, so the limit is said once.
-  let atLimit = false;
-
   function announce<TName extends keyof Messages>(name: TName, context: Parameters<Messages<TItem>[TName]>[0]): void {
     // The casts: each message gets the context of its own name.
     const message = (options.messages?.[name] ?? defaultMessages[name]) as (context: unknown) => string;
@@ -711,34 +628,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
-  function groupOf(current: Gesture): TItem[] {
-    const all = items.get();
-    return current.ids.flatMap(id => all.get(id) ?? []);
-  }
-
-  /** Says what a grab is now: its start, or the part that was picked, or its step. */
-  function announceGrab(kind: 'grab' | 'part' | 'step', trackChanged = false): void {
-    const current = gesture.get();
-    const part = grabPart.get();
-    const at = current ? grabbedTime(current) : null;
-    if (!(current && part && at !== null)) {
-      return;
-    }
-    const formatted = formatTime(at);
-    if (kind === 'grab') {
-      const item = grabbedItem(current, false);
-      announce('grab', { items: groupOf(current), name: item?.label ?? item?.id ?? '', part });
-    } else if (kind === 'part') {
-      announce('part', { part, time: at, formatted });
-    } else {
-      const trackId = grabbedItem(current, true)?.trackId;
-      const trackIndex = visibleTracks.get().findIndex(visibleTrack => visibleTrack.trackId === trackId);
-      announce('step', { items: groupOf(current), part, time: at, formatted, trackIndex, trackChanged });
-    }
-  }
-
-  /** What the move and resize Commands do. With a group the key is taken also when it cannot change further. */
-  /** Returns the change after the Constraints, `null` when they rejected it, or `false` without Items to change. */
   /**
    * Makes a change to the selected Items, after the Constraints. Returns the Transaction, `null` when nothing changed
    * because a Constraint or a `beforeCommit` hook stopped it, or `false` when no selected Item can take the change.
@@ -761,17 +650,17 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     return transaction;
   }
 
-  function setFocus(id: string): void {
+  function setFocus(id: string | null): void {
+    if (id === null) {
+      focus.set(null);
+      return;
+    }
     if (!items.get().has(id)) {
       throw new TimelinedError('unknown-item', `The Item "${id}" does not exist.`);
     }
     if (focus.get()?.id !== id) {
       focus.set({ kind: 'item', id });
     }
-  }
-
-  function itemsOf(trackId: string | undefined): TItem[] {
-    return rangeIndex.query(trackId, -Number.MAX_VALUE, Number.MAX_VALUE);
   }
 
   /** Runs code of the app. An error in it must not stop the Timeline. */
@@ -788,18 +677,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   }
 
   const emitter = createEmitter<TimelineEvents<TItem>>(callSafely);
-
-  /** Cuts each Item at `at`, in one Transaction. The left part keeps the id. */
-  function splitItems(group: readonly TItem[], at: number): void {
-    if (group.length === 0) {
-      return;
-    }
-    timeline.transact(tx => {
-      for (const item of group) {
-        tx.splitItem(item.id, at);
-      }
-    });
-  }
 
   /** The two parts of a split: the left keeps the id, the right gets a new one, and the type changes their data. */
   function splitParts(
@@ -836,9 +713,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
     return next;
   }
-
-  // The format takes whole times, and Items and steps can have fractions.
-  const formatTime = (at: number): string => timeModel.format(Math.trunc(at));
 
   let draft: Draft<TItem> | null = null;
   const hooks = new Set<BeforeCommitHook<TItem>>();
@@ -961,298 +835,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const reportedItems = createReported<ReadonlyMap<string, TItem>>();
   const reportedTracks = createReported<ReadonlyMap<string, AnyTrack>>();
 
-  const baseline: { [TName in keyof BaselineCommands]: CommandDef<BaselineCommands[TName], TItem> } = {
-    select: {
-      run(_, { ids }) {
-        selectOnly(ids);
-      },
-    },
-    clearSelection: {
-      run() {
-        anchor = null;
-        setSelection({ kind: 'item', ids: [] });
-      },
-    },
-    selectAll: {
-      run() {
-        anchor = null;
-        setSelection({ kind: 'item', ids: selectable([...items.get().keys()]) });
-      },
-    },
-    toggleSelection: {
-      run() {
-        const id = focus.get()?.id;
-        const { ids } = selection.get();
-        if (id === undefined || selectable([id]).length === 0) {
-          return false;
-        }
-        if (ids.includes(id)) {
-          setSelection({ kind: 'item', ids: ids.filter(other => other !== id) });
-        } else {
-          anchor = { id, range: [id] };
-          setSelection({ kind: 'item', ids: [...ids, id] });
-        }
-        return true;
-      },
-    },
-    selectRange: {
-      run(_, { to = focus.get()?.id }) {
-        const target = to === undefined ? undefined : items.get().get(to);
-        if (!target) {
-          return false;
-        }
-        if (!anchor) {
-          selectOnly([target.id]);
-          return true;
-        }
-        // An anchor that is gone, for example removed, gives way to the target, and the Selection stays.
-        const from = items.get().get(anchor.id) ?? target;
-        const before = new Set(anchor.range);
-        const range = rangeOf(from, target);
-        anchor = { id: from.id, range };
-        const kept = selection.get().ids.filter(id => !before.has(id));
-        setSelection({ kind: 'item', ids: [...new Set([...kept, ...range])] });
-        return true;
-      },
-    },
-    remove: {
-      run() {
-        const removable = selectedItems().filter(item => optionsOf(item).removable && optionsOf(item).selectable);
-        timeline.transact(tx => {
-          for (const { id } of removable) {
-            tx.removeItem(id);
-          }
-        });
-      },
-    },
-    move: {
-      run(_, { delta = 0, trackDelta = 0 }) {
-        checkFinite('The delta of a move', delta);
-        checkInteger('The Track delta of a move', trackDelta);
-        return runChange({ kind: 'move', delta, trackDelta }) !== false;
-      },
-    },
-    grab: {
-      run(_, { part = 'item' }) {
-        // A grab moves or resizes as the Commands of the same name do: without them, as without editing, none.
-        if (!((part === 'item' ? 'move' : 'resize') in timeline.commands)) {
-          return false;
-        }
-        const change: GestureChange =
-          part === 'item' ? { kind: 'move', delta: 0, trackDelta: 0 } : { kind: 'resize', edge: part, delta: 0 };
-        const focused = focus.get()?.id;
-        const { ids } = selection.get();
-        // The grab is about the Item with the Focus, as a drag is about the Item under the pointer.
-        const grabbed = selectable(focused !== undefined && !ids.includes(focused) ? [focused] : ids);
-        const all = items.get();
-        // Nothing changes, not even the Selection, when no grabbed Item can take the change.
-        const canGrab = grabbed.some(id => {
-          const item = all.get(id);
-          return item !== undefined && canChange(item, change);
-        });
-        if (!canGrab) {
-          return false;
-        }
-        const before = selection.get();
-        const switched = grab.get() !== null;
-        batch(() => {
-          setSelection({ kind: 'item', ids: [...grabbed] });
-          // One Gesture cannot move and resize, so the part grabbed before is committed.
-          if (switched) {
-            timeline.commitGesture();
-          } else {
-            // A Gesture of a drag or of the app is not part of the grab, and a rejected grab must not keep it.
-            timeline.setGesture(null);
-          }
-          grabPart.set(part);
-          changeGesture(change);
-          if (!gesture.get()) {
-            grabPart.set(null);
-            setSelection(before);
-          }
-        });
-        if (!grab.get()) {
-          return false;
-        }
-        atLimit = false;
-        announceGrab(switched ? 'part' : 'grab');
-        return true;
-      },
-    },
-    grabStep: {
-      run({ view }, { direction, large = false }) {
-        const current = gesture.get();
-        if (!(current && grab.get())) {
-          return false;
-        }
-        const next = steppedGesture(current, direction, large, view);
-        if (next) {
-          changeGesture(next);
-        }
-        const after = gesture.get();
-        // The Gesture keeps its object when nothing changed.
-        if (after === current) {
-          if (!atLimit) {
-            announce('limit', undefined);
-          }
-          atLimit = true;
-        } else {
-          atLimit = false;
-          announceGrab('step', after?.kind === 'move' && after.trackDelta !== 0);
-        }
-        return true;
-      },
-    },
-    drop: {
-      run() {
-        const current = gesture.get();
-        if (!(current && grab.get())) {
-          return false;
-        }
-        const group = groupOf(current);
-        const at = grabbedTime(current, false);
-        const changes = current.delta !== 0 || (current.kind === 'move' && current.trackDelta !== 0);
-        // A change that a beforeCommit hook stopped is said as a cancel: the Items are where they were.
-        if (!timeline.commitGesture() && changes && at !== null) {
-          announce('cancel', { time: at, formatted: formatTime(at) });
-        } else {
-          announce('drop', { items: group });
-        }
-        return true;
-      },
-    },
-    nudge: {
-      run({ view }, { direction, large = false }) {
-        const group = groupFor({ kind: 'move', delta: 0, trackDelta: 0 });
-        const focused = focus.get()?.id;
-        const reference = group.find(item => item.id === focused) ?? group[0];
-        if (!reference) {
-          return false;
-        }
-        const to = keyStepFrom(view, reference.start, direction, large);
-        const done = runChange({ kind: 'move', delta: to - reference.start, trackDelta: 0 });
-        // Said from the Transaction and not from the Items, which an owner of controlled Items passes back later.
-        const moved = done ? done.items.updated[reference.id] : undefined;
-        if (moved && moved[1].start !== moved[0].start) {
-          const at = moved[1].start;
-          const trackIndex = visibleTracks.get().findIndex(visibleTrack => visibleTrack.trackId === reference.trackId);
-          announce('step', {
-            items: group,
-            part: 'item',
-            time: at,
-            formatted: formatTime(at),
-            trackIndex,
-            trackChanged: false,
-          });
-        } else {
-          announce('limit', undefined);
-        }
-        return true;
-      },
-    },
-    resize: {
-      run(_, { edge, delta }) {
-        checkFinite('The delta of a resize', delta);
-        return runChange({ kind: 'resize', edge, delta }) !== false;
-      },
-    },
-    split: {
-      run(_, { at = timeline.now() }) {
-        checkFinite('The time of a split', at);
-        const inside = (cut: number) => (item: TItem) =>
-          item.duration !== undefined && item.start < cut && cut < item.start + item.duration;
-        const group = selectedItems().filter(
-          item => inside(at)(item) && optionsOf(item).splittable && optionsOf(item).selectable,
-        );
-        if (group.length === 0) {
-          return false;
-        }
-        const next = constrained(constraintList(), { kind: 'split', at, items: group }, { timeline });
-        batch(() => {
-          gesture.set(null);
-          if (next) {
-            splitItems(group.filter(inside(next.at)), next.at);
-          }
-        });
-        return true;
-      },
-    },
-    cancel: {
-      run() {
-        const current = gesture.get();
-        if (!current) {
-          return false;
-        }
-        const grabbed = grab.get() !== null;
-        const at = grabbedTime(current, false);
-        gesture.set(null);
-        if (grabbed && at !== null) {
-          announce('cancel', { time: at, formatted: formatTime(at) });
-        }
-        return true;
-      },
-    },
-    focus: {
-      run(_, { id }) {
-        setFocus(id);
-      },
-    },
-    focusNext: {
-      run(_, { direction, select = true, extend = false }) {
-        const focused = focus.get();
-        const next = neighbourOf(
-          visibleTracks.get(),
-          itemsOf,
-          focused ? items.get().get(focused.id) : undefined,
-          direction,
-        );
-        if (next) {
-          batch(() => {
-            setFocus(next.id);
-            // The Selection changes only with the selection Plugin, which has these Commands.
-            if (extend && 'selectRange' in timeline.commands) {
-              timeline.commands.selectRange({ to: next.id });
-            } else if (select && !extend && 'select' in timeline.commands) {
-              selectOnly([next.id]);
-            }
-          });
-        }
-      },
-    },
-    seek: {
-      run(_, args) {
-        checkFinite('The time of a seek', args.time);
-        clock.seek(timeModel.toSeconds(args.time));
-      },
-    },
-    play: { run: () => clock.play() },
-    pause: { run: () => clock.pause() },
-    togglePlay: { run: () => (clock.playing ? clock.pause() : clock.play()) },
-  };
-  /** The Commands of a default Plugin, by name, from the Commands of the core. */
-  const pick = (...names: (keyof BaselineCommands)[]): Partial<CommandDefs<TItem>> =>
-    Object.fromEntries(names.map(name => [name, baseline[name]])) as Partial<CommandDefs<TItem>>;
-  // The behavior of the core, by feature. An app leaves one out, or puts its own in its place, with `plugins`.
-  // The casts: the defaults read only the fields of the loose Item type.
-  const defaultPlugins: readonly Plugin<TItem>[] = [
-    {
-      name: 'selection',
-      commands: pick('select', 'clearSelection', 'selectAll', 'toggleSelection', 'selectRange'),
-      bindings: selectionBindings,
-    },
-    { name: 'focus', commands: pick('focus', 'focusNext'), bindings: focusBindings },
-    {
-      name: 'editing',
-      commands: pick('move', 'resize', 'nudge', 'split', 'remove', 'cancel'),
-      bindings: editingBindings,
-      constraints: defaultConstraints as unknown as readonly Constraint<TItem>[],
-    },
-    // `cancel` in both, so Escape ends a grab and a drag with either of them.
-    { name: 'grab', commands: pick('grab', 'grabStep', 'drop', 'cancel'), bindings: grabBindings },
-    { name: 'playback', commands: pick('seek', 'play', 'pause', 'togglePlay'), bindings: playbackBindings },
-    { name: 'snapping', snapSources: defaultSnapSources as unknown as readonly SnapSource<TItem>[] },
-  ];
   // Each call of `use`, so its remover removes its own entry, also when the same Plugin was added twice.
+  // The casts: the defaults read only the fields of the loose Item type.
+  const defaultPlugins = builtInPlugins as unknown as readonly Plugin<TItem>[];
   const addedEntries: { plugin: Plugin<TItem> }[] = [];
   // What the config is made from. `added` are the Plugins of `use`.
   const configInputs = atom<{ options: TimelineOptions<TItem>; added: readonly Plugin<TItem>[] }>({
@@ -1509,13 +1094,19 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         }
       };
     },
-    setGesture(change) {
+    setGesture(change, gestureOptions = {}) {
       batch(() => {
         // A Gesture of the app or a drag is not a grab.
-        grabPart.set(null);
+        grabPart.set(gestureOptions.grab ?? null);
         changeGesture(change);
       });
     },
+    commitChange: runChange,
+    clock,
+    getOptions: () => options,
+    setSelection,
+    setFocus,
+    announce,
     apply(diff, meta) {
       return timeline.transact(tx => {
         // Records are put before any is removed: an Item can go to a Track that comes back, and Items move away from a
