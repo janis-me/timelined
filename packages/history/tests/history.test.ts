@@ -164,6 +164,78 @@ describe('what the history Plugin records', () => {
   });
 });
 
+describe('the Selection after an undo or a redo', () => {
+  const three = {
+    defaultItems: [
+      { id: 'a', start: 0, duration: 100 },
+      { id: 'b', start: 200, duration: 100 },
+      { id: 'c', start: 400, duration: 100 },
+    ],
+    defaultSelection: { kind: 'item', ids: ['a', 'b', 'c'] },
+  } as const;
+
+  it('is the one before the step after an undo, also when the step moved only some of the selected Items', () => {
+    const { plugin, timeline } = setup({}, { ...three, itemTypes: { fixed: { options: { movable: false } } } });
+    timeline.transact(tx => tx.updateItem('b', { type: 'fixed' }), { meta: { history: 'ignore' } });
+    timeline.commands.move({ delta: 10 });
+    timeline.commands.clearSelection();
+
+    plugin.undo();
+
+    expect(timeline.state.selection.get().ids).toEqual(['a', 'b', 'c']);
+  });
+
+  it('brings back the Items that an undo of a removal brings back', () => {
+    const { plugin, timeline } = setup();
+    timeline.commands.remove();
+
+    plugin.undo();
+
+    expect(timeline.state.selection.get().ids).toEqual(['a']);
+  });
+
+  it('is the one after the step after a redo', () => {
+    const { plugin, timeline } = setup();
+    timeline.transact(tx => {
+      tx.addItem({ id: 'z', start: 500 });
+      tx.setSelection({ kind: 'item', ids: ['z'] });
+    });
+    plugin.undo();
+    const afterUndo = timeline.state.selection.get().ids;
+
+    plugin.redo();
+
+    expect([afterUndo, timeline.state.selection.get().ids]).toEqual([['a'], ['z']]);
+  });
+});
+
+describe('the Selection that an undo restores', () => {
+  it('leaves out Items that are gone since', () => {
+    const { plugin, timeline } = setup();
+    timeline.transact(tx => tx.addTrack({ id: 't' }));
+    timeline.transact(tx => tx.removeItem('a'), { source: 'remote' });
+
+    plugin.undo();
+
+    expect(timeline.state.selection.get().ids).toEqual([]);
+  });
+
+  it('leaves out Items that are gone since also on a redo', () => {
+    const { plugin, timeline } = setup();
+    timeline.transact(tx => {
+      tx.addItem({ id: 'z', start: 500 });
+      tx.addTrack({ id: 't' });
+      tx.setSelection({ kind: 'item', ids: ['a', 'z'] });
+    });
+    plugin.undo();
+    timeline.transact(tx => tx.removeItem('a'), { source: 'remote' });
+
+    plugin.redo();
+
+    expect(timeline.state.selection.get().ids).toEqual(['z']);
+  });
+});
+
 describe('the grouping of the history Plugin', () => {
   it('makes one step of changes of the same Command of the user within 500 ms', () => {
     const { plugin, timeline, start } = setup();
