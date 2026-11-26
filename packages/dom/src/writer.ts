@@ -1,4 +1,4 @@
-import type { AnyItem, View } from '@timelined/core';
+import type { AnyItem, Readable, View } from '@timelined/core';
 import type { Cleanup } from './cleanup';
 import { writeWhilePlaying } from './playing';
 import type { Registry } from './registry';
@@ -12,6 +12,32 @@ function setAttribute(element: HTMLElement, name: string, value: string | null):
   } else {
     element.setAttribute(name, value);
   }
+}
+
+/** Listens to a value with the one it had before, so a write can find what changed. */
+function withPrevious<T>(readable: Readable<T>, listener: (next: T, previous: T) => void): () => void {
+  let previous = readable.get();
+  return readable.subscribe(next => {
+    const before = previous;
+    previous = next;
+    listener(next, before);
+  });
+}
+
+/** The ids whose records differ between two maps of Items, with the ones that only one of them has. */
+function changedIds(next: ReadonlyMap<string, AnyItem>, previous: ReadonlyMap<string, AnyItem>): Set<string> {
+  const ids = new Set<string>();
+  for (const [id, item] of next) {
+    if (previous.get(id) !== item) {
+      ids.add(id);
+    }
+  }
+  for (const id of previous.keys()) {
+    if (!next.has(id)) {
+      ids.add(id);
+    }
+  }
+  return ids;
 }
 
 function setStyle(element: HTMLElement, name: 'transform' | 'width', value: string): void {
@@ -34,8 +60,15 @@ export interface Writer {
 export function createWriter(view: View, registry: Registry): Writer {
   const { timeline } = view;
 
+  // The ids of the Selection as a set, made once for each Selection.
+  let selectedSet: { from: readonly string[]; ids: ReadonlySet<string> } | null = null;
+
   function writeState(id: string, element: HTMLElement): void {
-    const selected = timeline.state.selection.get().ids.includes(id);
+    const { ids } = timeline.state.selection.get();
+    if (selectedSet?.from !== ids) {
+      selectedSet = { from: ids, ids: new Set(ids) };
+    }
+    const selected = selectedSet.ids.has(id);
     setAttribute(element, 'data-selected', selected ? '' : null);
     // Without aria-selected, a cell of a grid cannot be selected.
     const selectable = timeline.getItem(id) !== undefined && timeline.getItemOptions(id).selectable;
@@ -112,6 +145,39 @@ export function createWriter(view: View, registry: Registry): Writer {
       write(id, element);
     }
   };
+  const forIds = (write: (id: string, element: HTMLElement) => void, ids: Iterable<string>): void => {
+    for (const id of new Set(ids)) {
+      const entry = registry.items.get(id);
+      if (entry) {
+        write(id, entry.element);
+      }
+    }
+  };
+  /** The overlap of every registered Item on a Track that one of these records was or is on. */
+  const writeOverlapOn = (records: Iterable<AnyItem | undefined>): void => {
+    const tracks = new Set<string | undefined>();
+    for (const record of records) {
+      if (record) {
+        tracks.add(record.trackId);
+      }
+    }
+    if (tracks.size === 0) {
+      return;
+    }
+    const previews = timeline.state.previews.get();
+    for (const [id, { element }] of registry.items) {
+      const item = timeline.getItem(id);
+      const shown = previews.get(id) ?? item;
+      if ((item && tracks.has(item.trackId)) || (shown && tracks.has(shown.trackId))) {
+        writeOverlap(id, element);
+      }
+    }
+  };
+  // A Focus that comes or goes moves the Tab stop to or from the first registered Item.
+  const firstRegistered = (): string[] => {
+    const first = registry.items.keys().next();
+    return first.done ? [] : [first.value];
+  };
   const writeTicks = (): void => {
     for (const [element, { time }] of registry.ticks) {
       writeTick(time, element);
@@ -159,17 +225,39 @@ export function createWriter(view: View, registry: Registry): Writer {
     snapGuides: writeSnapGuides,
     start() {
       const subscriptions = [
-        timeline.state.selection.subscribe(forItems(writeState)),
-        timeline.state.focus.subscribe(forItems(writeState)),
-        timeline.state.items.subscribe(forItems(writeGeometry)),
-        timeline.state.items.subscribe(forItems(writeState)),
+        // Each write goes to the elements whose state changed, not to every registered element.
+        withPrevious(timeline.state.selection, (next, previous) => {
+          const before = new Set(previous.ids);
+          const after = new Set(next.ids);
+          forIds(writeState, [...next.ids.filter(id => !before.has(id)), ...previous.ids.filter(id => !after.has(id))]);
+        }),
+        withPrevious(timeline.state.focus, (next, previous) =>
+          forIds(writeState, [
+            ...(next ? [next.id] : []),
+            ...(previous ? [previous.id] : []),
+            ...(next && previous ? [] : firstRegistered()),
+          ]),
+        ),
+        withPrevious(timeline.state.items, (next, previous) => {
+          const ids = changedIds(next, previous);
+          forIds(writeGeometry, ids);
+          forIds(writeState, ids);
+          writeOverlapOn([...ids].flatMap(id => [previous.get(id), next.get(id)]));
+        }),
         // The Item options, such as `selectable`, can change with an option or a Plugin.
         timeline.state.config.subscribe(forItems(writeState)),
-        timeline.state.gesture.subscribe(forItems(writeState)),
-        timeline.state.previewRemoved.subscribe(forItems(writeState)),
-        timeline.state.previews.subscribe(forItems(writeGeometry)),
-        timeline.state.items.subscribe(forItems(writeOverlap)),
-        timeline.state.previews.subscribe(forItems(writeOverlap)),
+        withPrevious(timeline.state.gesture, (next, previous) =>
+          forIds(writeState, [...(next?.ids ?? []), ...(previous?.ids ?? [])]),
+        ),
+        withPrevious(timeline.state.previewRemoved, (next, previous) => {
+          forIds(writeState, [...next, ...previous]);
+          writeOverlapOn([...next, ...previous].map(id => timeline.getItem(id)));
+        }),
+        withPrevious(timeline.state.previews, (next, previous) => {
+          const ids = [...next.keys(), ...previous.keys()];
+          forIds(writeGeometry, ids);
+          writeOverlapOn([...next.values(), ...previous.values(), ...ids.map(id => timeline.getItem(id))]);
+        }),
         view.state.layout.subscribe(forItems(writeGeometry)),
         view.state.layout.subscribe(writeTicks),
         view.state.offset.subscribe(writeOffsets),

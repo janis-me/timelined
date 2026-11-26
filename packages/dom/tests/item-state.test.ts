@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mount, mountRegistered } from './fixtures/mount';
 
 describe('the element of an Item', () => {
@@ -82,5 +82,19 @@ describe('data-removed on an Item', () => {
     timeline.setGesture(null);
 
     expect([during, a.hasAttribute('data-removed')]).toEqual([true, false]);
+  });
+});
+
+describe('the writes of a change', () => {
+  it('leave the element of an Item alone when only another Item on another Track changed', () => {
+    const { timeline, dom, a, b } = mountRegistered();
+    timeline.transact(tx => tx.updateItem('b', { trackId: 'other' }));
+    dom.item('b', b);
+    const reads = vi.spyOn(b, 'getAttribute');
+
+    timeline.transact(tx => tx.updateItem('a', { start: 10 }));
+    timeline.commands.select({ ids: ['a'] });
+
+    expect([reads.mock.calls.length, a.hasAttribute('data-selected')]).toEqual([0, true]);
   });
 });
