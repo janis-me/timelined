@@ -9,7 +9,7 @@ interface Anchor {
   range: readonly string[];
 }
 
-const anchors = new WeakMap<TimelineInstance, Anchor | null>();
+type Anchors = WeakMap<TimelineInstance, Anchor | null>;
 
 /** The ids without the Items whose options keep them out of the Selection. An id that is not an Item stays. */
 function selectable(timeline: TimelineInstance, ids: readonly string[]): string[] {
@@ -17,18 +17,21 @@ function selectable(timeline: TimelineInstance, ids: readonly string[]): string[
 }
 
 /** Replaces the Selection. One Item is the anchor of the next range. */
-function selectOnly(timeline: TimelineInstance, ids: readonly string[]): void {
+function selectOnly(anchors: Anchors, timeline: TimelineInstance, ids: readonly string[]): void {
   const allowed = selectable(timeline, ids);
   const [only] = allowed;
   anchors.set(timeline, allowed.length === 1 && only !== undefined ? { id: only, range: [only] } : null);
   timeline.setSelection({ kind: 'item', ids: allowed });
 }
 
+/** The ids of a range of the Selection from one Item to another, as a Shift-click or Shift and an arrow key select. */
+export type SelectionRange = (context: { from: AnyItem; to: AnyItem; timeline: TimelineInstance }) => readonly string[];
+
 /**
  * The Items of a range by default: the ones in the time span from the start of the earlier to the end of the later,
  * on the Tracks from the one of `from` to the one of `to`, with both of them.
  */
-function defaultRange(timeline: TimelineInstance, from: AnyItem, to: AnyItem): string[] {
+export const defaultSelectionRange: SelectionRange = ({ from, to, timeline }) => {
   const visible = timeline.state.visibleTracks.get();
   const indexOf = (item: AnyItem) => visible.findIndex(visibleTrack => visibleTrack.trackId === item.trackId);
   const [first, last] = [indexOf(from), indexOf(to)].sort((x, y) => x - y) as [number, number];
@@ -46,75 +49,75 @@ function defaultRange(timeline: TimelineInstance, from: AnyItem, to: AnyItem): s
     .flatMap(({ trackId }) => timeline.queryRange(trackId, start, end).filter(inside))
     .map(item => item.id);
   return [...new Set([from.id, ...ids, to.id])];
-}
-
-/** The ids of a range of the Selection from one Item to another, from the `selectionRange` option or the default. */
-function rangeOf(timeline: TimelineInstance, from: AnyItem, to: AnyItem): string[] {
-  const { selectionRange } = timeline.getOptions();
-  return selectable(
-    timeline,
-    selectionRange ? selectionRange({ from, to, timeline }) : defaultRange(timeline, from, to),
-  );
-}
-
-/** Selecting Items: one, every one, a toggle and a range, with the keys for them. */
-export const selectionPlugin: Plugin = {
-  name: 'selection',
-  commands: {
-    select: {
-      run({ timeline }, { ids }) {
-        selectOnly(timeline, ids);
-      },
-    },
-    clearSelection: {
-      run({ timeline }) {
-        anchors.set(timeline, null);
-        timeline.setSelection({ kind: 'item', ids: [] });
-      },
-    },
-    selectAll: {
-      run({ timeline }) {
-        anchors.set(timeline, null);
-        timeline.setSelection({ kind: 'item', ids: selectable(timeline, [...timeline.state.items.get().keys()]) });
-      },
-    },
-    toggleSelection: {
-      run({ timeline }) {
-        const id = timeline.state.focus.get()?.id;
-        const { ids } = timeline.state.selection.get();
-        if (id === undefined || selectable(timeline, [id]).length === 0) {
-          return false;
-        }
-        if (ids.includes(id)) {
-          timeline.setSelection({ kind: 'item', ids: ids.filter(other => other !== id) });
-        } else {
-          anchors.set(timeline, { id, range: [id] });
-          timeline.setSelection({ kind: 'item', ids: [...ids, id] });
-        }
-        return true;
-      },
-    },
-    selectRange: {
-      run({ timeline }, { to = timeline.state.focus.get()?.id }) {
-        const target = to === undefined ? undefined : timeline.getItem(to);
-        if (!target) {
-          return false;
-        }
-        const anchor = anchors.get(timeline);
-        if (!anchor) {
-          selectOnly(timeline, [target.id]);
-          return true;
-        }
-        // An anchor that is gone, for example removed, gives way to the target, and the Selection stays.
-        const from = timeline.getItem(anchor.id) ?? target;
-        const before = new Set(anchor.range);
-        const range = rangeOf(timeline, from, target);
-        anchors.set(timeline, { id: from.id, range });
-        const kept = timeline.state.selection.get().ids.filter(id => !before.has(id));
-        timeline.setSelection({ kind: 'item', ids: [...new Set([...kept, ...range])] });
-        return true;
-      },
-    },
-  },
-  bindings: selectionBindings,
 };
+
+/**
+ * Selecting Items: one, every one, a toggle and a range, with the keys for them. `range` gives the Items of a range,
+ * `defaultSelectionRange` without it. Each Timeline gets its own anchor, also from one Plugin object.
+ */
+export function selectionPlugin({ range = defaultSelectionRange }: { range?: SelectionRange } = {}): Plugin {
+  // Where the next range starts, for each Timeline.
+  const anchors: Anchors = new WeakMap();
+  const rangeOf = (timeline: TimelineInstance, from: AnyItem, to: AnyItem): string[] =>
+    selectable(timeline, range({ from, to, timeline }));
+  return {
+    name: 'selection',
+    commands: {
+      select: {
+        run({ timeline }, { ids }) {
+          selectOnly(anchors, timeline, ids);
+        },
+      },
+      clearSelection: {
+        run({ timeline }) {
+          anchors.set(timeline, null);
+          timeline.setSelection({ kind: 'item', ids: [] });
+        },
+      },
+      selectAll: {
+        run({ timeline }) {
+          anchors.set(timeline, null);
+          timeline.setSelection({ kind: 'item', ids: selectable(timeline, [...timeline.state.items.get().keys()]) });
+        },
+      },
+      toggleSelection: {
+        run({ timeline }) {
+          const id = timeline.state.focus.get()?.id;
+          const { ids } = timeline.state.selection.get();
+          if (id === undefined || selectable(timeline, [id]).length === 0) {
+            return false;
+          }
+          if (ids.includes(id)) {
+            timeline.setSelection({ kind: 'item', ids: ids.filter(other => other !== id) });
+          } else {
+            anchors.set(timeline, { id, range: [id] });
+            timeline.setSelection({ kind: 'item', ids: [...ids, id] });
+          }
+          return true;
+        },
+      },
+      selectRange: {
+        run({ timeline }, { to = timeline.state.focus.get()?.id }) {
+          const target = to === undefined ? undefined : timeline.getItem(to);
+          if (!target) {
+            return false;
+          }
+          const anchor = anchors.get(timeline);
+          if (!anchor) {
+            selectOnly(anchors, timeline, [target.id]);
+            return true;
+          }
+          // An anchor that is gone, for example removed, gives way to the target, and the Selection stays.
+          const from = timeline.getItem(anchor.id) ?? target;
+          const before = new Set(anchor.range);
+          const ids = rangeOf(timeline, from, target);
+          anchors.set(timeline, { id: from.id, range: ids });
+          const kept = timeline.state.selection.get().ids.filter(id => !before.has(id));
+          timeline.setSelection({ kind: 'item', ids: [...new Set([...kept, ...ids])] });
+          return true;
+        },
+      },
+    },
+    bindings: selectionBindings,
+  };
+}
