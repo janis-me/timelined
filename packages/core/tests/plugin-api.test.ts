@@ -3,7 +3,7 @@ import {
   createView,
   defaultPlugins,
   type Plugin,
-  playbackPlugin,
+  selectionPlugin,
   type TimelineOptions,
 } from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
@@ -99,17 +99,6 @@ describe('the clock of a Timeline', () => {
   });
 });
 
-describe('getOptions', () => {
-  it('gives the options as they are now', () => {
-    const timeline = setup();
-    const selectionRange = () => [];
-
-    timeline.setOptions({ selectionRange });
-
-    expect(timeline.getOptions().selectionRange).toBe(selectionRange);
-  });
-});
-
 describe('setGesture with grab', () => {
   it('makes the Gesture one of the grab mode, for the part that is given', () => {
     const timeline = setup();
@@ -186,8 +175,8 @@ describe('a Plugin in the place of a default one', () => {
 });
 
 describe('the default Plugins', () => {
-  it('are exported, so a list of them in another order or with one left out works as the defaults do', () => {
-    const timeline = setup({ plugins: defaultPlugins.filter(plugin => plugin !== playbackPlugin) });
+  it('are made by a function, so a list of them with one left out works as the defaults do', () => {
+    const timeline = setup({ plugins: defaultPlugins().filter(plugin => plugin.name !== 'playback') });
 
     expect([timeline.state.config.get().plugins.map(plugin => plugin.name), 'play' in timeline.commands]).toEqual([
       ['selection', 'focus', 'editing', 'grab', 'snapping'],
@@ -223,5 +212,18 @@ describe('focusNext with a select Command of the app', () => {
     timeline.commands.focusNext({ direction: 'next' });
 
     expect(select).toHaveBeenCalledWith({ timeline, view: null }, { ids: ['b'] });
+  });
+});
+
+describe('selectionPlugin', () => {
+  it('selects the range that its range function gives', () => {
+    const selection = selectionPlugin({ range: ({ to }) => [to.id] });
+    const timeline = setup({
+      plugins: defaults => defaults.map(plugin => (plugin.name === 'selection' ? selection : plugin)),
+    });
+
+    timeline.commands.selectRange({ to: 'b' });
+
+    expect(timeline.state.selection.get().ids).toEqual(['b']);
   });
 });

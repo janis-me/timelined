@@ -9,6 +9,7 @@ import { createReported } from './controlled';
 import { createEmitter } from './emitter';
 import { TimelinedError } from './errors';
 import { defaultPlugins as builtInPlugins } from './features/defaults';
+import { defaultSelectionRange } from './features/selection';
 import { type CreateIdContext, randomId } from './ids';
 import {
   type ItemOptions,
@@ -210,8 +211,6 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
   readonly timeModel: TimeModel;
   /** The Clock that the Timeline plays with, which the playback Commands move. */
   readonly clock: Clock;
-  /** The options as they are now: the ones the Timeline was created with, and every `setOptions` since. */
-  getOptions(): Readonly<TimelineOptions<TItem>>;
   /**
    * Replaces the Selection. The same ids keep the object, so nothing that reads it updates. It ends the Gesture, which
    * is about the selected Items. An id that is not an Item yet stays: an app can select an Item it just added while
@@ -826,8 +825,16 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const reportedTracks = createReported<ReadonlyMap<string, AnyTrack>>();
 
   // Each call of `use`, so its remover removes its own entry, also when the same Plugin was added twice.
+  // Made once, so a default keeps its object, and with the range of the option as it is when a range is selected.
   // The casts: the defaults read only the fields of the loose Item type.
-  const defaultPlugins = builtInPlugins as unknown as readonly Plugin<TItem>[];
+  const defaultPlugins = builtInPlugins({
+    selectionRange: context =>
+      options.selectionRange
+        ? options.selectionRange(
+            context as unknown as Parameters<NonNullable<TimelineOptions<TItem>['selectionRange']>>[0],
+          )
+        : defaultSelectionRange(context),
+  }) as unknown as readonly Plugin<TItem>[];
   const addedEntries: { plugin: Plugin<TItem> }[] = [];
   // What the config is made from. `added` are the Plugins of `use`.
   const configInputs = atom<{ options: TimelineOptions<TItem>; added: readonly Plugin<TItem>[] }>({
@@ -1111,7 +1118,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     },
     commitChange: runChange,
     clock,
-    getOptions: () => options,
     setSelection,
     setFocus,
     announce,

@@ -15,7 +15,7 @@ export { editingPlugin } from './features/editing';
 export { focusPlugin } from './features/focus';
 export { grabPlugin } from './features/grab';
 export { playbackPlugin } from './features/playback';
-export { selectionPlugin } from './features/selection';
+export { defaultSelectionRange, type SelectionRange, selectionPlugin } from './features/selection';
 export { snappingPlugin } from './features/snapping';
 export type { CreateIdContext } from './ids';
 export type { Target, ViewInput } from './input';
