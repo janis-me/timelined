@@ -354,3 +354,18 @@ export function ItemProbe({ ids, onItems }: { ids: string[]; onItems: (items: un
   onItems(ids.map(useItem));
   return null;
 }
+
+/** A Root whose `timeline` prop changes to another Timeline on a click of Swap. */
+export function RootWithSwappedTimeline(): ReactNode {
+  const first = useCreateTimeline();
+  const second = useCreateTimeline();
+  const [swapped, setSwapped] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setSwapped(true)}>
+        Swap
+      </button>
+      <Timeline.Root timeline={swapped ? second : first} />
+    </>
+  );
+}

@@ -137,6 +137,11 @@ export function Root({
   if (externalView ? externalView !== instances.view : !instances.ownsView) {
     throw new Error('<Timeline.Root> got another View: its view prop has to stay the same.');
   }
+  if (timeline !== instances.view.timeline) {
+    throw new Error(
+      '<Timeline.Root> got another Timeline: its View is of the first one. Give the Root a key to start over with another.',
+    );
+  }
   // After every render, so the View has the controlled Viewport, the callback and the other options of this render.
   // A prop that is removed goes back to the default of the View.
   const { defaultViewport: _readOnce, ...ownViewOptions } = viewOptions;
