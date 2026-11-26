@@ -4,7 +4,7 @@ import { constrained, defaultConstraints } from '../constraints';
 import type { Plugin } from '../plugins';
 import { batch } from '../reactive';
 import type { AnyItem } from '../records';
-import { cancel, formatTime, keyStepFrom, selectedItems, takesChange } from './shared';
+import { cancel, canTake, formatTime, keyStepFrom, selectedItems } from './shared';
 
 /** Moving, resizing, splitting and removing the selected Items, with the keys and the Constraints for it. */
 export function editingPlugin(): Plugin {
@@ -27,7 +27,7 @@ export function editingPlugin(): Plugin {
       nudge: {
         run({ timeline, view }, { direction, large = false }) {
           const group = selectedItems(timeline).filter(item =>
-            takesChange(timeline, item, { kind: 'move', delta: 0, trackDelta: 0 }),
+            canTake(timeline, item, { kind: 'move', delta: 0, trackDelta: 0 }),
           );
           const focused = timeline.state.focus.get()?.id;
           const reference = group.find(item => item.id === focused) ?? group[0];
