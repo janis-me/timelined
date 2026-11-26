@@ -43,6 +43,13 @@ export type {
   TimelineOptions,
 } from './timeline';
 export { createTimeline } from './timeline';
-export type { RecordsDiff, Transaction, TransactionMeta, TransactionSource, TransactionWriter } from './transaction';
+export type {
+  RecordsDiff,
+  Transaction,
+  TransactionData,
+  TransactionMeta,
+  TransactionSource,
+  TransactionWriter,
+} from './transaction';
 export type { ItemGeometry, Layout, TimeRange, View, ViewOptions, Viewport } from './view';
 export { createView } from './view';

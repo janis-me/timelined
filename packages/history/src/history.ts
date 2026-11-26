@@ -11,6 +11,10 @@ import {
 import { composeDiffs } from './compose';
 
 declare module '@timelined/core' {
+  interface TransactionData {
+    /** `'ignore'` keeps the Transaction out of the history. */
+    history?: 'ignore';
+  }
   interface Commands {
     /** Undoes the last step of the history Plugin. */
     undo: undefined;
@@ -23,8 +27,8 @@ export interface HistoryOptions {
   /** The most steps that can be undone. 100 without it. */
   limit?: number | undefined;
   /**
-   * Changes of the user by the same Command, each within this many milliseconds of the one before, are one step, such
-   * as the nudges of a held key. 500 without it, as in CodeMirror and ProseMirror.
+   * Changes of the user by the same Command to the same records, each within this many milliseconds of the one before,
+   * are one step, such as the nudges of a held key. 500 without it, as in CodeMirror and ProseMirror.
    */
   groupWithin?: number | undefined;
   /** Whether Mod+Z undoes, and Shift+Mod+Z and Mod+Y redo. True without it. */
@@ -47,14 +51,26 @@ export interface HistoryPlugin<TItem extends AnyItem = AnyItem> extends Plugin<T
   clear(): void;
 }
 
-/** One step: what it changed, and of which Command and source it came, for the grouping. */
+/** One step: what it changed, and of which Command, source and records it came, for the grouping. */
 interface Step<TItem extends AnyItem> {
   items: RecordsDiff<TItem>;
   tracks: RecordsDiff<AnyTrack>;
   command: string | undefined;
   source: Transaction['source'];
   at: number;
+  /** The ids of the records that its first change touched. */
+  ids: ReadonlySet<string>;
 }
+
+/** The ids of every Item and Track that a Transaction changed, with a prefix, as an Item and a Track can share one. */
+function touchedIds(transaction: Transaction<AnyItem>): Set<string> {
+  const ids = (prefix: string, diff: RecordsDiff<unknown>) =>
+    [...Object.keys(diff.added), ...Object.keys(diff.updated), ...Object.keys(diff.removed)].map(id => prefix + id);
+  return new Set([...ids('item:', transaction.items), ...ids('track:', transaction.tracks)]);
+}
+
+const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
+  a.size === b.size && [...a].every(id => b.has(id));
 
 /**
  * Undo and redo. It records every committed Transaction, except those of another copy of the document (source
@@ -95,6 +111,7 @@ export function history<TItem extends AnyItem = AnyItem>(options: HistoryOptions
       return;
     }
     const at = Date.now();
+    const ids = touchedIds(transaction);
     const last = done.at(-1);
     const joins =
       last !== undefined &&
@@ -103,7 +120,8 @@ export function history<TItem extends AnyItem = AnyItem>(options: HistoryOptions
       last.source === 'user' &&
       transaction.command !== undefined &&
       transaction.command === last.command &&
-      at - last.at <= groupWithin;
+      at - last.at <= groupWithin &&
+      sameSet(ids, last.ids);
     if (joins) {
       last.items = composeDiffs(last.items, transaction.items);
       last.tracks = composeDiffs(last.tracks, transaction.tracks);
@@ -115,6 +133,7 @@ export function history<TItem extends AnyItem = AnyItem>(options: HistoryOptions
         command: transaction.command,
         source: transaction.source,
         at,
+        ids,
       };
       done.push(open);
       if (done.length > limit) {

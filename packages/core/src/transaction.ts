@@ -16,6 +16,14 @@ export interface RecordsDiff<TRecord> {
  */
 export type TransactionSource = 'user' | 'api' | 'history' | 'remote';
 
+/**
+ * Data of the app or a package about a Transaction. The core does not read it. A package declares the fields it reads
+ * on this interface, as the history package declares `history`, so a wrong value is a type error.
+ */
+export interface TransactionData {
+  [key: string]: unknown;
+}
+
 /** What `transact` can say about a Transaction. */
 export interface TransactionMeta {
   /**
@@ -25,8 +33,7 @@ export interface TransactionMeta {
   source?: TransactionSource | undefined;
   /** The name of the change, such as the Command that made it. The name of the Command that runs `transact` without it. */
   command?: string | undefined;
-  /** Data of the app or a package. The core does not read it. */
-  meta?: Record<string, unknown> | undefined;
+  meta?: TransactionData | undefined;
 }
 
 /** One committed change of the document. */
@@ -34,7 +41,7 @@ export interface Transaction<TItem extends AnyItem = AnyItem> {
   id: string;
   source: TransactionSource;
   command?: string;
-  meta?: Record<string, unknown>;
+  meta?: TransactionData;
   items: RecordsDiff<TItem>;
   tracks: RecordsDiff<AnyTrack>;
 }
