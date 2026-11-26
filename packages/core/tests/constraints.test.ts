@@ -127,21 +127,17 @@ describe('a Constraint', () => {
 describe('the constraints option', () => {
   it('replaces the defaults with a list', () => {
     const { timeline } = setup([notBeforeZero]);
-    timeline.commands.select({ ids: ['c'] });
 
-    timeline.commands.move({ trackDelta: 5 });
-
-    // Without the Track rule, an Item that would leave the Tracks stays on its Track.
-    expect(timeline.getItem('c')?.trackId).toBe('t2');
+    expect(timeline.state.config.get().constraints.map(constraint => constraint.key)).toEqual(['not-before-zero']);
   });
 
-  it('keeps the group together without the Track rule: no Item changes its Track when one of them cannot', () => {
+  it('keeps the group together without the Track rule: the Items change Track as far as each of them can', () => {
     const { timeline } = setup([notBeforeZero]);
     timeline.commands.select({ ids: ['a', 'c'] });
 
     timeline.commands.move({ trackDelta: 2 });
 
-    expect([timeline.getItem('a')?.trackId, timeline.getItem('c')?.trackId]).toEqual(['t1', 't2']);
+    expect([timeline.getItem('a')?.trackId, timeline.getItem('c')?.trackId]).toEqual(['t2', 't3']);
   });
 
   it('gives a function the defaults', () => {
@@ -218,5 +214,20 @@ describe('a Gesture', () => {
     timeline.commitGesture();
 
     expect([startOf('a'), startOf('b')]).toEqual([0, 400]);
+  });
+});
+
+describe('a move without the tracks Constraint', () => {
+  it('still stops at the last Track, as the Items of a group cannot leave the Tracks', () => {
+    const timeline = createTimeline({
+      defaultTracks: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+      defaultItems: [{ id: 'x', trackId: 'a', start: 0, duration: 10 }],
+      defaultSelection: { kind: 'item', ids: ['x'] },
+      constraints: defaults => defaults.filter(constraint => constraint.key !== 'tracks'),
+    });
+
+    timeline.commands.move({ trackDelta: 5 });
+
+    expect(timeline.getItem('x')?.trackId).toBe('c');
   });
 });

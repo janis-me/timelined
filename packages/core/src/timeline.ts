@@ -680,26 +680,20 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     ];
   }
 
-  function constraintList(): readonly Constraint<TItem>[] {
-    return config.get().constraints;
-  }
-
   /** The change after the Constraints, for the selected Items. `null` when one of them rejected it. */
   function constrainedChange(change: GestureChange, group: readonly TItem[]): GestureChange | null {
-    const next = constrained(constraintList(), { ...change, items: group }, { timeline });
-    // The Items that change Track do so only when each of them has one to go to, also without the Track rule.
-    if (
-      next?.kind === 'move' &&
-      next.trackDelta !== 0 &&
-      limitedTrackDelta(
-        visibleTracks.get(),
-        group.filter(item => optionsOf(item).trackChangeable),
-        next.trackDelta,
-      ) !== next.trackDelta
-    ) {
-      return { ...next, trackDelta: 0 };
+    const next = constrained(config.get().constraints, { ...change, items: group }, { timeline });
+    if (next?.kind !== 'move' || next.trackDelta === 0) {
+      return next;
     }
-    return next;
+    // The Items that change Track stay on the Tracks as a group, also without the tracks Constraint or with one of the
+    // app: no Item of the group moves alone.
+    const trackDelta = limitedTrackDelta(
+      visibleTracks.get(),
+      group.filter(item => optionsOf(item).trackChangeable),
+      next.trackDelta,
+    );
+    return trackDelta === next.trackDelta ? next : { ...next, trackDelta };
   }
 
   let draft: Draft<TItem> | null = null;
