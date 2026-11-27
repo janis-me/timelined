@@ -265,3 +265,42 @@ describe('two Timelines with the document as the key target', () => {
     expect(playing(both)).toEqual([false, true]);
   });
 });
+
+describe('two Timelines with different key targets', () => {
+  function mountOne(target: 'shell' | 'document' | null) {
+    const timeline = createTimeline({ defaultItems: [{ id: 'a', start: 0, duration: 1000 }] });
+    const dom = createViewDom(createView(timeline));
+    const shell = append(document.body, 'div');
+    const sidebar = append(shell, 'div');
+    const root = append(shell, 'div');
+    const lane = append(root, 'div');
+    dom.trackLane(undefined, lane);
+    dom.item('a', append(lane, 'div'));
+    dom.root(root);
+    if (target) {
+      dom.keys(target === 'shell' ? shell : document);
+    }
+    return { timeline, root, sidebar };
+  }
+
+  it('send a key in the key target of one to that one, though the other was used last', () => {
+    document.body.replaceChildren();
+    const first = mountOne('shell');
+    const second = mountOne('shell');
+    press(first.root);
+
+    space(second.sidebar);
+
+    expect([first.timeline.state.playing.get(), second.timeline.state.playing.get()]).toEqual([false, true]);
+  });
+
+  it('send a key outside both to the one with the document as key target, after one without a key target', () => {
+    document.body.replaceChildren();
+    const first = mountOne(null);
+    const second = mountOne('document');
+
+    space(document.body);
+
+    expect([first.timeline.state.playing.get(), second.timeline.state.playing.get()]).toEqual([false, true]);
+  });
+});

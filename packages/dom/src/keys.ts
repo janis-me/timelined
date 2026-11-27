@@ -4,8 +4,8 @@ import { isApple } from './platform';
 import { CONTROLS, type Registry } from './registry';
 
 // Which Timeline gets a key is a question about all the Timelines of a page, so this state is shared by them.
-/** The roots that listen, in the order they registered. */
-const activeRoots = new Set<HTMLElement>();
+/** The roots that listen, in the order they registered, with their key target: `null` for none. */
+const activeRoots = new Map<HTMLElement, () => HTMLElement | Document | null>();
 /** The root that last got a press or the focus of the browser, and the same while nothing outside it got one since. */
 let lastUsedRoot: HTMLElement | null = null;
 let rootInUse: HTMLElement | null = null;
@@ -22,20 +22,25 @@ function forgetRoot(root: HTMLElement): void {
 
 /**
  * Whether a key pressed on `node` is for the Timeline of `root`: inside the root, or outside every Timeline while
- * this one is in use. With a key target, being the one that was used last is enough.
+ * this one is in use. With a key target, being the one that was used last among the Timelines whose key target has
+ * the node is enough, and the first of them while none of them was used.
  */
 function ownsKey(root: HTMLElement, node: EventTarget | null, hasKeyTarget: boolean): boolean {
   if (node instanceof Node && root.contains(node)) {
     return true;
   }
-  const connected = [...activeRoots].filter(other => other.isConnected);
+  const connected = [...activeRoots.keys()].filter(other => other.isConnected);
   if (!root.isConnected || connected.some(other => node instanceof Node && other.contains(node))) {
     return false;
   }
   if (!hasKeyTarget) {
     return rootInUse === root;
   }
-  return (lastUsedRoot?.isConnected ? lastUsedRoot : connected[0]) === root;
+  const eligible = connected.filter(other => {
+    const target = activeRoots.get(other)?.();
+    return target != null && node instanceof Node && target.contains(node);
+  });
+  return (lastUsedRoot && eligible.includes(lastUsedRoot) ? lastUsedRoot : eligible[0]) === root;
 }
 
 export interface KeyListener {
@@ -101,7 +106,7 @@ export function listenForKeys(
   };
   let stopKeys = listen(target ?? page, 'keydown', onKeyDown);
 
-  activeRoots.add(root);
+  activeRoots.set(root, () => target);
   const onUse = (event: Event): void => {
     if (event.target instanceof Node && root.contains(event.target)) {
       lastUsedRoot = root;
