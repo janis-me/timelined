@@ -189,7 +189,8 @@ export function history<TItem extends AnyItem = AnyItem>(options: HistoryOptions
         },
         { source: 'history', command },
       );
-      from.pop();
+      // By identity: a listener that changed records during the change has put its own step on top of it.
+      from.splice(from.lastIndexOf(step), 1);
       if (applied) {
         // After the change: a change that a callback or a listener makes during it is a new step, which empties
         // `undone` before this step is put there.

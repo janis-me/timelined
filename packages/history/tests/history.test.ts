@@ -485,8 +485,9 @@ describe('the history Plugin around an undo', () => {
 
     plugin.undo();
     stop();
+    plugin.undo();
 
-    expect(plugin.state.get().canRedo).toBe(true);
+    expect([plugin.state.get().canRedo, timeline.getItem('a')?.label]).toEqual([true, undefined]);
   });
 
   it('drops the steps that change nothing any more, and undoes the one before them', () => {
