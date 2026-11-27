@@ -288,6 +288,12 @@ describe('a Binding for a symbol', () => {
     expect(press('\u00a3', { shift: true })).toBe(true);
   });
 
+  it('needs Shift when it names Shift', () => {
+    const { press } = setup({ bindings: [{ key: 'Shift+?', command: 'play' }] });
+
+    expect([press('?', { shift: true }), press('?')]).toEqual([true, false]);
+  });
+
   it('still needs the other modifier keys it names', () => {
     const { press } = setup({ bindings: [{ key: 'Mod+?', command: 'play' }] });
 

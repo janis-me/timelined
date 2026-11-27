@@ -149,10 +149,12 @@ function matches(binding: Binding, press: KeyPress): boolean {
   const last = isPlus ? '+' : (parts.pop() as string);
   const key = last === 'Space' ? ' ' : last;
   // Punctuation and symbols of every script, such as ? or £, and not letters, digits or the space bar.
+  // Some layouts need Shift for them, so a symbol that does not name Shift matches either way.
   const symbol = key.length === 1 && /[\p{P}\p{S}]/u.test(key);
+  const shift = parts.includes('Shift');
   return (
     sameKey(key, press) &&
-    (symbol || parts.includes('Shift') === press.shift) &&
+    ((symbol && !shift) || shift === press.shift) &&
     parts.includes('Alt') === press.alt &&
     parts.includes('Mod') === press.mod
   );
