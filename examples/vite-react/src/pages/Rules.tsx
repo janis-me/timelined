@@ -42,7 +42,8 @@ function Clip({ item }: { item: AnyItem }): ReactNode {
   );
 }
 
-const itemComponents = { default: Clip };
+// The lane looks up the type of an Item and falls back to the DefaultItem of the library, not to `default`.
+const itemComponents = { default: Clip, audio: Clip, title: Clip };
 
 /** A move to another Track is stopped when a clip would land on a Track of the other kind. */
 const kindLanes: Constraint = {

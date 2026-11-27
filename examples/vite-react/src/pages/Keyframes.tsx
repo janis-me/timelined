@@ -75,9 +75,9 @@ function valueAt(timeline: TimelineInstance, trackId: string, time: number): num
   return previous.value + ((next.value - previous.value) * (time - previous.start)) / (next.start - previous.start);
 }
 
-/** A diamond on its frame. The label of the Item names it for screen readers. */
-function KeyframeItem(): ReactNode {
-  return <Timeline.Item className="keyframe" />;
+/** A diamond on its frame, named by the label of the Item for screen readers. */
+function KeyframeItem({ item }: { item: AnyItem }): ReactNode {
+  return <Timeline.Item className="keyframe" aria-label={item.label} />;
 }
 
 const itemComponents = { default: KeyframeItem };
@@ -95,7 +95,8 @@ function PropertyHeader({ trackId }: { trackId: string }): ReactNode {
     // The frame that is showing: the Clock is between two frames while it plays.
     const start = Math.round(timeline.now());
     const existing = timeline.queryRange(trackId, start, start).find(item => item.start === start);
-    const added = existing ?? keyframe(trackId, start, Math.round(value ?? 0));
+    // The value at that frame, not the one of the last render, which is up to 100 ms old while playing.
+    const added = existing ?? keyframe(trackId, start, Math.round(valueAt(timeline, trackId, start) ?? 0));
     if (!existing) {
       timeline.transact(tx => tx.addItem(added));
     }

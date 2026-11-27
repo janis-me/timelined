@@ -49,11 +49,14 @@ function markersSnap(priority: number): SnapSource {
   return {
     key: 'markers',
     priority,
-    candidates: ({ timeline }) =>
-      timeline
+    // Without the markers that move, so that a marker does not snap back to where it was.
+    candidates: ({ timeline, items: dragged }) => {
+      const moving = new Set(dragged.map(item => item.id));
+      return timeline
         .queryRange('markers', -Number.MAX_VALUE, Number.MAX_VALUE)
-        .filter(item => item.type === 'marker')
-        .map(item => item.start),
+        .filter(item => item.type === 'marker' && !moving.has(item.id))
+        .map(item => item.start);
+    },
   };
 }
 
