@@ -43,6 +43,15 @@ describe('data-overlap on an Item', () => {
     expect([a.hasAttribute('data-overlap'), b.hasAttribute('data-overlap')]).toEqual([false, false]);
   });
 
+  it('goes from an Item that is removed while its element is still registered', () => {
+    const { timeline, b } = mountRegistered();
+    timeline.transact(tx => tx.updateItem('b', { start: 500 }));
+
+    timeline.transact(tx => tx.removeItem('b'));
+
+    expect(b.hasAttribute('data-overlap')).toBe(false);
+  });
+
   it('goes once they no longer overlap', () => {
     const { timeline, a } = mountRegistered();
     timeline.transact(tx => tx.updateItem('b', { start: 500 }));

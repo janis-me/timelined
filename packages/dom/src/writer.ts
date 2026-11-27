@@ -155,12 +155,17 @@ export function createWriter(view: View, registry: Registry): Writer {
       }
     }
   };
-  /** The overlap of every registered Item on a Track that one of these records was or is on. */
+  /**
+   * The overlap of every registered Item on a Track that one of these records was or is on, and of the records
+   * themselves, so an Item that is gone while its element is still registered loses it.
+   */
   const writeOverlapOn = (records: Iterable<AnyItem | undefined>): void => {
     const tracks = new Set<string | undefined>();
+    const ids = new Set<string>();
     for (const record of records) {
       if (record) {
         tracks.add(record.trackId);
+        ids.add(record.id);
       }
     }
     if (tracks.size === 0) {
@@ -170,7 +175,7 @@ export function createWriter(view: View, registry: Registry): Writer {
     for (const [id, { element }] of registry.items) {
       const item = timeline.getItem(id);
       const shown = previews.get(id) ?? item;
-      if ((item && tracks.has(item.trackId)) || (shown && tracks.has(shown.trackId))) {
+      if (ids.has(id) || (item && tracks.has(item.trackId)) || (shown && tracks.has(shown.trackId))) {
         writeOverlap(id, element);
       }
     }
