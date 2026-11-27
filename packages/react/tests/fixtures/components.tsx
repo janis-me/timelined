@@ -18,6 +18,7 @@ import {
 } from '@timelined/react';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 import { clipRenders } from './counts';
+import { partElements } from './part-elements';
 
 /** Shows the ids of the Selection as text. */
 function SelectedIds(): ReactNode {
@@ -374,4 +375,57 @@ export function RootWithSwappedTimeline(): ReactNode {
 /** Shows the start of an Item as the Preview has it. */
 export function PreviewStart({ itemId }: { itemId: string }): ReactNode {
   return <output>{usePreviewItem(itemId)?.start}</output>;
+}
+
+const keep =
+  (part: string) =>
+  (element: Element | null): void => {
+    partElements.set(part, element);
+  };
+
+function ClipWithRefs(): ReactNode {
+  return (
+    <Timeline.Item ref={keep('item')}>
+      <Timeline.ResizeHandle edge="end" ref={keep('resize-handle')} />
+    </Timeline.Item>
+  );
+}
+
+/** Every Part that has an element, each with a callback ref that writes to `partElements`. */
+export function AllParts(): ReactNode {
+  return (
+    <Timeline.Provider defaultItems={[{ id: 'a', start: 0, duration: 1000 }]}>
+      <Timeline.Root ref={keep('root')} itemComponents={{ default: ClipWithRefs }}>
+        <Timeline.Ruler ref={keep('ruler')}>
+          {tick => (tick.time === 0 ? <Timeline.Tick ref={keep('tick')} /> : <Timeline.Tick />)}
+        </Timeline.Ruler>
+        <Timeline.Tracks ref={keep('tracks')}>
+          {() => (
+            <Timeline.Track ref={keep('track')}>
+              <Timeline.TrackHeader ref={keep('track-header')} />
+              <Timeline.TrackLane ref={keep('track-lane')} />
+            </Timeline.Track>
+          )}
+        </Timeline.Tracks>
+        <Timeline.Playhead ref={keep('playhead')} />
+        <Timeline.SnapGuide ref={keep('snap-guide')} />
+        <Timeline.Time ref={keep('time')} />
+      </Timeline.Root>
+    </Timeline.Provider>
+  );
+}
+
+/** A Ruler whose own setup and ref both come from props, to change them in one render. */
+export function SeekOnDragRuler({
+  seekOnDrag,
+  rulerRef,
+}: {
+  seekOnDrag: boolean;
+  rulerRef: (element: HTMLDivElement | null) => void;
+}): ReactNode {
+  return (
+    <Timeline.Root>
+      <Timeline.Ruler seekOnDrag={seekOnDrag} ref={rulerRef} />
+    </Timeline.Root>
+  );
 }
