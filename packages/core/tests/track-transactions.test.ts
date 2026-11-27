@@ -1,12 +1,13 @@
-import { type AnyItem, createTimeline, TimelinedError } from '@timelined/core';
+import { type AnyItem, createTimeline, orderBetween, TimelinedError } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 const none = { added: {}, updated: {}, removed: {} };
 
-const video = { id: 'video' };
-const audio = { id: 'audio' };
-const music = { id: 'music', parentId: 'audio' };
-const drums = { id: 'drums', parentId: 'music' };
+// With order keys, so the Timeline does not give them new ones and they stay the same objects.
+const video = { id: 'video', order: orderBetween() };
+const audio = { id: 'audio', order: orderBetween(video.order) };
+const music = { id: 'music', parentId: 'audio', order: orderBetween() };
+const drums = { id: 'drums', parentId: 'music', order: orderBetween() };
 
 const clip = { id: 'clip', start: 0, duration: 1000, trackId: 'video' };
 const song = { id: 'song', start: 0, duration: 1000, trackId: 'music' };
@@ -22,11 +23,14 @@ function timelineWithTracks() {
 describe('a Transaction', () => {
   it('adds a Track, which becomes a visible Track', () => {
     const timeline = timelineWithTracks();
-    const titles = { id: 'titles' };
+    const titles = { id: 'titles', order: orderBetween(audio.order) };
 
     const transaction = timeline.transact(tx => tx.addTrack(titles));
 
-    expect(transaction).toEqual({ items: none, tracks: { added: { titles }, updated: {}, removed: {} } });
+    expect({ items: transaction?.items, tracks: transaction?.tracks }).toEqual({
+      items: none,
+      tracks: { added: { titles }, updated: {}, removed: {} },
+    });
     expect(timeline.state.visibleTracks.get().at(-1)).toEqual({ trackId: 'titles', level: 1 });
   });
 
@@ -35,7 +39,7 @@ describe('a Transaction', () => {
 
     const transaction = timeline.transact(tx => tx.updateTrack('audio', { collapsed: true }));
 
-    expect(transaction?.tracks.updated).toEqual({ audio: [audio, { id: 'audio', collapsed: true }] });
+    expect(transaction?.tracks.updated).toEqual({ audio: [audio, { ...audio, collapsed: true }] });
     expect(timeline.state.visibleTracks.get()).toEqual([
       { trackId: 'video', level: 1 },
       { trackId: 'audio', level: 1 },
@@ -56,7 +60,7 @@ describe('a Transaction that removes a Track', () => {
 
     const transaction = timeline.transact(tx => tx.removeTrack('video'));
 
-    expect(transaction).toEqual({
+    expect({ items: transaction?.items, tracks: transaction?.tracks }).toEqual({
       items: { added: {}, updated: {}, removed: { clip } },
       tracks: { added: {}, updated: {}, removed: { video } },
     });

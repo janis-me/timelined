@@ -1,16 +1,22 @@
+import { history } from '@timelined/history';
 import {
   type AnyItem,
   type AnyTrack,
+  type Constraint,
+  durationConstraint,
   frames,
+  overwrite,
+  type Plugin,
   Timeline,
   useCreateTimeline,
   useCreateView,
   usePlaying,
   useSelection,
   useTimeline,
-  type View,
+  useValue,
 } from '@timelined/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
+import { TryThis } from '../TryThis';
 
 const FPS = 30;
 
@@ -27,99 +33,129 @@ const items: AnyItem[] = [
   { id: 'name', trackId: 'titles', start: 105, duration: 75, label: 'Name', type: 'title' },
   { id: 'credits', trackId: 'titles', start: 510, duration: 90, label: 'Credits', type: 'title' },
   { id: 'music', trackId: 'audio', start: 0, duration: 600, label: 'Music', type: 'audio' },
-  { id: 'cut', trackId: 'video', start: 330, label: 'Cut', type: 'marker' },
 ];
 
+/** A clip with a handle at each edge that a drag resizes it with. */
+function Clip({ item, className }: { item: AnyItem; className?: string }): ReactNode {
+  return (
+    <Timeline.Item className={className}>
+      <Timeline.ResizeHandle edge="start" />
+      {item.label}
+      <Timeline.ResizeHandle edge="end" />
+    </Timeline.Item>
+  );
+}
+
 function Title({ item }: { item: AnyItem }): ReactNode {
-  return <Timeline.Item className="title">{item.label}</Timeline.Item>;
+  return <Clip item={item} className="title" />;
 }
 
 function AudioClip({ item }: { item: AnyItem }): ReactNode {
-  return <Timeline.Item className="audio">{item.label}</Timeline.Item>;
+  return <Clip item={item} className="audio" />;
 }
 
-function Marker({ item }: { item: AnyItem }): ReactNode {
-  return <Timeline.Item className="marker">{item.label}</Timeline.Item>;
-}
+const itemComponents = { default: Clip, title: Title, audio: AudioClip };
 
-const itemComponents = { title: Title, audio: AudioClip, marker: Marker };
+/** Titles and audio stay on their own Tracks. */
+const itemTypes = { title: { options: { trackChangeable: false } }, audio: { options: { trackChangeable: false } } };
 
-function Transport({ view }: { view: View }): ReactNode {
+/** A split cuts at the frame that is showing: the Clock is between two frames while it plays. */
+const splitOnFrames: Constraint = {
+  key: 'split-on-frames',
+  apply: proposal => (proposal.kind === 'split' ? { ...proposal, at: Math.floor(proposal.at) } : proposal),
+};
+
+/** Every clip stays at least half a second long, in place of the default of one frame. */
+const constraints = (defaults: readonly Constraint[]): Constraint[] => [
+  // First, so the minimum duration is checked at the frame where the cut is.
+  splitOnFrames,
+  ...defaults.filter(constraint => constraint.key !== 'duration'),
+  durationConstraint({ min: FPS / 2 }),
+];
+
+/** Made once for the page: a new Plugin object would be a new history, with an empty stack. */
+const undo = history();
+
+const plugins = (defaults: readonly Plugin[]): Plugin[] => [...defaults, undo];
+
+function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap: boolean) => void }): ReactNode {
   const timeline = useTimeline();
+  const { canUndo, canRedo } = useValue(undo.state);
+  const [overwriting, setOverwriting] = useState(false);
+  // A clip that is dropped on others cuts them, as the overwrite of an editor does.
+  useEffect(() => (overwriting ? timeline.use(overwrite()) : undefined), [timeline, overwriting]);
   const playing = usePlaying();
   const { ids } = useSelection();
 
   const addTitle = (): void => {
     const id = crypto.randomUUID();
-    // The frame that is showing: the Clock is between two frames while it plays.
-    const start = Math.floor(timeline.now());
+    // The frame that is showing, and not before the first frame, where the Constraints would stop every edit.
+    const start = Math.max(0, Math.floor(timeline.now()));
     timeline.transact(tx => tx.addItem({ id, trackId: 'titles', start, duration: 60, label: 'Title', type: 'title' }));
     timeline.commands.select({ ids: [id] });
-  };
-  const nudge = (by: number): void => {
-    timeline.transact(tx => {
-      for (const id of ids) {
-        const item = timeline.getItem(id);
-        if (item) {
-          tx.updateItem(id, { start: Math.max(0, item.start + by) });
-        }
-      }
-    });
-  };
-
-  const removeSelected = (): void => {
-    timeline.transact(tx => {
-      for (const id of ids) {
-        tx.removeItem(id);
-      }
-    });
   };
 
   return (
     <div className="toolbar">
-      <button type="button" onClick={() => timeline.commands.seek({ time: 0 })}>
-        To start
-      </button>
       <button type="button" onClick={() => timeline.commands.togglePlay()}>
         {playing ? 'Pause' : 'Play'}
       </button>
       <Timeline.Time />
+      <button type="button" disabled={!canUndo} onClick={() => undo.undo()}>
+        Undo
+      </button>
+      <button type="button" disabled={!canRedo} onClick={() => undo.redo()}>
+        Redo
+      </button>
       <button type="button" onClick={addTitle}>
-        Add title at playhead
+        Add title
       </button>
-      <button type="button" disabled={ids.length === 0} onClick={() => nudge(-1)}>
-        One frame earlier
+      <button type="button" disabled={ids.length === 0} onClick={() => timeline.commands.split({})}>
+        Split
       </button>
-      <button type="button" disabled={ids.length === 0} onClick={() => nudge(1)}>
-        One frame later
+      <button type="button" disabled={ids.length === 0} onClick={() => timeline.commands.remove()}>
+        Delete
       </button>
-      <button type="button" disabled={ids.length === 0} onClick={removeSelected}>
-        Remove
-      </button>
-      <button type="button" onClick={() => view.zoomBy(0.8)}>
-        Zoom out
-      </button>
-      <button type="button" onClick={() => view.zoomBy(1.25)}>
-        Zoom in
-      </button>
+      <label>
+        <input type="checkbox" checked={snap} onChange={event => onSnapChange(event.target.checked)} />
+        Snap
+      </label>
+      <label>
+        <input type="checkbox" checked={overwriting} onChange={event => setOverwriting(event.target.checked)} />
+        Overwrite
+      </label>
     </div>
   );
 }
 
 /** A cut of 20 seconds at 30 frames per second. Times are frames, and the Ruler and the time show timecode. */
 export function VideoEditor(): ReactNode {
-  const timeline = useCreateTimeline({ timeModel: frames({ fps: FPS }), defaultItems: items, defaultTracks: tracks });
+  const timeline = useCreateTimeline({
+    timeModel: frames({ fps: FPS }),
+    defaultItems: items,
+    defaultTracks: tracks,
+    constraints,
+    itemTypes,
+    plugins,
+  });
+  const [snap, setSnap] = useState(true);
   // 2 px per frame at first, and at most 40 px per frame.
-  const view = useCreateView(timeline, { defaultViewport: { zoom: 2 }, minZoom: 0.2, maxZoom: 40 });
+  const view = useCreateView(timeline, { defaultViewport: { zoom: 2 }, minZoom: 0.2, maxZoom: 40, snap });
   return (
     <main>
       <h1>Video editor</h1>
-      <p>
-        Times are frames at {FPS} frames per second. Zoom in until the ruler shows single frames. A click on the ruler
-        moves the playhead, and a new title starts there.
-      </p>
+      <p>Clips at {FPS} frames per second.</p>
+      <TryThis
+        steps={[
+          'Drag a clip near another: it snaps. Hold Cmd or Ctrl to drag freely.',
+          'Drag the edge of a clip to trim it.',
+          'Select a clip, click the Ruler and press S to split.',
+          'Turn on Overwrite and drop a clip on another: the covered part is cut.',
+          'Undo with Cmd or Ctrl and Z, redo with Shift added.',
+        ]}
+      />
       <Timeline.Provider timeline={timeline}>
-        <Transport view={view} />
+        <Transport snap={snap} onSnapChange={setSnap} />
         <Timeline.Root className="timeline" view={view} itemComponents={itemComponents}>
           <Timeline.Ruler />
           <Timeline.Tracks>
@@ -130,6 +166,7 @@ export function VideoEditor(): ReactNode {
               </Timeline.Track>
             )}
           </Timeline.Tracks>
+          <Timeline.SnapGuide />
           <Timeline.Playhead />
         </Timeline.Root>
       </Timeline.Provider>

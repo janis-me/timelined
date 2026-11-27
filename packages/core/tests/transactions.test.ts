@@ -12,6 +12,171 @@ function timelineWithTwoItems() {
   return { timeline, transactions };
 }
 
+describe('tx.queryRange', () => {
+  it('finds the Items of a Track as the Transaction has them so far', () => {
+    const { timeline } = timelineWithTwoItems();
+    const found: string[][] = [];
+
+    timeline.transact(tx => {
+      tx.updateItem('b', { start: 500 });
+      tx.addItem({ id: 'c', start: 900, duration: 10 });
+      tx.removeItem('a');
+      found.push(tx.queryRange(undefined, 0, 1000).map(item => item.id));
+    });
+
+    expect(found).toEqual([['b', 'c']]);
+  });
+
+  it('finds an Item that touches the range, as queryRange of the Timeline does', () => {
+    const { timeline } = timelineWithTwoItems();
+    const found: string[][] = [];
+
+    timeline.transact(tx => {
+      tx.updateItem('b', { start: 2500 });
+      found.push(tx.queryRange(undefined, 1000, 1000).map(item => item.id));
+    });
+
+    expect(found).toEqual([['a']]);
+  });
+
+  it('finds an Item that the Transaction moved onto the Track', () => {
+    const timeline = createTimeline<AnyItem>({
+      defaultTracks: [{ id: 't1' }, { id: 't2' }],
+      defaultItems: [{ id: 'x', trackId: 't2', start: 0, duration: 10 }],
+    });
+    const found: string[][] = [];
+
+    timeline.transact(tx => {
+      tx.updateItem('x', { trackId: 't1' });
+      found.push(tx.queryRange('t1', 0, 10).map(item => item.id));
+    });
+
+    expect(found).toEqual([['x']]);
+  });
+
+  it('finds the Items that a controlled owner has not passed back yet', () => {
+    const timeline = createTimeline<AnyItem>({ items: [a, b], onItemsChange: () => undefined });
+    timeline.transact(tx => tx.updateItem('b', { start: 500 }));
+    const found: string[][] = [];
+
+    timeline.transact(tx => {
+      found.push(tx.queryRange(undefined, 400, 600).map(item => item.id));
+    });
+
+    expect(found).toEqual([['a', 'b']]);
+  });
+
+  it('leaves out an Item that the Transaction moved away from the range', () => {
+    const { timeline } = timelineWithTwoItems();
+    const found: string[][] = [];
+
+    timeline.transact(tx => {
+      tx.updateItem('a', { start: 5000 });
+      found.push(tx.queryRange(undefined, 0, 1000).map(item => item.id));
+    });
+
+    expect(found).toEqual([[]]);
+  });
+});
+
+describe('tx.splitItem', () => {
+  it('cuts an Item as the split Command does', () => {
+    const timeline = createTimeline<AnyItem>({ defaultItems: [a], createId: () => 'a-right' });
+
+    timeline.transact(tx => tx.splitItem('a', 400));
+
+    expect([timeline.getItem('a')?.duration, timeline.getItem('a-right')?.start]).toEqual([400, 400]);
+  });
+
+  it('returns the id of the right part', () => {
+    const timeline = createTimeline<AnyItem>({ defaultItems: [a], createId: () => 'a-right' });
+    let right: string | null = null;
+
+    timeline.transact(tx => {
+      right = tx.splitItem('a', 400);
+    });
+
+    expect(right).toBe('a-right');
+  });
+
+  it('leaves the Item as it was when the id of the right part is taken', () => {
+    const timeline = createTimeline<AnyItem>({ defaultItems: [a], createId: () => 'a' });
+
+    timeline.transact(tx => {
+      expect(() => tx.splitItem('a', 400)).toThrow();
+    });
+
+    expect(timeline.getItem('a')).toEqual(a);
+  });
+
+  it('cuts nothing and returns null for a time that is not inside the Item', () => {
+    const { timeline, transactions } = timelineWithTwoItems();
+    let right: string | null = 'unset';
+
+    timeline.transact(tx => {
+      right = tx.splitItem('a', 1000);
+    });
+
+    expect([right, transactions.length]).toEqual([null, 0]);
+  });
+});
+
+describe('putItem', () => {
+  it('replaces the whole Item, so a field that the new one leaves out is gone', () => {
+    const { timeline } = timelineWithTwoItems();
+    timeline.transact(tx => tx.updateItem('a', { label: 'A' }));
+
+    timeline.transact(tx => tx.putItem({ id: 'a', start: 10, duration: 1000 }));
+
+    expect(timeline.getItem('a')).toEqual({ id: 'a', start: 10, duration: 1000 });
+  });
+
+  it('replaces an Item whose fields are as many and as undefined, but under other names', () => {
+    const { timeline } = timelineWithTwoItems();
+    // From plain JavaScript, where a field can be there with the value undefined.
+    const c: AnyItem = { id: 'c', start: 0 };
+    const withLabel: AnyItem = Object.assign({}, c, { label: undefined });
+    const withType: AnyItem = Object.assign({}, c, { type: undefined });
+    timeline.transact(tx => tx.putItem(withLabel));
+
+    timeline.transact(tx => tx.putItem(withType));
+
+    expect(Object.keys(timeline.getItem('c') ?? {})).toEqual(['id', 'start', 'type']);
+  });
+
+  it('keeps the place of the Item in the order', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    timeline.transact(tx => tx.putItem({ id: 'a', start: 10, duration: 1000 }));
+
+    expect([...timeline.state.items.get().keys()]).toEqual(['a', 'b']);
+  });
+
+  it('adds an Item that is not there', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    timeline.transact(tx => tx.putItem({ id: 'c', start: 5000 }));
+
+    expect(timeline.getItem('c')?.start).toBe(5000);
+  });
+
+  it('throws for an invalid Item', () => {
+    const { timeline } = timelineWithTwoItems();
+
+    expect(() => timeline.transact(tx => tx.putItem({ id: 'a', start: Number.NaN }))).toThrow(TimelinedError);
+  });
+});
+
+describe('putTrack', () => {
+  it('replaces the whole Track', () => {
+    const timeline = createTimeline({ defaultTracks: [{ id: 't1', collapsed: true }] });
+
+    timeline.transact(tx => tx.putTrack({ id: 't1' }));
+
+    expect(timeline.state.tracks.get().get('t1')).toEqual({ id: 't1' });
+  });
+});
+
 describe('a Transaction', () => {
   it('adds an Item', () => {
     const { timeline } = timelineWithTwoItems();
@@ -20,7 +185,10 @@ describe('a Transaction', () => {
     const transaction = timeline.transact(tx => tx.addItem(c));
 
     expect(timeline.getItem('c')).toBe(c);
-    expect(transaction).toEqual({ items: { added: { c }, updated: {}, removed: {} }, tracks: none });
+    expect({ items: transaction?.items, tracks: transaction?.tracks }).toEqual({
+      items: { added: { c }, updated: {}, removed: {} },
+      tracks: none,
+    });
   });
 
   it('updates an Item with a new record and leaves the other records as they are', () => {
@@ -30,7 +198,7 @@ describe('a Transaction', () => {
 
     expect(timeline.getItem('a')).toEqual({ id: 'a', start: 500, duration: 1000 });
     expect(timeline.getItem('b')).toBe(b);
-    expect(transaction).toEqual({
+    expect({ items: transaction?.items, tracks: transaction?.tracks }).toEqual({
       items: { added: {}, updated: { a: [a, { id: 'a', start: 500, duration: 1000 }] }, removed: {} },
       tracks: none,
     });
@@ -42,7 +210,10 @@ describe('a Transaction', () => {
     const transaction = timeline.transact(tx => tx.removeItem('a'));
 
     expect(timeline.getItem('a')).toBeUndefined();
-    expect(transaction).toEqual({ items: { added: {}, updated: {}, removed: { a } }, tracks: none });
+    expect({ items: transaction?.items, tracks: transaction?.tracks }).toEqual({
+      items: { added: {}, updated: {}, removed: { a } },
+      tracks: none,
+    });
   });
 
   it('squashes several changes of one Item into one', () => {

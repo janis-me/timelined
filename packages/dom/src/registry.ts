@@ -1,4 +1,4 @@
-import type { Target } from '@timelined/core';
+import type { Target, View } from '@timelined/core';
 
 /** The elements that the adapter registered. A value is one registration: see `register`. */
 export interface Registry {
@@ -9,6 +9,9 @@ export interface Registry {
   readonly contents: Map<HTMLElement, object>;
   readonly rulers: Map<Element, { seekOnDrag: boolean }>;
   readonly playheads: Map<HTMLElement, object>;
+  readonly resizeHandles: Map<Element, { edge: 'start' | 'end' }>;
+  readonly snapGuides: Map<HTMLElement, object>;
+  readonly announcers: Map<HTMLElement, object>;
 }
 
 export function createRegistry(): Registry {
@@ -20,6 +23,9 @@ export function createRegistry(): Registry {
     contents: new Map(),
     rulers: new Map(),
     playheads: new Map(),
+    resizeHandles: new Map(),
+    snapGuides: new Map(),
+    announcers: new Map(),
   };
 }
 
@@ -61,18 +67,33 @@ export function hitOf(registry: Registry, root: HTMLElement, node: EventTarget |
     return node instanceof Element && node.closest(CONTROLS) ? null : { target: { kind: 'ruler' }, area: ruler };
   }
   const lane = laneOf(registry, root, node);
+  // A ResizeHandle counts only inside an Item: its Target is the edge of that Item.
+  let edge: 'start' | 'end' | undefined;
   for (let element = node instanceof Element ? node : null; lane && element && element !== lane; ) {
     const id = registry.itemIds.get(element);
     if (id !== undefined) {
-      return { target: { kind: 'item', id }, area: lane };
+      return { target: edge ? { kind: 'itemEdge', id, edge } : { kind: 'item', id }, area: lane };
     }
     // Checked after the Item, because an Item element may be a control itself.
     if (element.matches(CONTROLS)) {
       return null;
     }
+    edge ??= registry.resizeHandles.get(element)?.edge;
     element = element.parentElement;
   }
   return lane ? { target: { kind: 'empty' }, area: lane } : null;
+}
+
+/** The index of the Track whose lane is at a height of the page, or `null` when the height is over no lane. */
+export function trackIndexAt(registry: Registry, view: View, clientY: number): number | null {
+  for (const [lane, { trackId }] of registry.lanes) {
+    const { top, bottom } = lane.getBoundingClientRect();
+    if (clientY >= top && clientY < bottom) {
+      const index = view.timeline.state.visibleTracks.get().findIndex(visibleTrack => visibleTrack.trackId === trackId);
+      return index === -1 ? null : index;
+    }
+  }
+  return null;
 }
 
 /** The px of a pointer from the left edge of the area of a hit. */

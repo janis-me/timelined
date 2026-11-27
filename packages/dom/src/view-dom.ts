@@ -1,8 +1,10 @@
 import type { View } from '@timelined/core';
+import { writeAnnouncements } from './announcer';
 import { type Cleanup, register } from './cleanup';
 import { createFocusFollower } from './focus';
 import { createInputFrame } from './frame';
-import { listenForKeys } from './keys';
+import { cancelGrabOnLeave } from './grab';
+import { type KeyListener, listenForKeys } from './keys';
 import { type LaneWatcher, watchLanes } from './lanes';
 import { listenForPointer } from './pointer';
 import { createRegistry } from './registry';
@@ -37,6 +39,32 @@ export interface ViewDom {
   content(element: HTMLElement): Cleanup;
   /** An element of the Ruler that marks a time. */
   tick(time: number, element: HTMLElement): Cleanup;
+  /**
+   * An element inside an Item at its start or end. A drag on it resizes the selected Items at that edge, and a click on
+   * it is a click on the Item. Outside an Item it is nothing of its own.
+   */
+  resizeHandle(edge: 'start' | 'end', element: HTMLElement): Cleanup;
+  /**
+   * The line at the time that a drag snapped to. Like the Playhead it is outside every content element, and it is
+   * marked with `data-hidden` while no drag snaps. `data-source` is the key of the snap source that it snapped to, such
+   * as `grid`, so CSS can style or hide the guide for each source.
+   */
+  snapGuide(element: HTMLElement): Cleanup;
+  /**
+   * A live region, `role="status"` with `aria-live="polite"`, for what screen readers announce while keys edit Items.
+   * It should be on the page from the start and empty: a region that appears with its text is often not announced.
+   */
+  announcer(element: HTMLElement): Cleanup;
+  /**
+   * Without a key target, keys reach the Timeline while it is in use: from a press or the focus of the browser
+   * inside the root until a press or the focus outside it. A key target makes keys work without that: every key
+   * that reaches it counts, so an element around the root gives keys to a part of the page, and the document
+   * to all of it. When several Timelines share a key target, the one that was used last gets the key.
+   *
+   * In both cases a key is left alone when it is pressed in a control, such as an input or a button, or when it
+   * was pressed outside the root and another listener cancelled it.
+   */
+  keys(target: HTMLElement | Document): Cleanup;
 }
 
 export function createViewDom(view: View): ViewDom {
@@ -44,16 +72,25 @@ export function createViewDom(view: View): ViewDom {
   const writer = createWriter(view, registry);
   const focus = createFocusFollower(view, registry);
   let lanes: LaneWatcher | null = null;
+  let keys: KeyListener | null = null;
+  let keyTarget: { target: HTMLElement | Document } | null = null;
   let activeRoot: { element: HTMLElement; stop: Cleanup } | null = null;
 
   function start(root: HTMLElement): Cleanup {
     const frame = createInputFrame(view);
     const watcher = watchLanes(root, view, registry);
     lanes = watcher;
+    const keyListener = listenForKeys(root, view, registry, keyTarget?.target ?? null);
+    keys = keyListener;
     const cleanups = [
       listenForPointer(root, view, registry, frame),
       listenForWheel(root, registry, frame),
-      listenForKeys(root, view, registry),
+      cancelGrabOnLeave(root, view),
+      writeAnnouncements(view.timeline, registry.announcers),
+      () => {
+        keyListener.stop();
+        keys = null;
+      },
       frame.stop,
       () => {
         watcher.stop();
@@ -132,6 +169,34 @@ export function createViewDom(view: View): ViewDom {
         writer.content(element);
       }
       return register(registry.contents, element, {});
+    },
+
+    keys(target) {
+      const registration = { target };
+      keyTarget = registration;
+      keys?.setTarget(target);
+      return () => {
+        if (keyTarget === registration) {
+          keyTarget = null;
+          keys?.setTarget(null);
+        }
+      };
+    },
+
+    announcer(element) {
+      return register(registry.announcers, element, {});
+    },
+
+    snapGuide(element) {
+      const cleanup = register(registry.snapGuides, element, {});
+      if (activeRoot) {
+        writer.snapGuides();
+      }
+      return cleanup;
+    },
+
+    resizeHandle(edge, element) {
+      return register(registry.resizeHandles, element, { edge });
     },
 
     tick(time, element) {

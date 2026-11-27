@@ -1,9 +1,11 @@
 import { findBinding, type KeyPress } from './bindings';
 import { checkAboveZero, checkAtMost, checkFinite, checkNotNegative, checkPositive } from './check';
+import type { CommandCall } from './commands';
 import { createReported } from './controlled';
-import type { ViewInput } from './input';
+import type { Target, ViewInput } from './input';
 import { atom, batch, computed, type Readable } from './reactive';
-import type { AnyItem } from './records';
+import type { AnyItem, GestureChange } from './records';
+import { type Snap, snapped } from './snapping';
 import type { Tick } from './time-model';
 import type { TimelineInstance } from './timeline';
 
@@ -38,6 +40,14 @@ export interface ViewOptions {
   minZoom?: number | undefined;
   /** In px per time unit. Without it the zoom has no upper limit. */
   maxZoom?: number | undefined;
+  /** Whether a drag snaps to the times of the snap sources of the Timeline. True without it. */
+  snap?: boolean | undefined;
+  /** How close on screen an edge that moves has to come to a time to snap to it, in px. 8 without it. */
+  snapPx?: number | undefined;
+  /** The step of a key, in time units. Without it, the fixed step of the TimeModel, or else the next line of the grid. */
+  step?: number | undefined;
+  /** The large step of a key, as `step`, with the major lines of the grid. */
+  largeStep?: number | undefined;
 }
 
 export interface TimeRange {
@@ -82,6 +92,11 @@ export interface View {
     readonly window: Readable<TimeRange | null>;
     /** The ticks of the window, in time order. Empty until the width is measured. */
     readonly ticks: Readable<readonly Tick[]>;
+    /**
+     * Where the drag in progress snapped, and the key of the source that it snapped to, so a guide can look different
+     * for each source. `null` while it does not snap.
+     */
+    readonly snap: Readable<Snap | null>;
   };
   /** The px of a time from the left edge of the Viewport: where it is on screen. A whole px, the same one an Item at that time is drawn at. */
   timeToPx(time: number): number;
@@ -89,13 +104,24 @@ export interface View {
   pxToTime(px: number): number;
   /** The px of a time from the origin of the layout, for an element inside a content element. A pan does not change it. */
   timeToLayoutPx(time: number): number;
-  /** The place of an Item inside a content element, in px from the origin of the layout. Use `timeToPx` for a place on screen. */
+  /**
+   * The place of an Item inside a content element, in px from the origin of the layout. Use `timeToPx` for a place on screen.
+   * For an Item of the Gesture in progress it is the place of its Preview.
+   */
   geometry(item: AnyItem): ItemGeometry;
+  /**
+   * The time one key step from `time`: the next line of the grid in that direction, or `time` plus or minus a fixed
+   * step of the options or the TimeModel. A large step goes to the next major line, or by the large fixed step.
+   */
+  stepFrom(time: number, direction: 'earlier' | 'later', large?: boolean): number;
   /** Multiplies the zoom by `factor`. The time at `anchor`, in px from the left edge, stays where it is. */
   zoomBy(factor: number, anchor?: number): void;
   /** Moves the Viewport by `px`. A positive value moves it to later times. */
   panBy(px: number): void;
-  /** The ids of the Items of a Track that lie in the window, in time order. `undefined` asks for the Items without a Track. */
+  /**
+   * The ids of the Items of a Track that lie in the window, in time order. `undefined` asks for the Items without a Track.
+   * An Item of the Gesture in progress is always listed, for the Track of its Preview.
+   */
   visibleItems(trackId: string | undefined): Readable<readonly string[]>;
   setWidth(px: number): void;
   /**
@@ -141,6 +167,15 @@ function checkOptions(options: ViewOptions): void {
   }
   if (options.overscan !== undefined) {
     checkNotNegative('overscan', options.overscan);
+  }
+  if (options.snapPx !== undefined) {
+    checkNotNegative('snapPx', options.snapPx);
+  }
+  for (const name of ['step', 'largeStep'] as const) {
+    const value = options[name];
+    if (value !== undefined) {
+      checkPositive(name, value);
+    }
   }
   if (options.viewport) {
     checkFinite('The start of the viewport', options.viewport.start);
@@ -282,28 +317,172 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   const offScreen = atom<ReadonlySet<string | undefined>>(new Set());
 
-  // The drag in progress. A drag on the Ruler moves the Clock.
-  let drag: { kind: 'seek' } | null = null;
+  // The drag in progress. A drag on the Ruler moves the Clock. A drag on an Item or its edge is a Gesture: `time` and
+  // `trackIndex` are where it started. The start is kept as a time, so a pan or a zoom during the drag does not move the grab.
+  let drag:
+    | { kind: 'seek' }
+    | { kind: 'move'; time: number; trackIndex: number | null; trackDelta: number }
+    | { kind: 'resize'; time: number; edge: 'start' | 'end' }
+    | null = null;
+  // The last place of the pointer of the drag. A pan or a zoom moves the time under a pointer that stands still.
+  let pointer: { x: number; trackIndex: number | null; mod: boolean } | null = null;
+
+  /** Runs a Command if a Plugin of the Timeline has it, so a Plugin that is left out turns its input off. */
+  function runCommand(call: CommandCall): boolean {
+    return call.command in timeline.commands && timeline.run(call, view);
+  }
+
+  function startDrag({ target, x, trackIndex }: Extract<ViewInput, { type: 'dragStart' }>): boolean {
+    drag = null;
+    pointer = { x, trackIndex, mod: false };
+    if (target.kind === 'ruler') {
+      if (runCommand({ command: 'seek', args: { time: pxToTime(x) } })) {
+        drag = { kind: 'seek' };
+      }
+    } else if (target.kind === 'item' || target.kind === 'itemEdge') {
+      startGesture(target, x, trackIndex);
+    }
+    return drag !== null;
+  }
+
+  /** A drag on an Item moves the selected Items, one on an edge resizes them. An edge of a Point has nothing to resize. */
+  function startGesture(
+    target: Extract<Target, { kind: 'item' | 'itemEdge' }>,
+    x: number,
+    trackIndex: number | null,
+  ): void {
+    const item = timeline.getItem(target.id);
+    if (!item || (target.kind === 'itemEdge' && item.duration === undefined)) {
+      // A drag that does not start must not leave a Gesture from before it, which nothing would end.
+      timeline.setGesture(null);
+      return;
+    }
+    // A drag moves or resizes as the Commands of the same name do: without them, as without the editing Plugin, none.
+    if (!((target.kind === 'item' ? 'move' : 'resize') in timeline.commands)) {
+      return;
+    }
+    const { id } = target;
+    const time = pxToTime(x);
+    batch(() => {
+      runCommand({ command: 'focus', args: { id } });
+      if (!timeline.state.selection.get().ids.includes(id)) {
+        runCommand({ command: 'select', args: { ids: [id] } });
+      }
+      // A rejected start keeps the last Gesture, which must not be one from before this drag.
+      timeline.setGesture(null);
+      timeline.setGesture(
+        target.kind === 'item'
+          ? { kind: 'move', delta: 0, trackDelta: 0 }
+          : { kind: 'resize', edge: target.edge, delta: 0 },
+      );
+    });
+    // Without a Gesture, because a Constraint rejected it, the press stays a click.
+    if (timeline.state.gesture.get()) {
+      drag =
+        target.kind === 'item'
+          ? { kind: 'move', time, trackIndex, trackDelta: 0 }
+          : { kind: 'resize', time, edge: target.edge };
+    }
+  }
+
+  const lastSnap = atom<Snap | null>(null);
+  // Only while there is a Gesture: the cancel Command ends it without an input of the View.
+  const snap = computed(() => (timeline.state.gesture.get() ? lastSnap.get() : null));
+
+  /** Changes the Gesture, snapped when the View snaps. The snap time counts only when the Constraints left it in reach. */
+  function changeGesture(next: GestureChange, mod: boolean): void {
+    const current = timeline.state.gesture.get();
+    const all = timeline.state.items.get();
+    const items = current ? current.ids.flatMap(id => all.get(id) ?? []) : [];
+    const reach = (options.snapPx ?? 8) / currentZoom.get();
+    const result =
+      // The Mod key turns snapping around while it is held, as in tldraw.
+      (options.snap !== false) === mod
+        ? { change: next, snap: null }
+        : snapped(timeline.state.config.get().snapSources, next, reach, { timeline, view, items });
+    batch(() => {
+      timeline.setGesture(result.change);
+      const reached = timeline.state.gesture.get()?.delta === result.change.delta;
+      lastSnap.set(reached ? result.snap : null);
+    });
+  }
+
+  /** A Gesture of the drag commits, or ends without a change when the drag was cancelled. */
+  function endDrag(cancelled: boolean): void {
+    const ended = drag;
+    drag = null;
+    pointer = null;
+    lastSnap.set(null);
+    if (ended && ended.kind !== 'seek') {
+      if (cancelled) {
+        timeline.setGesture(null);
+      } else {
+        timeline.commitGesture({ source: 'user', command: ended.kind });
+      }
+    }
+  }
 
   function dragInput(event: Extract<ViewInput, { type: 'dragStart' | 'dragMove' | 'dragEnd' }>): boolean {
     if (event.type === 'dragStart') {
-      drag = event.target.kind === 'ruler' ? { kind: 'seek' } : null;
+      lastSnap.set(null);
+      return startDrag(event);
     }
-    if (!drag) {
+    // The Gesture can be over before the pointer is released: the cancel Command ends it.
+    if (!drag || (drag.kind !== 'seek' && !timeline.state.gesture.get())) {
+      drag = null;
+      lastSnap.set(null);
       return false;
     }
     if (event.type === 'dragEnd') {
-      drag = null;
+      endDrag(event.cancelled);
+      return true;
+    }
+    pointer = { x: event.x, trackIndex: event.trackIndex, mod: event.mod === true };
+    if (drag.kind === 'seek') {
+      runCommand({ command: 'seek', args: { time: pxToTime(event.x) } });
+    } else if (drag.kind === 'resize') {
+      changeGesture(
+        { kind: 'resize', edge: drag.edge, delta: Math.round(pxToTime(event.x) - drag.time) },
+        event.mod === true,
+      );
     } else {
-      timeline.commands.seek({ time: pxToTime(event.x) });
+      if (event.trackIndex !== null && drag.trackIndex !== null) {
+        drag.trackDelta = event.trackIndex - drag.trackIndex;
+      }
+      const delta = Math.round(pxToTime(event.x) - drag.time);
+      changeGesture({ kind: 'move', delta, trackDelta: drag.trackDelta }, event.mod === true);
     }
     return true;
   }
 
+  viewport.subscribe(() => {
+    if (drag && pointer) {
+      dragInput({ type: 'dragMove', ...pointer });
+    }
+  });
+
   const visibleItems = new Map<string | undefined, Readable<readonly string[]>>();
 
+  /**
+   * The distance of two lines of the grid, or of two major lines. With fewer than two major lines, as in a very narrow
+   * View, the large step is the small one, and one time unit while there are not two ticks at all.
+   */
+  function gridStep(major: boolean): number {
+    const times = ticks
+      .get()
+      .filter(tick => !major || tick.level === 'major')
+      .map(tick => tick.time);
+    const [first, second] = times;
+    if (first !== undefined && second !== undefined) {
+      return second - first;
+    }
+    return major ? gridStep(false) : 1;
+  }
+
   function keyInput(event: KeyPress): boolean {
-    const binding = findBinding(timeline.getBindings(), event);
+    // A Binding of a Command that no Plugin has leaves its key to the page.
+    const bindings = timeline.state.config.get().bindings.filter(({ command }) => command in timeline.commands);
+    const binding = findBinding(bindings, event, timeline.state.grab.get() ? 'grab' : undefined);
     if (!binding) {
       return false;
     }
@@ -322,7 +501,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   const view: View = {
     timeline,
-    state: { viewport, layout, offset, width, window: renderWindow, ticks },
+    state: { viewport, layout, offset, width, window: renderWindow, ticks, snap },
     visibleItems(trackId) {
       let ids = visibleItems.get(trackId);
       if (!ids) {
@@ -336,12 +515,27 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
               range && !offScreen.get().has(trackId) ? timeline.queryRange(trackId, range.start, range.end) : [];
             // The Item with the Focus is always there, so that it has an element that the browser can focus.
             const focused = all.get(timeline.state.focus.get()?.id ?? '');
+            let listed = found;
             if (focused && focused.trackId === trackId && !found.includes(focused)) {
-              found.push(focused);
-              // The order of the range index: by start, and by id for the same start.
-              found.sort((a, b) => a.start - b.start || Number(a.id > b.id) - Number(a.id < b.id));
+              listed = [...found, focused];
             }
-            return found.map(item => item.id);
+            // The Items of a Gesture are in the lane of their Preview, also when that is outside the window, and the
+            // ones that its commit would remove are not, except the one with the Focus, which must keep its element.
+            const previews = timeline.state.previews.get();
+            const removed = timeline.state.previewRemoved.get();
+            if (previews.size > 0 || removed.size > 0) {
+              // The Previews themselves, so the order is the order on screen during the Gesture.
+              const here = [...previews.values()].filter(preview => preview.trackId === trackId);
+              listed = [
+                ...listed.filter(item => !previews.has(item.id) && !(removed.has(item.id) && item !== focused)),
+                ...here,
+              ];
+            }
+            if (listed !== found) {
+              // The order of the range index: by start, and by id for the same start.
+              listed.sort((a, b) => a.start - b.start || Number(a.id > b.id) - Number(a.id < b.id));
+            }
+            return listed.map(item => item.id);
           },
           (current, next) => current.length === next.length && current.every((id, index) => id === next[index]),
         );
@@ -354,8 +548,19 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     timeToLayoutPx,
     // Each edge is rounded on its own and the width is the difference, so Items that touch in time share an edge.
     geometry(item) {
-      const x = timeToLayoutPx(item.start);
-      return { x, width: item.duration === undefined ? 0 : timeToLayoutPx(item.start + item.duration) - x };
+      const { start, duration } = timeline.state.previews.get().get(item.id) ?? item;
+      const x = timeToLayoutPx(start);
+      return { x, width: duration === undefined ? 0 : timeToLayoutPx(start + duration) - x };
+    },
+    stepFrom(time, direction, large = false) {
+      const sign = direction === 'later' ? 1 : -1;
+      const steps = timeline.timeModel.steps;
+      const fixed = large ? (options.largeStep ?? steps?.large) : (options.step ?? steps?.small);
+      if (fixed !== undefined) {
+        return time + sign * fixed;
+      }
+      const line = gridStep(large);
+      return sign > 0 ? Math.floor(time / line) * line + line : Math.ceil(time / line) * line - line;
     },
     zoomBy,
     panBy,
@@ -410,18 +615,24 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       } else if (event.type === 'zoom') {
         zoomBy(2 ** (-event.delta * ZOOM_PER_WHEEL_PX), event.x);
       } else if (event.target.kind === 'ruler') {
-        timeline.commands.seek({ time: pxToTime(event.x) });
-      } else if (event.target.kind === 'item') {
+        runCommand({ command: 'seek', args: { time: pxToTime(event.x) } });
+      } else if (event.target.kind === 'item' || event.target.kind === 'itemEdge') {
         const { id } = event.target;
         // The Item can be gone by now, for example when its element is still on the page for a moment.
         if (timeline.getItem(id)) {
           batch(() => {
-            timeline.commands.focus({ id });
-            timeline.commands.select({ ids: [id] });
+            runCommand({ command: 'focus', args: { id } });
+            if (event.shift) {
+              runCommand({ command: 'selectRange', args: { to: id } });
+            } else if (event.mod) {
+              runCommand({ command: 'toggleSelection' });
+            } else {
+              runCommand({ command: 'select', args: { ids: [id] } });
+            }
           });
         }
-      } else {
-        timeline.commands.clearSelection();
+      } else if (!(event.shift || event.mod)) {
+        runCommand({ command: 'clearSelection' });
       }
       return true;
     },

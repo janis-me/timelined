@@ -1,4 +1,4 @@
-import type { AnyItem } from './records';
+import type { AnyItem, GrabPart } from './records';
 import type { TimelineInstance } from './timeline';
 import type { View } from './view';
 
@@ -8,18 +8,69 @@ export interface BaselineCommands {
   clearSelection: undefined;
   /** Selects every Item. */
   selectAll: undefined;
-  /** Adds the Item with the Focus to the Selection, or takes it out when it is selected. */
+  /**
+   * Adds the Item with the Focus to the Selection, or takes it out when it is selected. An Item that it adds is the
+   * anchor of the next range.
+   */
   toggleSelection: undefined;
+  /**
+   * Selects the range from the anchor to an Item, the Item with the Focus without `to`, in place of the range that went
+   * from the same anchor before. The anchor is the Item that a plain click, a plain arrow key or `toggleSelection` last
+   * selected. Without one, it selects the Item alone. The range comes from the `selectionRange` option.
+   */
+  selectRange: { to?: string };
   /** Removes the selected Items, in one Transaction. */
   remove: undefined;
+  /**
+   * Moves the selected Items, in one Transaction: by `delta` in time, in the unit of the TimeModel, and by `trackDelta`
+   * Tracks, where a positive number is down. The Items move as a group, as far as the Constraints allow: by default it
+   * stops at the first and the last Track. It ends the Gesture in progress.
+   */
+  move: { delta?: number; trackDelta?: number };
+  /**
+   * Moves one edge of each selected Item that has a duration by `delta`, in the unit of the TimeModel, in one
+   * Transaction. The other edge stays where it is. Points stay as they are. The Items change as a group, as far as the
+   * Constraints allow: by default each one stays at least 1 long. It ends the Gesture in progress.
+   */
+  resize: { edge: 'start' | 'end'; delta: number };
+  /**
+   * Cuts each selected Item that `at` is inside into two at that time, in one Transaction, unless a Constraint rejects
+   * it: by default when a part would be shorter than 1. `at` is the current time without it. The left part keeps the id,
+   * so the Selection and the Focus stay on it. The right part is a copy with a new id from `createId`. Points and Items
+   * that `at` is on the edge of stay whole. It ends the Gesture in progress.
+   */
+  split: { at?: number };
+  /**
+   * Moves the selected Items by one key step, in one Transaction, as far as the Constraints allow: the Item with the
+   * Focus, or else the first selected one, starts one step from where it started. With the View of a key the step goes
+   * to the next line of its grid or is its fixed step (`View.stepFrom`); without a View it is the fixed step of the
+   * TimeModel, or one time unit.
+   */
+  nudge: { direction: 'earlier' | 'later'; large?: boolean };
+  /**
+   * Grabs the selected Items with keys: a part of them goes into a Gesture, and the grab mode is on until the Gesture
+   * ends. `part` is the whole Items without it. A grab of another part commits the change of the part before. When the
+   * Item with the Focus is not selected, it is selected first, as a drag selects the Item under the pointer.
+   */
+  grab: { part?: GrabPart };
+  /**
+   * Moves the grabbed part by a key step, as `nudge` does, from where it is in the Preview. Up and down move whole
+   * Items to another Track. Without a grab it does nothing.
+   */
+  grabStep: { direction: 'earlier' | 'later' | 'up' | 'down'; large?: boolean };
+  /** Commits the grabbed change and ends the grab. Without a grab it does nothing. */
+  drop: undefined;
+  /** Ends the Gesture in progress without a change. A key bound to it is left to the page when there is no Gesture. */
+  cancel: undefined;
   /** Moves the Focus to an Item. The Selection stays as it is. */
   focus: { id: string };
   /**
    * Moves the Focus to a neighbour of the Item that has it: the Item before or after it in time on its Track,
    * or the Item at the same time, or else the closest one, in the next Track above or below that has Items.
-   * Without a Focus it goes to the first Item. The Item is selected, unless `select` is false.
+   * Without a Focus it goes to the first Item. The Item is selected, unless `select` is false. With `extend`, the
+   * range from the anchor to it is selected, as `selectRange` does.
    */
-  focusNext: { direction: 'previous' | 'next' | 'up' | 'down'; select?: boolean };
+  focusNext: { direction: 'previous' | 'next' | 'up' | 'down'; select?: boolean; extend?: boolean };
   /** Moves the Clock to a time, in the unit of the TimeModel. */
   seek: { time: number };
   play: undefined;
@@ -28,8 +79,8 @@ export interface BaselineCommands {
 }
 
 /**
- * The argument of every Command, by name. An app or a Plugin adds its own with declaration merging,
- * and registers it with the `commands` option:
+ * The argument of every Command, by name. An app or a Plugin adds its own with declaration merging, and gives its
+ * definition in the `commands` of a Plugin:
  *
  * ```ts
  * declare module '@timelined/core' {

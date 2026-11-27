@@ -1,6 +1,9 @@
 export type TimelinedErrorCode =
   | 'duplicate-id'
+  | 'duplicate-plugin'
+  | 'in-transaction'
   | 'invalid-argument'
+  | 'too-many-rounds'
   | 'too-many-ticks'
   | 'unknown-command'
   | 'unknown-item'

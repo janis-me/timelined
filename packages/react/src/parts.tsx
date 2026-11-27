@@ -14,10 +14,11 @@ import { createViewDom, followTime } from '@timelined/dom';
 import {
   type ComponentProps,
   type ContextType,
+  memo,
   type ReactNode,
   use,
   useCallback,
-  useLayoutEffect,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -29,7 +30,7 @@ import {
   ViewContext,
   VisibleTrackContext,
 } from './context';
-import { useItems, useSetOptions, useTicks, useTimeline, useValue } from './hooks';
+import { useItemOf, useSetOptions, useTicks, useTimeline, useValue } from './hooks';
 
 type DivProps = Omit<ComponentProps<'div'>, 'ref'>;
 
@@ -50,7 +51,10 @@ export type ProviderProps = { children?: ReactNode } & (
 export function Provider({ children, timeline: external, ...options }: ProviderProps): ReactNode {
   const [own] = useState(() => (external ? null : createTimeline(options)));
   useSetOptions(own, options);
-  return <TimelineContext value={external ?? own}>{children}</TimelineContext>;
+  const timeline = external ?? own;
+  // Each user mounts it, so the setups of its Plugins run while one of them is on the page.
+  useEffect(() => timeline?.mount(), [timeline]);
+  return <TimelineContext value={timeline}>{children}</TimelineContext>;
 }
 
 type WithoutViewOptions = { [TName in keyof ViewOptions]?: undefined };
@@ -63,6 +67,13 @@ type WithoutViewOptions = { [TName in keyof ViewOptions]?: undefined };
 export type RootProps = DivProps & {
   /** The component for each Item type. An Item without a type has the type `default`. */
   itemComponents?: Record<string, ItemComponent>;
+  /**
+   * Without it, keys work while the Timeline is in use: from a press or the focus inside the Root until a press or
+   * the focus outside it. With it, every key that reaches the target counts: an element around the Root, or
+   * `document` for keys that work in the whole page. Keys pressed in a control, such as an input or a button,
+   * are left to it.
+   */
+  keyTarget?: HTMLElement | Document | null | undefined;
 } & (
     | (ViewOptions & { view?: undefined; timeline?: TimelineInstance })
     /** A View from `useCreateView`, for components outside the Root that need it. */
@@ -70,6 +81,33 @@ export type RootProps = DivProps & {
   );
 
 const noItemComponents: Record<string, ItemComponent> = {};
+
+/** Every option of a View. The type fails when a View gets an option that is not here, so Root passes each one on. */
+const VIEW_OPTIONS = {
+  viewport: true,
+  onViewportChange: true,
+  defaultViewport: true,
+  overscan: true,
+  minTickPx: true,
+  minLabelPx: true,
+  minZoom: true,
+  maxZoom: true,
+  snap: true,
+  snapPx: true,
+  step: true,
+  largeStep: true,
+} satisfies Record<keyof ViewOptions, true>;
+
+/** The props of Root that are options of its View, and the others, which go to the element. */
+function splitViewOptions(props: Record<string, unknown>): { viewOptions: ViewOptions; divProps: DivProps } {
+  const viewOptions: Record<string, unknown> = {};
+  const divProps: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(props)) {
+    (Object.hasOwn(VIEW_OPTIONS, key) ? viewOptions : divProps)[key] = value;
+  }
+  // The casts: the keys were sorted by the list of View options.
+  return { viewOptions: viewOptions as ViewOptions, divProps: divProps as DivProps };
+}
 
 /**
  * One View. `defaultViewport` is read once.
@@ -79,60 +117,51 @@ export function Root({
   timeline: external,
   view: externalView,
   itemComponents = noItemComponents,
-  defaultViewport,
-  minZoom,
-  maxZoom,
-  minTickPx,
-  minLabelPx,
-  overscan,
-  viewport,
-  onViewportChange,
+  keyTarget,
   children,
-  ...divProps
+  ...props
 }: RootProps): ReactNode {
+  const { viewOptions, divProps } = splitViewOptions(props);
   const provided = use(TimelineContext);
   const [own] = useState(() => (externalView || external || provided ? null : createTimeline()));
   const timeline = externalView?.timeline ?? external ?? provided ?? own;
   if (!timeline) {
     throw new Error('<Timeline.Root> lost its Timeline: the timeline prop or the Provider was removed.');
   }
+  useEffect(() => timeline.mount(), [timeline]);
 
   const [instances] = useState(() => {
-    const view =
-      externalView ??
-      createView(timeline, {
-        defaultViewport,
-        minZoom,
-        maxZoom,
-        minTickPx,
-        minLabelPx,
-        overscan,
-        viewport,
-        onViewportChange,
-      });
+    const view = externalView ?? createView(timeline, viewOptions);
     return { view, ownsView: !externalView, dom: createViewDom(view) };
   });
   if (externalView ? externalView !== instances.view : !instances.ownsView) {
     throw new Error('<Timeline.Root> got another View: its view prop has to stay the same.');
   }
+  if (timeline !== instances.view.timeline) {
+    throw new Error(
+      '<Timeline.Root> got another Timeline: its View is of the first one. Give the Root a key to start over with another.',
+    );
+  }
   // After every render, so the View has the controlled Viewport, the callback and the other options of this render.
-  useLayoutEffect(() => {
-    if (instances.ownsView) {
-      instances.view.setOptions({ minZoom, maxZoom, minTickPx, minLabelPx, overscan, viewport, onViewportChange });
-    }
-  });
+  // A prop that is removed goes back to the default of the View.
+  const { defaultViewport: _readOnce, ...ownViewOptions } = viewOptions;
+  useSetOptions(instances.ownsView ? instances.view : null, ownViewOptions);
   const context = useMemo(
     () => ({ view: instances.view, dom: instances.dom, itemComponents }),
     [instances, itemComponents],
   );
   const ref = useCallback((element: HTMLDivElement) => instances.dom.root(element), [instances]);
+  const announcerRef = useCallback((element: HTMLDivElement) => instances.dom.announcer(element), [instances]);
+  useEffect(() => (keyTarget ? instances.dom.keys(keyTarget) : undefined), [instances, keyTarget]);
 
   return (
     <TimelineContext value={timeline}>
       <ViewContext value={context}>
-        <div role="treegrid" {...divProps} data-timelined="root" ref={ref}>
+        <div role="treegrid" aria-multiselectable="true" {...divProps} data-timelined="root" ref={ref}>
           {children}
         </div>
+        {/* Outside the treegrid, which may only hold rows. On the page from the start, so its texts are announced. */}
+        <div role="status" aria-live="polite" aria-atomic="true" data-timelined="announcer" ref={announcerRef} />
       </ViewContext>
     </TimelineContext>
   );
@@ -197,11 +226,25 @@ function DefaultItem({ item }: { item: AnyItem }): ReactNode {
   return <Item>{item.label ?? item.id}</Item>;
 }
 
+/** One Item of a lane. It renders again when its Item changes, not when the lane does or another Item changes. */
+const LaneItem = memo(function ItemOfLane({ id }: { id: string }): ReactNode {
+  const { view, itemComponents } = useViewContext('TrackLane');
+  const item = useItemOf(view.timeline, id);
+  if (!item) {
+    return null;
+  }
+  const Component = itemComponents[item.type ?? 'default'] ?? DefaultItem;
+  return (
+    <ItemContext value={item}>
+      <Component item={item} />
+    </ItemContext>
+  );
+});
+
 /** Holds the Items of its Track and renders each one, inside an element that a pan moves. */
 export function TrackLane(divProps: Omit<DivProps, 'children'>): ReactNode {
-  const { view, dom, itemComponents } = useViewContext('TrackLane');
+  const { view, dom } = useViewContext('TrackLane');
   const visibleTrack = useVisibleTrack('TrackLane');
-  const items = useItems();
   const ids = useValue(view.visibleItems(visibleTrack.trackId));
   const { trackId } = visibleTrack;
   const ref = useCallback((element: HTMLDivElement) => dom.trackLane(trackId, element), [dom, trackId]);
@@ -209,18 +252,9 @@ export function TrackLane(divProps: Omit<DivProps, 'children'>): ReactNode {
   return (
     <div {...divProps} data-timelined="track-lane" ref={ref}>
       <div data-timelined="track-lane-content" ref={contentRef}>
-        {ids.map(id => {
-          const item = items.get(id);
-          if (!item) {
-            return null;
-          }
-          const Component = itemComponents[item.type ?? 'default'] ?? DefaultItem;
-          return (
-            <ItemContext key={id} value={item}>
-              <Component item={item} />
-            </ItemContext>
-          );
-        })}
+        {ids.map(id => (
+          <LaneItem key={id} id={id} />
+        ))}
       </div>
     </div>
   );
@@ -239,6 +273,33 @@ export function Item(divProps: DivProps): ReactNode {
   // biome-ignore lint/a11y/useSemanticElements: an Item is positioned in time, which a table cell cannot be
   // biome-ignore lint/a11y/useFocusableInteractive: the tabindex is not a prop of this Part, the DOM package owns it
   return <div role="gridcell" {...divProps} data-timelined="item" data-point={point} ref={ref} />;
+}
+
+export interface ResizeHandleProps extends DivProps {
+  edge: 'start' | 'end';
+}
+
+/**
+ * The element at the start or the end of an Item that a drag resizes it with. Nothing for a Point, which has no edges,
+ * and nothing for an edge that the options of the Item keep from moving.
+ * A pointer is its only user: the `resize` Command is the way for keys and assistive technology.
+ */
+export function ResizeHandle({ edge, ...divProps }: ResizeHandleProps): ReactNode {
+  const { view, dom } = useViewContext('ResizeHandle');
+  const item = use(ItemContext);
+  if (!item) {
+    throw new Error('<Timeline.ResizeHandle> must be rendered inside a <Timeline.Item>.');
+  }
+  const ref = useCallback((element: HTMLDivElement) => dom.resizeHandle(edge, element), [dom, edge]);
+  // Read for the render: the Item options can change with an option, a Plugin or the Track of the Item.
+  useValue(view.timeline.state.config);
+  useValue(view.timeline.state.tracks);
+  // A render can still have an Item that a Transaction removed a moment ago.
+  const resizable = view.timeline.getItem(item.id) ? view.timeline.getItemOptions(item.id).resizable : 'none';
+  if (item.duration === undefined || (resizable !== 'both' && resizable !== edge)) {
+    return null;
+  }
+  return <div aria-hidden="true" {...divProps} data-timelined="resize-handle" data-edge={edge} ref={ref} />;
 }
 
 export interface RulerProps extends Omit<DivProps, 'children'> {
@@ -290,6 +351,13 @@ export function Playhead(divProps: DivProps): ReactNode {
   const { dom } = useViewContext('Playhead');
   const ref = useCallback((element: HTMLDivElement) => dom.playhead(element), [dom]);
   return <div aria-hidden="true" {...divProps} data-timelined="playhead" ref={ref} />;
+}
+
+/** The line at the time that a drag snapped to, over the lanes of the Root. It is a visual cue only. */
+export function SnapGuide(divProps: DivProps): ReactNode {
+  const { dom } = useViewContext('SnapGuide');
+  const ref = useCallback((element: HTMLDivElement) => dom.snapGuide(element), [dom]);
+  return <div aria-hidden="true" {...divProps} data-timelined="snap-guide" ref={ref} />;
 }
 
 /**

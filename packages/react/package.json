@@ -42,6 +42,7 @@
     "@types/react": "catalog:react",
     "@types/react-dom": "catalog:react",
     "@vitest/browser-playwright": "catalog:testing",
+    "axe-core": "catalog:testing",
     "playwright": "catalog:testing",
     "react": "catalog:react",
     "react-dom": "catalog:react",

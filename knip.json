@@ -7,6 +7,9 @@
     "packages/dom": {
       "project": ["src/**/*.ts", "tests/**/*.ts"]
     },
+    "packages/history": {
+      "project": ["src/**/*.ts", "tests/**/*.ts"]
+    },
     "packages/react": {
       "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"]
     },

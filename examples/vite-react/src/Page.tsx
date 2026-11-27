@@ -1,14 +1,37 @@
 import { type ReactNode, useSyncExternalStore } from 'react';
 import { Audio } from './pages/Audio';
 import { Basics } from './pages/Basics';
+import { Keyframes } from './pages/Keyframes';
 import { Player } from './pages/Player';
+import { Rules } from './pages/Rules';
+import { SnappingLab } from './pages/SnappingLab';
 import { Stress } from './pages/Stress';
+import { Styling } from './pages/Styling';
 import { VideoEditor } from './pages/VideoEditor';
 
 const pages = [
   { hash: '#basics', name: 'Basics', about: 'Select, add, move and remove Items, with controlled data.', Page: Basics },
-  { hash: '#video', name: 'Video editor', about: 'Frames and timecode, clips, titles and markers.', Page: VideoEditor },
-  { hash: '#audio', name: 'Audio', about: 'Regions with a waveform that stretches with the zoom.', Page: Audio },
+  {
+    hash: '#video',
+    name: 'Video editor',
+    about: 'Clips in frames: trim, split, snap, titles on their own Track.',
+    Page: VideoEditor,
+  },
+  { hash: '#audio', name: 'Audio', about: 'Regions that play a part of a recording, trimmed and split.', Page: Audio },
+  { hash: '#keyframes', name: 'Keyframes', about: 'An animation timeline with a Track per property.', Page: Keyframes },
+  { hash: '#rules', name: 'Rules', about: 'Item options and Constraints, each one on a switch.', Page: Rules },
+  {
+    hash: '#snapping',
+    name: 'Snapping lab',
+    about: 'Snap sources, priorities and the snap distance.',
+    Page: SnappingLab,
+  },
+  {
+    hash: '#styling',
+    name: 'Styling',
+    about: 'The same Timeline in two looks, from components and CSS.',
+    Page: Styling,
+  },
   {
     hash: '#player',
     name: 'Player',

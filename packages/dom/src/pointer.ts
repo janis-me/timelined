@@ -1,20 +1,44 @@
 import type { View } from '@timelined/core';
 import { type Cleanup, listen } from './cleanup';
 import type { InputFrame } from './frame';
-import { hitOf, type Registry, xOf } from './registry';
+import { isApple } from './platform';
+import { type Hit, hitOf, type Registry, trackIndexAt, xOf } from './registry';
 
 const MAIN_BUTTON = 0;
 const MIDDLE_BUTTON = 1;
 /** The bits of the buttons in `buttons`. */
 const MAIN_BUTTON_DOWN = 1;
 const MIDDLE_BUTTON_DOWN = 4;
+/** A press on an Item becomes a drag once the pointer is this far from where it went down. */
+const DRAG_START_PX = 4;
 
-/** What the pointer that is down does. `buttonDown` is the bit of its button, and `x` the last place of the pointer. */
+/** A drag that the View handles, from the press on. */
+interface Drag {
+  kind: 'drag';
+  pointerId: number;
+  buttonDown: number;
+  hit: Hit;
+  /** Where the pointer went down, which is where the drag starts. */
+  down: MouseEvent;
+  /** Whether the View has the drag. Until then the press can still become a click. */
+  started: boolean;
+  /** The place of the pointer that the View has not seen yet. */
+  moved: MouseEvent | null;
+  /**
+   * Whether the View ended the drag before the release, for example on Escape. The pointer stays active until the
+   * release, so the click that follows it does nothing.
+   */
+  dropped: boolean;
+  /** The last place of the pointer, sent again when the Mod key changes. */
+  last: MouseEvent;
+  /** Whether the Mod key is held, from the last pointer or key event. */
+  mod: boolean;
+}
+
+/** What the pointer that is down does. `buttonDown` is the bit of its button. */
 type Active =
-  /** The middle button pans. `x` is in px of the page. */
-  | { kind: 'pan'; pointerId: number; buttonDown: number; x: number }
-  /** A drag that the View handles. `x` is in px from the left edge of `area`, or null when the View has seen it. */
-  | { kind: 'drag'; pointerId: number; buttonDown: number; area: Element; x: number | null };
+  /** The middle button pans. `x` is the last place of the pointer. */
+  { kind: 'pan'; pointerId: number; buttonDown: number; x: number } | Drag;
 
 /**
  * The clicks and the drags inside the root. One pointer is active at a time: a press while another one is down
@@ -22,33 +46,68 @@ type Active =
  */
 export function listenForPointer(root: HTMLElement, view: View, registry: Registry, frame: InputFrame): Cleanup {
   let active: Active | null = null;
+  const apple = isApple();
+  const modOf = (event: MouseEvent | KeyboardEvent): boolean => (apple ? event.metaKey : event.ctrlKey);
+  // The browser sends a click after a drag, which must not do anything more.
+  let skipClick = false;
+  let skipTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** The place of a pointer for a drag: the px from the left edge of the lanes, and the Track it is over. */
+  const placeOf = (drag: Drag, event: MouseEvent): { x: number; trackIndex: number | null } => ({
+    x: event.clientX - drag.hit.area.getBoundingClientRect().left,
+    trackIndex: trackIndexAt(registry, view, event.clientY),
+  });
+
+  const start = (drag: Drag): boolean => {
+    drag.started = view.input({ type: 'dragStart', target: drag.hit.target, ...placeOf(drag, drag.down) });
+    if (drag.started) {
+      // On the root and not on the element under the pointer, which may leave the page during the drag.
+      root.setPointerCapture(drag.pointerId);
+    }
+    return drag.started;
+  };
 
   const sendMove = (): void => {
-    if (active?.kind === 'drag' && active.x !== null) {
-      view.input({ type: 'dragMove', x: active.x });
-      active.x = null;
+    if (active?.kind === 'drag' && active.moved) {
+      const { moved } = active;
+      active.moved = null;
+      // The View no longer has the drag when its Gesture was cancelled, for example with a key.
+      if (!view.input({ type: 'dragMove', ...placeOf(active, moved), mod: active.mod })) {
+        active.dropped = true;
+      }
     }
   };
 
   // The release is for an end without the pointer going up: the root would keep its events.
-  const end = (cancelled: boolean, release: boolean): void => {
-    if (!active) {
+  function end(cancelled: boolean, release: boolean): void {
+    if (!cancelled) {
+      sendMove();
+    }
+    const ended = active;
+    active = null;
+    if (!ended || (ended.kind === 'drag' && !ended.started)) {
       return;
     }
-    if (active.kind === 'drag') {
-      if (!cancelled) {
-        sendMove();
-      }
+    if (ended.kind === 'drag') {
       view.input({ type: 'dragEnd', cancelled });
+      skipClick = true;
+      // The click comes right after the release, if it comes at all.
+      clearTimeout(skipTimer);
+      skipTimer = setTimeout(() => {
+        skipClick = false;
+      });
     }
     // Not for a pointer that is gone, such as a finger that was lifted: the browser would throw.
-    if (release && root.hasPointerCapture(active.pointerId)) {
-      root.releasePointerCapture(active.pointerId);
+    if (release && root.hasPointerCapture(ended.pointerId)) {
+      root.releasePointerCapture(ended.pointerId);
     }
-    active = null;
-  };
+  }
   const endOf = (cancelled: boolean) => (event: PointerEvent) => {
     if (event.pointerId === active?.pointerId) {
+      // The release can be at another place than the last move.
+      if (!cancelled && active.kind === 'drag' && active.started && !active.dropped) {
+        active.moved = event;
+      }
       end(cancelled, false);
     }
   };
@@ -56,8 +115,17 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
   const listeners = [
     listen(root, 'click', event => {
       const hit = hitOf(registry, root, event.target);
-      if (hit) {
-        view.input({ type: 'click', target: hit.target, x: xOf(hit, event) });
+      if (skipClick) {
+        skipClick = false;
+      } else if (hit) {
+        view.input({ type: 'click', target: hit.target, x: xOf(hit, event), shift: event.shiftKey, mod: modOf(event) });
+      }
+    }),
+    // An image or a link Item would start the drag and drop of the browser, which cancels the pointer.
+    listen(root, 'dragstart', event => {
+      const kind = hitOf(registry, root, event.target)?.target.kind;
+      if (kind === 'item' || kind === 'itemEdge') {
+        event.preventDefault();
       }
     }),
     listen(root, 'pointerdown', event => {
@@ -66,23 +134,32 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
         return;
       }
       const { pointerId } = event;
-      const onRuler = hit.target.kind === 'ruler';
-      if (event.button === MIDDLE_BUTTON && !onRuler) {
+      const { kind } = hit.target;
+      const onItem = kind === 'item' || kind === 'itemEdge';
+      if (event.button === MIDDLE_BUTTON && kind !== 'ruler') {
         // Some browsers start to scroll the page with the middle button.
         event.preventDefault();
         active = { kind: 'pan', pointerId, buttonDown: MIDDLE_BUTTON_DOWN, x: event.clientX };
-      } else if (
-        event.button === MAIN_BUTTON &&
-        onRuler &&
-        registry.rulers.get(hit.area)?.seekOnDrag &&
-        view.input({ type: 'dragStart', target: hit.target, x: xOf(hit, event) })
-      ) {
-        active = { kind: 'drag', pointerId, buttonDown: MAIN_BUTTON_DOWN, area: hit.area, x: null };
-      } else {
-        return;
+        // On the root, so the moves arrive when the pointer leaves it.
+        root.setPointerCapture(pointerId);
+      } else if (event.button === MAIN_BUTTON && (onItem || registry.rulers.get(hit.area)?.seekOnDrag)) {
+        const drag: Drag = {
+          kind: 'drag',
+          pointerId,
+          buttonDown: MAIN_BUTTON_DOWN,
+          hit,
+          down: event,
+          started: false,
+          moved: null,
+          dropped: false,
+          last: event,
+          mod: modOf(event),
+        };
+        // A drag on the Ruler starts with the press. A press on an Item can still be a click.
+        if (onItem || start(drag)) {
+          active = drag;
+        }
       }
-      // On the root, so the moves arrive when the pointer leaves the element it went down on.
-      root.setPointerCapture(pointerId);
     }),
     listen(root, 'pointermove', event => {
       if (event.pointerId !== active?.pointerId) {
@@ -94,15 +171,38 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
       } else if (active.kind === 'pan') {
         frame.pan(active.x - event.clientX);
         active.x = event.clientX;
-      } else {
-        active.x = event.clientX - active.area.getBoundingClientRect().left;
+      } else if (!active.dropped && (active.started || startAfter(active, event))) {
+        active.moved = event;
+        active.last = event;
+        active.mod = modOf(event);
         frame.schedule(sendMove);
       }
     }),
     listen(root, 'pointerup', endOf(false)),
     listen(root, 'pointercancel', endOf(true)),
     listen(root, 'lostpointercapture', endOf(true)),
+    // The Mod key changes the snapping of a drag also while the pointer stands still.
+    ...(['keydown', 'keyup'] as const).map(type =>
+      listen(root.ownerDocument, type, event => {
+        if (active?.kind === 'drag' && active.started && !active.dropped && modOf(event) !== active.mod) {
+          active.mod = modOf(event);
+          active.moved = active.last;
+          frame.schedule(sendMove);
+        }
+      }),
+    ),
   ];
+
+  /** Starts the drag of a press once the pointer is far enough from where it went down. */
+  function startAfter(drag: Drag, event: MouseEvent): boolean {
+    if (Math.hypot(event.clientX - drag.down.clientX, event.clientY - drag.down.clientY) < DRAG_START_PX) {
+      return false;
+    }
+    if (!start(drag)) {
+      active = null;
+    }
+    return drag.started;
+  }
 
   return () => {
     for (const stop of listeners) {

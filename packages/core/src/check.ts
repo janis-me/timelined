@@ -29,9 +29,22 @@ export function checkPositiveInteger(name: string, value: number): void {
   }
 }
 
+export function checkInteger(name: string, value: number): void {
+  if (!Number.isInteger(value)) {
+    fail(name, 'a whole number', value);
+  }
+}
+
 export function checkAtMost(name: string, value: number, limitName: string, limit: number): void {
   if (value > limit) {
     fail(name, `at most ${limitName} (${limit})`, value);
+  }
+}
+
+/** A limit of time: a number, where an infinity means that there is none. */
+export function checkLimit(name: string, value: number): void {
+  if (typeof value !== 'number' || Number.isNaN(value)) {
+    fail(name, 'a number', value);
   }
 }
 

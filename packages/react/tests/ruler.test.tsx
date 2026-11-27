@@ -4,12 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { render } from './fixtures/render';
 
 // 400 px at 0.1 px per ms are 4000 ms, and without overscan only those are rendered. Ticks are 100 ms apart, and every 1000 ms one is major.
-function renderRuler(ruler: ReactNode, style?: CSSProperties): Promise<HTMLElement> {
+function renderRuler(ruler: ReactNode, style?: CSSProperties, dir: 'ltr' | 'rtl' = 'ltr'): Promise<HTMLElement> {
   return render(
-    <Timeline.Root defaultViewport={{ zoom: 0.1 }} overscan={0} style={{ width: 400, ...style }}>
-      {ruler}
-      <Timeline.Tracks />
-    </Timeline.Root>,
+    <div dir={dir}>
+      <Timeline.Root defaultViewport={{ zoom: 0.1 }} overscan={0} style={{ width: 400, ...style }}>
+        {ruler}
+        <Timeline.Tracks />
+      </Timeline.Root>
+    </div>,
   );
 }
 
@@ -64,7 +66,7 @@ describe('Timeline.Ruler with base.css', () => {
   });
 
   it('starts where the lanes start in a page that reads right to left', async () => {
-    const container = await renderRuler(<Timeline.Ruler />, { ...withHeaders, direction: 'rtl' });
+    const container = await renderRuler(<Timeline.Ruler />, withHeaders, 'rtl');
 
     const [ruler, lane] = leftEdges(container);
     expect(ruler).toBe(lane);

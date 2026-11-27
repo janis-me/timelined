@@ -93,3 +93,64 @@ describe('a key pressed after the cleanup of the root ran', () => {
     expect(timeline.state.focus.get()?.id).toBe('a');
   });
 });
+
+describe('the place of a key on the keyboard', () => {
+  it('reaches the Bindings, so a Binding for a place matches whatever the layout types there', () => {
+    const { timeline, a } = mountRegistered();
+    timeline.setOptions({ bindings: [{ key: 'BracketLeft', command: 'selectAll' }] });
+    a.focus();
+
+    keydown(a, 'ü', { code: 'BracketLeft' });
+
+    expect(timeline.state.selection.get().ids).toEqual(['a', 'b']);
+  });
+});
+
+describe('a character typed with AltGr', () => {
+  it.skipIf(!/Mac|iPhone|iPad/.test(navigator.platform))(
+    'is Alt on a Mac, where Firefox reports Option as AltGraph',
+    () => {
+      const { timeline, a } = mountRegistered();
+      timeline.setOptions({ bindings: [{ key: 'Alt+ArrowUp', command: 'selectAll' }] });
+      a.focus();
+
+      keydown(a, 'ArrowUp', { code: 'ArrowUp', altKey: true, modifierAltGraph: true });
+
+      expect(timeline.state.selection.get().ids).toEqual(['a', 'b']);
+    },
+  );
+
+  it.skipIf(/Mac|iPhone|iPad/.test(navigator.platform))(
+    'matches a Binding without modifier keys, although the browser reports Ctrl and Alt for AltGr',
+    () => {
+      const { timeline, a } = mountRegistered();
+      timeline.setOptions({ bindings: [{ key: '[', command: 'selectAll' }] });
+      a.focus();
+
+      keydown(a, '[', { code: 'Digit8', ctrlKey: true, altKey: true, modifierAltGraph: true });
+
+      expect(timeline.state.selection.get().ids).toEqual(['a', 'b']);
+    },
+  );
+});
+
+describe('the keys that browsers use for going back and forward', () => {
+  it.for([
+    ['Alt', { altKey: true }],
+    ['Mod', /Mac|iPhone|iPad/.test(navigator.platform) ? { metaKey: true } : { ctrlKey: true }],
+  ] as const)('are cancelled inside the root with %s, also when no Command took them', ([, init]) => {
+    const { timeline, a } = mountRegistered();
+    timeline.setOptions({ bindings: [] });
+    a.focus();
+
+    expect(keydown(a, 'ArrowLeft', init).defaultPrevented).toBe(true);
+  });
+
+  it('are left alone outside the root', () => {
+    mountRegistered();
+    const outside = document.createElement('div');
+    document.body.append(outside);
+
+    expect(keydown(outside, 'ArrowLeft', { altKey: true }).defaultPrevented).toBe(false);
+  });
+});

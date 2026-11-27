@@ -6,14 +6,18 @@ import {
   type TransactionWriter,
   useCreateTimeline,
   useCreateView,
+  useItem,
   usePlaying,
+  usePreviewItem,
   useSelection,
   useTime,
   useTimeline,
   useView,
   useViewport,
+  type View,
 } from '@timelined/react';
 import { type CSSProperties, type ReactNode, useState } from 'react';
+import { clipRenders } from './counts';
 
 /** Shows the ids of the Selection as text. */
 function SelectedIds(): ReactNode {
@@ -214,7 +218,7 @@ export function RootWithSwappedView(): ReactNode {
 }
 
 /** A Root of 400 px at 0.1 px per ms, with a Ruler, a Playhead and buttons that use the Commands. */
-export function Player({ style }: { style?: CSSProperties }): ReactNode {
+export function Player({ style, keyTarget }: { style?: CSSProperties; keyTarget?: Document }): ReactNode {
   const timeline = useCreateTimeline();
   return (
     <Timeline.Provider timeline={timeline}>
@@ -225,7 +229,7 @@ export function Player({ style }: { style?: CSSProperties }): ReactNode {
         Toggle
       </button>
       <Readout />
-      <Timeline.Root defaultViewport={{ zoom: 0.1 }} style={{ width: 400, ...style }}>
+      <Timeline.Root defaultViewport={{ zoom: 0.1 }} style={{ width: 400, ...style }} keyTarget={keyTarget}>
         <Timeline.Ruler style={{ height: 20 }} />
         <Timeline.Tracks />
         <Timeline.Playhead />
@@ -277,4 +281,97 @@ export function OwnViewWithLaterLimit(): ReactNode {
       </Timeline.Root>
     </>
   );
+}
+
+function ClipWithHandles({ item }: { item: AnyItem }): ReactNode {
+  return (
+    <Timeline.Item>
+      <Timeline.ResizeHandle edge="start" />
+      {item.id}
+      <Timeline.ResizeHandle edge="end" />
+    </Timeline.Item>
+  );
+}
+
+/**
+ * One Track with a lane of 400 by 40 px, and Items whose component has a handle at each edge. `snapGuide` adds one.
+ * With `timeline`, it shows that Timeline, and `items` are not read.
+ */
+export function Clips({
+  items,
+  snapGuide,
+  timeline,
+}: {
+  items: AnyItem[];
+  snapGuide?: boolean;
+  timeline?: TimelineInstance;
+}): ReactNode {
+  const provided = timeline ? { timeline } : { defaultItems: items };
+  return (
+    <Timeline.Provider {...provided}>
+      <Timeline.Root style={{ width: 400 }} itemComponents={{ default: ClipWithHandles }}>
+        <Timeline.Tracks>
+          {() => (
+            <Timeline.Track>
+              <Timeline.TrackLane style={{ height: 40 }} />
+            </Timeline.Track>
+          )}
+        </Timeline.Tracks>
+        {snapGuide ? <Timeline.SnapGuide /> : null}
+      </Timeline.Root>
+    </Timeline.Provider>
+  );
+}
+
+/** Gives the View of the Root above to the test. */
+export function ExposeView({ onView }: { onView: (view: View) => void }): ReactNode {
+  onView(useView());
+  return null;
+}
+
+/** Renders `children` with a value that the test can change later, through the setter that `onSet` gets. */
+export function WithState<T>({
+  initial,
+  onSet,
+  children,
+}: {
+  initial: T;
+  onSet: (set: (value: T) => void) => void;
+  children: (value: T) => ReactNode;
+}): ReactNode {
+  const [value, set] = useState(initial);
+  onSet(set);
+  return children(value);
+}
+
+/** An Item component that notes each of its renders in `clipRenders`. */
+export function CountedClip({ item }: { item: AnyItem }): ReactNode {
+  clipRenders.push(item.id);
+  return <Timeline.Item>{item.id}</Timeline.Item>;
+}
+
+/** Gives what `useItem` returns for each id, on each render. */
+export function ItemProbe({ ids, onItems }: { ids: string[]; onItems: (items: unknown[]) => void }): null {
+  onItems(ids.map(useItem));
+  return null;
+}
+
+/** A Root whose `timeline` prop changes to another Timeline on a click of Swap. */
+export function RootWithSwappedTimeline(): ReactNode {
+  const first = useCreateTimeline();
+  const second = useCreateTimeline();
+  const [swapped, setSwapped] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setSwapped(true)}>
+        Swap
+      </button>
+      <Timeline.Root timeline={swapped ? second : first} />
+    </>
+  );
+}
+
+/** Shows the start of an Item as the Preview has it. */
+export function PreviewStart({ itemId }: { itemId: string }): ReactNode {
+  return <output>{usePreviewItem(itemId)?.start}</output>;
 }

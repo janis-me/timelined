@@ -1,0 +1,199 @@
+import { createTimeline, frames, type TimelineOptions } from '@timelined/core';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * Frames at 30 per second. Two Tracks; `a` ("Interview") is on the first from 30 to 60, selected and with the Focus,
+ * `b` on the second.
+ */
+function setup(options: TimelineOptions = {}) {
+  const timeline = createTimeline({
+    timeModel: frames({ fps: 30 }),
+    defaultTracks: [{ id: 't1' }, { id: 't2' }],
+    defaultItems: [
+      { id: 'a', trackId: 't1', start: 30, duration: 30, label: 'Interview' },
+      { id: 'b', trackId: 't2', start: 300, duration: 30 },
+    ],
+    defaultSelection: { kind: 'item', ids: ['a'] },
+    ...options,
+  });
+  timeline.commands.focus({ id: 'a' });
+  const messages: string[] = [];
+  timeline.on('announce', ({ message }) => messages.push(message));
+  return { timeline, messages };
+}
+
+describe('the times in announcements', () => {
+  it('are whole times of the TimeModel, also for an Item at a time with a fraction', () => {
+    const timeline = createTimeline({
+      defaultItems: [{ id: 'a', start: 130.25, duration: 100 }],
+      defaultSelection: { kind: 'item', ids: ['a'] },
+    });
+    timeline.commands.focus({ id: 'a' });
+    const messages: string[] = [];
+    timeline.on('announce', ({ message }) => messages.push(message));
+    timeline.commands.grab({});
+
+    timeline.commands.cancel();
+
+    expect(messages.at(-1)).toMatch(/at 0:00\.130\.$/);
+  });
+});
+
+describe('the announcements of a grab', () => {
+  it('say what was grabbed, and the keys to go on', () => {
+    const { timeline, messages } = setup();
+
+    timeline.commands.grab({});
+
+    expect(messages).toEqual([
+      'Grabbed Interview. Arrow keys move it, [ and ] pick an edge, Enter drops, Escape cancels.',
+    ]);
+  });
+
+  it('count the other Items of the Selection', () => {
+    const { timeline, messages } = setup({ defaultSelection: { kind: 'item', ids: ['a', 'b'] } });
+
+    timeline.commands.grab({});
+
+    expect(messages[0]).toMatch(/^Grabbed Interview and 1 more\./);
+  });
+
+  it('use the id of an Item without a label', () => {
+    const { timeline, messages } = setup();
+    timeline.commands.focus({ id: 'b' });
+
+    timeline.commands.grab({});
+
+    expect(messages[0]).toMatch(/^Grabbed b\./);
+  });
+
+  it('say which part is grabbed when another part is picked', () => {
+    const { timeline, messages } = setup();
+    timeline.commands.grab({});
+
+    timeline.commands.grab({ part: 'end' });
+
+    expect(messages.at(-1)).toBe('End edge, at 0:00:02:00.');
+  });
+
+  it('say the new time after each step, in the format of the TimeModel', () => {
+    const { timeline, messages } = setup();
+    timeline.commands.grab({});
+
+    timeline.commands.grabStep({ direction: 'later', large: true });
+
+    expect(messages.at(-1)).toBe('Start 0:00:01:10.');
+  });
+
+  it('say the Track after a step to another Track', () => {
+    const { timeline, messages } = setup();
+    timeline.commands.grab({});
+
+    timeline.commands.grabStep({ direction: 'down' });
+
+    expect(messages.at(-1)).toBe('Start 0:00:01:00, Track 2.');
+  });
+
+  it('say once that a step cannot go further, until a step succeeds again', () => {
+    const { timeline, messages } = setup();
+    timeline.commands.grab({});
+
+    timeline.commands.grabStep({ direction: 'up' });
+    timeline.commands.grabStep({ direction: 'up' });
+
+    expect(messages.slice(1)).toEqual(['Cannot go further.']);
+  });
+
+  it('say that the grab was dropped', () => {
+    const { timeline, messages } = setup();
+    timeline.commands.grab({});
+
+    timeline.commands.drop();
+
+    expect(messages.at(-1)).toBe('Dropped.');
+  });
+
+  it('say that the grab was cancelled', () => {
+    const { timeline, messages } = setup();
+    timeline.commands.grab({});
+
+    timeline.commands.cancel();
+
+    expect(messages.at(-1)).toBe('Cancelled, back at 0:00:01:00.');
+  });
+
+  it('say nothing when a Gesture of a drag is cancelled', () => {
+    const { timeline, messages } = setup();
+    timeline.setGesture({ kind: 'move', delta: 5, trackDelta: 0 });
+
+    timeline.commands.cancel();
+
+    expect(messages).toEqual([]);
+  });
+});
+
+describe('the announcements of a nudge', () => {
+  it('say the new time', () => {
+    const { timeline, messages } = setup();
+
+    timeline.commands.nudge({ direction: 'later', large: true });
+
+    expect(messages).toEqual(['Start 0:00:01:10.']);
+  });
+
+  it('say that it cannot go further when the Constraints stop it', () => {
+    const { timeline, messages } = setup({ constraints: [{ key: 'frozen', apply: () => null }] });
+
+    timeline.commands.nudge({ direction: 'later' });
+
+    expect(messages).toEqual(['Cannot go further.']);
+  });
+});
+
+describe('the messages option', () => {
+  it('replaces the texts it names, for example in another language', () => {
+    const { timeline, messages } = setup({
+      messages: { grab: ({ name }) => `${name} gegriffen.`, drop: () => 'Abgelegt.' },
+    });
+
+    timeline.commands.grab({});
+    timeline.commands.grabStep({ direction: 'later' });
+    timeline.commands.drop();
+
+    expect(messages).toEqual(['Interview gegriffen.', 'Start 0:00:01:01.', 'Abgelegt.']);
+  });
+
+  it('gets the Items, the part, the time and the Track index for a step', () => {
+    const steps: unknown[] = [];
+    const { timeline } = setup({
+      messages: {
+        step: context => {
+          steps.push(context);
+          return '';
+        },
+      },
+    });
+    timeline.commands.grab({ part: 'end' });
+
+    timeline.commands.grabStep({ direction: 'later' });
+
+    expect(steps).toEqual([
+      {
+        items: [timeline.getItem('a')],
+        part: 'end',
+        time: 61,
+        formatted: '0:00:02:01',
+        trackIndex: 0,
+        trackChanged: false,
+      },
+    ]);
+  });
+
+  it('says nothing for a text that is empty', () => {
+    const { timeline, messages } = setup({ messages: { grab: () => '' } });
+
+    timeline.commands.grab({});
+
+    expect(messages).toEqual([]);
+  });
+});

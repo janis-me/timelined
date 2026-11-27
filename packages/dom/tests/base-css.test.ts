@@ -31,6 +31,22 @@ describe('with base.css', () => {
     expect(itemBox.width).toBe(20);
   });
 
+  it('the text of an Item is not selected by a Shift-click, which selects Items', () => {
+    const item = part('item');
+    document.body.replaceChildren(item);
+
+    expect(getComputedStyle(item).userSelect).toBe('none');
+  });
+
+  it('a field inside an Item keeps its text selection', () => {
+    const item = part('item');
+    const field = document.createElement('input');
+    item.append(field);
+    document.body.replaceChildren(item);
+
+    expect(getComputedStyle(field).userSelect).toBe('text');
+  });
+
   it('an Item is on screen where its geometry says, measured from the left edge of its lane', () => {
     const view = createView(createTimeline({ defaultItems: [{ id: 'a', start: 2000, duration: 1000 }] }));
     const dom = createViewDom(view);
@@ -51,6 +67,52 @@ describe('with base.css', () => {
     expect(itemBox.left - laneBox.left).toBe(200);
     expect(itemBox.width).toBe(100);
     expect(itemBox.height).toBe(40);
+  });
+
+  it('an Item of a Gesture is above an Item after it in the lane', () => {
+    const lane = part('track-lane');
+    lane.style.cssText = 'position: relative; width: 500px; height: 40px';
+    const dragged = part('item');
+    dragged.dataset.dragging = '';
+    dragged.style.width = '100px';
+    const after = part('item');
+    after.style.width = '100px';
+    lane.append(dragged, after);
+    document.body.replaceChildren(lane);
+    const box = lane.getBoundingClientRect();
+
+    expect(document.elementFromPoint(box.left + 50, box.top + 20)).toBe(dragged);
+  });
+
+  it('a selected Item is above an Item after it in the lane', () => {
+    const lane = part('track-lane');
+    lane.style.cssText = 'position: relative; width: 500px; height: 40px';
+    const selected = part('item');
+    selected.dataset.selected = '';
+    selected.style.width = '100px';
+    const after = part('item');
+    after.style.width = '100px';
+    lane.append(selected, after);
+    document.body.replaceChildren(lane);
+    const box = lane.getBoundingClientRect();
+
+    expect(document.elementFromPoint(box.left + 50, box.top + 20)).toBe(selected);
+  });
+
+  it('an Item of a Gesture is above a selected Item after it in the lane', () => {
+    const lane = part('track-lane');
+    lane.style.cssText = 'position: relative; width: 500px; height: 40px';
+    const dragged = part('item');
+    dragged.dataset.dragging = '';
+    dragged.style.width = '100px';
+    const selected = part('item');
+    selected.dataset.selected = '';
+    selected.style.width = '100px';
+    lane.append(dragged, selected);
+    document.body.replaceChildren(lane);
+    const box = lane.getBoundingClientRect();
+
+    expect(document.elementFromPoint(box.left + 50, box.top + 20)).toBe(dragged);
   });
 
   it('a Playhead that is far after the visible times does not make the page wider', () => {
@@ -124,5 +186,83 @@ describe('the header column with base.css', () => {
     header?.append(Object.assign(document.createElement('div'), { style: 'width: 400px' }));
 
     expect(lane.getBoundingClientRect().left - root.getBoundingClientRect().left).toBe(150);
+  });
+});
+
+describe('a ResizeHandle with base.css', () => {
+  function itemWithHandle(edge: 'start' | 'end'): { item: HTMLElement; handle: HTMLElement } {
+    const lane = part('track-lane');
+    const item = part('item');
+    const handle = part('resize-handle');
+    handle.dataset.edge = edge;
+    lane.style.cssText = 'width: 500px; height: 40px';
+    item.style.width = '100px';
+    item.append(handle);
+    lane.append(item);
+    document.body.replaceChildren(lane);
+    return { item, handle };
+  }
+
+  it('is inside the Item at its start, 8 px wide and as high as the Item', () => {
+    const { item, handle } = itemWithHandle('start');
+
+    const itemBox = item.getBoundingClientRect();
+    const handleBox = handle.getBoundingClientRect();
+    expect([handleBox.left - itemBox.left, handleBox.width, handleBox.height]).toEqual([0, 8, 40]);
+  });
+
+  it('is inside the Item at its end', () => {
+    const { item, handle } = itemWithHandle('end');
+
+    expect(item.getBoundingClientRect().right - handle.getBoundingClientRect().right).toBe(0);
+  });
+
+  it('is at most half as wide as a narrow Item, so both handles stay inside it and apart', () => {
+    const { item, handle } = itemWithHandle('end');
+    item.style.width = '6px';
+
+    const itemBox = item.getBoundingClientRect();
+    const handleBox = handle.getBoundingClientRect();
+    expect([handleBox.width, handleBox.left >= itemBox.left]).toEqual([3, true]);
+  });
+
+  it('is as wide as --tl-handle-size', () => {
+    const { handle } = itemWithHandle('end');
+    handle.style.setProperty('--tl-handle-size', '12px');
+
+    expect(handle.getBoundingClientRect().width).toBe(12);
+  });
+});
+
+describe('a snap guide with base.css', () => {
+  it('starts where the lanes start, after the header column', () => {
+    const root = part('root');
+    const track = part('track');
+    const guide = part('snap-guide');
+    root.style.cssText = 'width: 500px; --tl-header-width: 100px';
+    track.append(part('track-header'), part('track-lane'));
+    root.append(track, guide);
+    document.body.replaceChildren(root);
+
+    expect(guide.getBoundingClientRect().left - root.getBoundingClientRect().left).toBe(100);
+  });
+
+  it('is not shown while it is marked as hidden', () => {
+    const guide = part('snap-guide');
+    guide.dataset.hidden = '';
+    document.body.replaceChildren(guide);
+
+    expect(getComputedStyle(guide).display).toBe('none');
+  });
+});
+
+describe('an announcer with base.css', () => {
+  it('takes no room on the page, and is not hidden from screen readers', () => {
+    const announcer = part('announcer');
+    announcer.textContent = 'Dropped.';
+    document.body.replaceChildren(announcer);
+
+    const box = announcer.getBoundingClientRect();
+    expect([box.width, box.height, getComputedStyle(announcer).display]).toEqual([1, 1, 'block']);
   });
 });

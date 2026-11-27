@@ -1,4 +1,7 @@
-/* Structure only: positioning and clipping. No colors, borders or fonts. */
+/*
+ * Structure only: positioning and clipping. No colors, borders or fonts. No margin, padding or border either: the reset
+ * of an app, such as the Preflight of Tailwind, sets them on every element, and would win over this layer.
+ */
 @layer timelined {
   /*
    * The width of the header column, the same for every Track. It is fixed and does not follow the headers, so a
@@ -7,6 +10,8 @@
    */
   [data-timelined="root"] {
     --tl-header-column: 0px;
+    /* Where the lanes start, from the left edge of the Root. */
+    --tl-lanes-left: var(--tl-header-column);
     /* The Playhead is placed against the Root. */
     position: relative;
   }
@@ -15,17 +20,22 @@
     --tl-header-column: var(--tl-header-width, 150px);
   }
 
-  /* A line over the lanes. The DOM package moves it with `transform`, measured from where the lanes start. */
-  [data-timelined="playhead"] {
+  /* In a page that reads right to left, from the `dir` attribute, the header column is on the right. */
+  [data-timelined="root"]:dir(rtl) {
+    --tl-lanes-left: 0px;
+  }
+
+  /* Lines over the lanes. The DOM package moves them with `transform`, measured from where the lanes start. */
+  [data-timelined="playhead"],
+  [data-timelined="snap-guide"] {
     position: absolute;
     inset-block: 0;
-    /* The lanes start after the header column, which is on the right in a page that reads right to left. */
-    left: 0;
-    margin-inline-start: var(--tl-header-column, 0px);
+    left: var(--tl-lanes-left, 0px);
     pointer-events: none;
   }
 
-  [data-timelined="playhead"][data-hidden] {
+  [data-timelined="playhead"][data-hidden],
+  [data-timelined="snap-guide"][data-hidden] {
     display: none;
   }
 
@@ -49,10 +59,14 @@
     direction: ltr;
   }
 
-  /* As wide as the lanes: it starts after the header column. */
+  /*
+   * As wide as the lanes, and where they start. A narrower block sits at the start of the line, which is the right in a
+   * page that reads right to left, so the offset follows the direction too.
+   */
   [data-timelined="ruler"] {
     position: relative;
-    margin-inline-start: var(--tl-header-column, 0px);
+    inset-inline-start: var(--tl-header-column, 0px);
+    width: calc(100% - var(--tl-header-column, 0px));
     overflow: clip;
   }
 
@@ -61,7 +75,6 @@
     position: absolute;
     inset-block: 0;
     left: 0;
-    /* On the tick and not on the Ruler, whose margin has to follow the direction of the page. */
     direction: ltr;
   }
 
@@ -78,10 +91,59 @@
     inset-block: 0;
     left: 0;
     box-sizing: border-box;
+    /* A Shift-click selects Items, and would select the text between them too. */
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* A field inside an Item, where the user types, keeps its text selection. */
+  [data-timelined="item"] :is(input, textarea, [contenteditable]) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  /* At its edge of the Item and inside it, so it does not reach into the Item next to it. */
+  [data-timelined="resize-handle"] {
+    position: absolute;
+    inset-block: 0;
+    width: var(--tl-handle-size, 8px);
+    /* On a narrow Item the two handles share it, instead of covering each other and the Items next to it. */
+    max-width: 50%;
+    cursor: ew-resize;
+  }
+
+  [data-timelined="resize-handle"][data-edge="start"] {
+    left: 0;
+  }
+
+  [data-timelined="resize-handle"][data-edge="end"] {
+    right: 0;
+  }
+
+  /* The live region: no room on the page, and still read by screen readers, unlike with display: none. */
+  [data-timelined="announcer"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   /* A Point has no width of its own, so its content is centered on its time. */
   [data-timelined="item"][data-point] {
     translate: -50%;
+  }
+
+  /*
+   * Of Items that overlap, a selected one is above one that is not, and the Items of a Gesture are above all, wherever
+   * they are in the order of the lane. Among the rest, the later in the lane is above.
+   */
+  [data-timelined="item"][data-selected] {
+    z-index: 1;
+  }
+
+  [data-timelined="item"][data-dragging] {
+    z-index: 2;
   }
 }

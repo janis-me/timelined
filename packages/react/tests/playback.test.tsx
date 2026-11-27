@@ -1,6 +1,7 @@
 import { Timeline } from '@timelined/react';
-import type { CSSProperties } from 'react';
+import { act, type CSSProperties } from 'react';
 import { describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { Player } from './fixtures/components';
 import { click, render } from './fixtures/render';
 
@@ -42,7 +43,9 @@ describe('Timeline.Playhead with base.css', () => {
 
   it('is at the left edge of the lanes in a page that reads right to left', async () => {
     const container = await render(
-      <Player style={{ width: 500, '--tl-header-width': '100px', direction: 'rtl' } as CSSProperties} />,
+      <div dir="rtl">
+        <Player style={{ width: 500, '--tl-header-width': '100px' } as CSSProperties} />
+      </div>,
     );
 
     const lane = part(container, 'track-lane').getBoundingClientRect();
@@ -84,6 +87,24 @@ describe('usePlaying', () => {
     await click(button(container, 'Toggle'));
 
     expect(container.querySelector('output')?.textContent).toContain(' playing ');
+  });
+});
+
+describe('the keyTarget prop of Timeline.Root', () => {
+  it('makes a key work while the focus is outside the Root, with the document as the target', async () => {
+    const container = await render(<Player keyTarget={document} />);
+
+    await act(() => userEvent.keyboard(' '));
+
+    expect(container.querySelector('output')?.textContent).toContain(' playing ');
+  });
+
+  it('is what a key outside the Root needs: without it the key does nothing', async () => {
+    const container = await render(<Player />);
+
+    await act(() => userEvent.keyboard(' '));
+
+    expect(container.querySelector('output')?.textContent).toContain(' paused ');
   });
 });
 

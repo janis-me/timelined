@@ -1,111 +1,181 @@
-/* Styles of the example only. */
-body {
-  margin: 2rem;
-  font-family: system-ui, sans-serif;
-  color-scheme: light dark;
+/* Styles of the examples only, on the palette of Tailwind. */
+
+/* The structure of the Timeline goes above the reset of Tailwind and below its utilities, so a utility can change it. */
+@layer theme, base, timelined, components, utilities;
+@import "tailwindcss";
+@import "@timelined/react/base.css";
+
+@layer base {
+  body {
+    @apply m-0 bg-white text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+    font-family: system-ui, sans-serif;
+  }
+
+  main {
+    @apply mx-auto max-w-6xl px-6 pb-12;
+  }
+
+  h1 {
+    @apply mt-6 mb-1 text-2xl font-semibold;
+  }
+
+  p {
+    @apply my-0 text-sm text-zinc-600 dark:text-zinc-400;
+  }
+
+  button {
+    @apply rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-sm shadow-xs hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800;
+  }
+
+  label {
+    @apply flex items-center gap-1.5 text-sm;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"] {
+    @apply accent-blue-600;
+  }
 }
 
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-block: 1rem;
+@layer components {
+  .nav {
+    @apply flex flex-wrap gap-x-4 gap-y-1 border-b border-zinc-200 px-6 py-3 text-sm dark:border-zinc-800;
+  }
+
+  .nav a {
+    @apply text-zinc-600 no-underline hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white;
+  }
+
+  .nav a[aria-current="page"] {
+    @apply font-semibold text-zinc-900 dark:text-white;
+  }
+
+  .pages {
+    @apply mt-4 space-y-1 text-sm;
+  }
+
+  .try-this {
+    @apply my-3 text-sm text-zinc-600 dark:text-zinc-400;
+  }
+
+  .try-this summary {
+    @apply cursor-pointer font-medium text-zinc-900 dark:text-zinc-100;
+  }
+
+  .try-this ol {
+    @apply mt-1 mb-0 list-decimal space-y-0.5 pl-5;
+  }
+
+  .toolbar {
+    @apply my-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-0 p-0;
+  }
+
+  .toolbar legend {
+    @apply sr-only;
+  }
+
+  .panel {
+    @apply h-[60vh] overflow-y-auto;
+  }
 }
 
+/* The Timeline. Only colors and sizes: base.css places the parts. */
 .timeline {
   --tl-header-width: 120px;
-  border: 1px solid light-dark(#c8c8c8, #555);
-  border-radius: 8px;
+  @apply overflow-hidden rounded-lg border border-zinc-200 bg-white text-sm dark:border-zinc-800 dark:bg-zinc-900;
 }
 
 [data-timelined="ruler"] {
-  height: 28px;
-  border-block-end: 1px solid light-dark(#c8c8c8, #555);
-  font-size: 0.75rem;
-  user-select: none;
+  @apply h-7 border-b border-zinc-200 text-[11px] text-zinc-500 select-none dark:border-zinc-800;
 }
 
 /* A tick is a line at its time, with the label of a major tick beside it. */
 [data-timelined="tick"] {
-  top: auto;
-  height: 6px;
-  padding-inline-start: 4px;
-  border-inline-start: 1px solid light-dark(#b0b0b0, #666);
-  line-height: 0;
-  white-space: nowrap;
+  @apply top-auto h-1.5 border-l border-zinc-300 pl-1 leading-none whitespace-nowrap dark:border-zinc-700;
 }
 
 [data-timelined="tick"][data-level="major"] {
-  height: 100%;
-  line-height: 20px;
+  @apply h-full leading-5;
 }
 
 [data-timelined="track"] {
-  height: 48px;
-  border-block-end: 1px solid light-dark(#e4e4e4, #333);
+  @apply h-12 border-b border-zinc-100 dark:border-zinc-800;
 }
 
 [data-timelined="track-header"] {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  border-inline-end: 1px solid light-dark(#e4e4e4, #333);
+  @apply flex items-center gap-1 border-r border-zinc-200 px-2 text-zinc-700 dark:border-zinc-800 dark:text-zinc-300;
 }
 
+/*
+ * No padding and no border on an Item: they would keep it from getting narrower than they are, and it would reach past
+ * its end. The text is indented instead, and the outline is a shadow inside it.
+ */
 [data-timelined="item"] {
-  display: flex;
-  align-items: center;
-  padding-inline: 0.5rem;
-  border-radius: 4px;
-  border: 1px solid light-dark(white, #1b1b1b);
-  background: light-dark(#e3e8f0, #2c3442);
-  white-space: nowrap;
-  cursor: default;
-  user-select: none;
+  @apply flex items-center overflow-hidden rounded-md bg-zinc-100 text-zinc-800 whitespace-nowrap select-none dark:bg-zinc-800 dark:text-zinc-100;
+  inset-block: 3px;
+  text-indent: 0.5rem;
+  box-shadow: inset 0 0 0 1px light-dark(var(--color-zinc-300), var(--color-zinc-700));
 }
 
 [data-timelined="item"][data-selected] {
-  background: light-dark(#2f6fed, #4c8dff);
-  color: white;
+  @apply bg-blue-600 text-white;
+  box-shadow: none;
 }
 
-.marker {
-  background: light-dark(#ffe9a8, #6b5310);
+/* An Item that overlaps another on its Track. */
+[data-timelined="item"][data-overlap] {
+  box-shadow: inset 0 0 0 2px var(--color-amber-500);
 }
 
-[data-timelined="playhead"] {
-  width: 2px;
-  translate: -50%;
-  background: light-dark(#e5484d, #ff6369);
+[data-timelined="item"][data-dragging] {
+  @apply cursor-grabbing opacity-80;
 }
 
-[data-timelined="time"] {
-  font-variant-numeric: tabular-nums;
+/* The Item that the keys act on. */
+[data-timelined="item"]:focus-visible {
+  @apply outline-2 -outline-offset-2 outline-zinc-900 dark:outline-white;
 }
 
-.nav {
-  display: flex;
-  gap: 1rem;
-  margin-block-end: 1rem;
-  padding-block-end: 0.75rem;
-  border-block-end: 1px solid light-dark(#e4e4e4, #333);
-}
-
-.nav a[aria-current="page"] {
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.pages {
-  line-height: 1.8;
+[data-timelined="resize-handle"]:hover {
+  @apply bg-black/15 dark:bg-white/25;
 }
 
 .title {
-  background: light-dark(#e6dcfa, #3d2f63);
+  @apply bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-100;
 }
 
 .audio {
-  background: light-dark(#d5f0df, #1f4a33);
+  @apply bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100;
+}
+
+/* A marker is a Point: a line at its time, with its name beside it. */
+.marker {
+  @apply w-0.5 overflow-visible rounded-none bg-amber-500 text-xs text-amber-700 dark:text-amber-300;
+  box-shadow: none;
+  text-indent: 6px;
+}
+
+.marker[data-selected] {
+  @apply bg-blue-600 text-blue-600 dark:text-blue-400;
+}
+
+[data-timelined="playhead"] {
+  @apply w-0.5 bg-red-500;
+  translate: -50%;
+}
+
+[data-timelined="snap-guide"] {
+  @apply w-px bg-blue-500;
+}
+
+/* A snap to the grid moves the clip without a guide: the ticks of the Ruler show it already. */
+[data-timelined="snap-guide"][data-source="grid"] {
+  display: none;
+}
+
+[data-timelined="time"] {
+  @apply text-sm tabular-nums;
 }
 
 .chapter button {
@@ -113,38 +183,149 @@ body {
 }
 
 .tall [data-timelined="track"] {
-  height: 96px;
+  @apply h-24;
 }
 
 /* The waveform is behind the label and as large as the region. */
-.region {
-  padding: 0;
-  overflow: hidden;
-}
-
 .region svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  fill: light-dark(#5b7bb5, #8fb0ea);
+  @apply absolute inset-0 h-full w-full fill-blue-400/70 dark:fill-blue-400/50;
 }
 
 .region-label {
-  position: relative;
-  align-self: flex-start;
-  padding: 0.15rem 0.4rem;
-  font-size: 0.75rem;
+  @apply relative self-start pt-0.5 text-xs;
 }
 
-/* As in an editor, where the Timeline scrolls inside its own area and not with the page. */
-.panel {
-  height: 60vh;
-  overflow-y: auto;
+/* The snapping lab: a guide in the color of what it snapped to. */
+.lab [data-timelined="snap-guide"][data-source="markers"] {
+  @apply bg-amber-500;
 }
 
-/* The Item that the keys act on. */
-[data-timelined="item"]:focus-visible {
-  outline: 2px solid light-dark(#111, #fff);
-  outline-offset: -2px;
+.lab [data-timelined="snap-guide"][data-source="playhead"] {
+  @apply bg-red-500;
+}
+
+.lab [data-timelined="snap-guide"][data-source="grid"] {
+  @apply block bg-zinc-400;
+}
+
+.snap-readout {
+  @apply text-sm text-zinc-500 tabular-nums;
+}
+
+/* Keyframes: a diamond, drawn with a clip path, because a rotation of the Item would turn its place too. */
+.keyframes {
+  --tl-header-width: 180px;
+}
+
+.keyframes [data-timelined="track"] {
+  @apply h-9;
+}
+
+.keyframe {
+  @apply h-3.5 w-3.5 rounded-none bg-zinc-400 dark:bg-zinc-500;
+  inset-block: auto;
+  top: 50%;
+  margin-top: -7px;
+  box-shadow: none;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.keyframe[data-selected] {
+  @apply bg-blue-600;
+}
+
+.keyframes [data-timelined="track-header"] {
+  @apply text-xs;
+}
+
+.property-value {
+  @apply ml-auto text-zinc-500 tabular-nums;
+}
+
+/* Styling: two looks for the same Timeline. */
+.theme-cards,
+.theme-studio {
+  --tl-header-width: 200px;
+}
+
+.theme-cards [data-timelined="track"] {
+  @apply h-16;
+}
+
+.theme-cards .task {
+  @apply flex-col items-stretch justify-center gap-1.5 rounded-lg bg-white text-zinc-800 dark:bg-zinc-800 dark:text-zinc-100;
+  inset-block: 8px;
+  text-indent: 0;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    inset 0 0 0 1px light-dark(var(--color-zinc-200), var(--color-zinc-700));
+}
+
+.theme-cards .task[data-selected] {
+  @apply bg-white text-zinc-800 dark:bg-zinc-800 dark:text-zinc-100;
+  box-shadow: inset 0 0 0 2px var(--color-blue-600);
+}
+
+.task-label {
+  @apply truncate px-2.5 text-xs font-medium;
+}
+
+.task-progress {
+  @apply mx-2.5 h-1 rounded-full bg-zinc-200 dark:bg-zinc-700;
+}
+
+.task-progress span {
+  @apply block h-full rounded-full bg-emerald-500;
+}
+
+.avatar {
+  @apply grid size-8 flex-none place-items-center rounded-full bg-blue-100 text-xs font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-200;
+}
+
+.person {
+  @apply flex min-w-0 flex-col pl-1;
+}
+
+.person-name {
+  @apply text-sm text-zinc-900 dark:text-zinc-100;
+}
+
+.person-role {
+  @apply text-xs text-zinc-500;
+}
+
+.theme-studio {
+  @apply border-zinc-800 bg-zinc-950 text-zinc-300;
+}
+
+.theme-studio [data-timelined="ruler"],
+.theme-studio [data-timelined="track"],
+.theme-studio [data-timelined="track-header"] {
+  @apply border-zinc-800 text-zinc-400;
+}
+
+.theme-studio [data-timelined="track"] {
+  @apply h-11;
+}
+
+.theme-studio .task {
+  @apply rounded-sm bg-zinc-800 text-zinc-100;
+  box-shadow: inset 3px 0 0 var(--color-fuchsia-500);
+}
+
+.theme-studio .task[data-selected] {
+  @apply bg-fuchsia-600 text-white;
+  box-shadow: none;
+}
+
+.theme-studio .task-progress {
+  display: none;
+}
+
+.theme-studio .avatar {
+  @apply rounded-md bg-zinc-800 text-zinc-300;
+}
+
+.theme-studio .person-name {
+  @apply text-zinc-200;
 }
