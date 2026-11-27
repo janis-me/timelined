@@ -33,6 +33,9 @@ export type SelectionRange = (context: { from: AnyItem; to: AnyItem; timeline: T
  * on the Tracks from the one of `from` to the one of `to`, with both of them.
  */
 export const defaultSelectionRange: SelectionRange = ({ from, to, timeline }) => {
+  if (from.id === to.id) {
+    return [from.id];
+  }
   const visible = timeline.state.visibleTracks.get();
   const indexOf = (item: AnyItem) => visible.findIndex(visibleTrack => visibleTrack.trackId === item.trackId);
   const [first, last] = [indexOf(from), indexOf(to)].sort((x, y) => x - y) as [number, number];
@@ -108,12 +111,19 @@ export function selectionPlugin({ range = defaultSelectionRange }: { range?: Sel
             selectOnly(anchors, timeline, [target.id]);
             return true;
           }
-          // An anchor that is gone, for example removed, gives way to the target, and the Selection stays.
-          const from = timeline.getItem(anchor.id) ?? target;
+          const from = timeline.getItem(anchor.id);
+          const { ids: current } = timeline.state.selection.get();
+          if (!from) {
+            // An anchor that is gone, for example removed, gives way to the target, and the Selection stays.
+            const added = selectable(timeline, [target.id]);
+            anchors.set(timeline, added.length === 0 ? null : { id: target.id, range: added });
+            timeline.setSelection({ kind: 'item', ids: [...new Set([...current, ...added])] });
+            return true;
+          }
           const before = new Set(anchor.range);
           const ids = rangeOf(timeline, from, target);
           anchors.set(timeline, { id: from.id, range: ids });
-          const kept = timeline.state.selection.get().ids.filter(id => !before.has(id));
+          const kept = current.filter(id => !before.has(id));
           timeline.setSelection({ kind: 'item', ids: [...new Set([...kept, ...ids])] });
           return true;
         },

@@ -108,6 +108,17 @@ describe('a click with Shift', () => {
     expect(selected()).toEqual(['a']);
   });
 
+  it('shrinks back to the anchor also when another Item overlaps it on its Track', () => {
+    const { timeline, click, selected } = setup();
+    timeline.transact(tx => tx.updateItem('a2', { start: 150 }));
+    click('a');
+    click('c', { shift: true });
+
+    click('a', { shift: true });
+
+    expect(selected()).toEqual(['a']);
+  });
+
   it('replaces the range before it also when the end of that range was removed', () => {
     const { timeline, click, selected } = setup();
     click('a');
@@ -168,6 +179,17 @@ describe('a click with Shift', () => {
     click('c', { shift: true });
 
     expect(selected()).toEqual(['c', 'late']);
+  });
+
+  it('keeps the range of an anchor that was removed and adds the Item', () => {
+    const { timeline, click, selected } = setup();
+    click('a');
+    click('c', { shift: true });
+    timeline.transact(tx => tx.removeItem('a'));
+
+    click('late', { shift: true });
+
+    expect(selected()).toEqual(['a2', 'b', 'c', 'late', 'p']);
   });
 
   it('selects only the Item after clearSelection, which drops the anchor', () => {
