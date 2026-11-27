@@ -291,8 +291,9 @@ export function ResizeHandle({ edge, ...divProps }: ResizeHandleProps): ReactNod
     throw new Error('<Timeline.ResizeHandle> must be rendered inside a <Timeline.Item>.');
   }
   const ref = useCallback((element: HTMLDivElement) => dom.resizeHandle(edge, element), [dom, edge]);
-  // Read for the render: the Item options can change with an option or a Plugin.
+  // Read for the render: the Item options can change with an option, a Plugin or the Track of the Item.
   useValue(view.timeline.state.config);
+  useValue(view.timeline.state.tracks);
   // A render can still have an Item that a Transaction removed a moment ago.
   const resizable = view.timeline.getItem(item.id) ? view.timeline.getItemOptions(item.id).resizable : 'none';
   if (item.duration === undefined || (resizable !== 'both' && resizable !== edge)) {

@@ -44,6 +44,20 @@ describe('Timeline.ResizeHandle', () => {
     expect(handles(container)).toEqual([]);
   });
 
+  it('goes when the options of its Track keep Items from being resized', async () => {
+    const timeline = createTimeline({
+      defaultTracks: [{ id: 't' }],
+      defaultItems: [{ id: 'a', trackId: 't', start: 0, duration: 1000 }],
+    });
+    const container = await render(<Clips items={[]} timeline={timeline} />);
+
+    await act(() => {
+      timeline.transact(tx => tx.updateTrack('t', { itemOptions: { resizable: 'none' } }));
+    });
+
+    expect(handles(container)).toEqual([]);
+  });
+
   it('is hidden from assistive technology: the resize Command is the way without a pointer', async () => {
     const container = await render(<Clips items={[{ id: 'a', start: 0, duration: 1000 }]} />);
 
