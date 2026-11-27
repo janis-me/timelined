@@ -1,8 +1,43 @@
 import { selectionBindings } from '../bindings';
 import type { Plugin } from '../plugins';
+import type { PointerHandler } from '../pointer';
+import { batch } from '../reactive';
 import type { AnyItem } from '../records';
 import type { TimelineInstance } from '../timeline';
-import { isSelectable } from './shared';
+import { isSelectable, runIfThere } from './shared';
+
+/**
+ * A click on an Item selects it alone, with Mod it toggles it, and with Shift it selects the range from the anchor to
+ * it. It also moves the Focus there. A click on empty space clears the Selection, unless Shift or Mod is held.
+ */
+const selectionPointer: PointerHandler = {
+  click({ target, shift, mod }, { timeline, view }) {
+    if (target.kind === 'empty') {
+      if (!(shift || mod)) {
+        timeline.run({ command: 'clearSelection' }, view);
+      }
+      return true;
+    }
+    if (target.kind !== 'item' && target.kind !== 'itemEdge') {
+      return false;
+    }
+    const { id } = target;
+    // The Item can be gone by now, for example when its element is still on the page for a moment.
+    if (timeline.getItem(id)) {
+      batch(() => {
+        runIfThere(timeline, view, { command: 'focus', args: { id } });
+        if (shift) {
+          timeline.run({ command: 'selectRange', args: { to: id } }, view);
+        } else if (mod) {
+          timeline.run({ command: 'toggleSelection' }, view);
+        } else {
+          timeline.run({ command: 'select', args: { ids: [id] } }, view);
+        }
+      });
+    }
+    return true;
+  },
+};
 
 /** The Item that the next range starts from, and the range that last went from it. */
 interface Anchor {
@@ -130,5 +165,6 @@ export function selectionPlugin({ range = defaultSelectionRange }: { range?: Sel
       },
     },
     bindings: selectionBindings,
+    pointerHandlers: [selectionPointer],
   };
 }

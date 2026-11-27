@@ -1,6 +1,30 @@
 import { playbackBindings } from '../bindings';
 import { checkFinite } from '../check';
 import type { Plugin } from '../plugins';
+import type { PointerHandler } from '../pointer';
+
+/** A click on the Ruler moves the Clock there, and a drag on it moves the Clock with the pointer. */
+const rulerPointer: PointerHandler = {
+  click({ target, time }, { timeline, view }) {
+    if (target.kind !== 'ruler') {
+      return false;
+    }
+    timeline.run({ command: 'seek', args: { time } }, view);
+    return true;
+  },
+  drag({ target, time }, { timeline, view }) {
+    if (target.kind !== 'ruler' || !timeline.run({ command: 'seek', args: { time } }, view)) {
+      return null;
+    }
+    return {
+      move: at => {
+        timeline.run({ command: 'seek', args: { time: at.time } }, view);
+      },
+      end: () => undefined,
+      cancel: () => undefined,
+    };
+  },
+};
 
 /** Playing, pausing and seeking the Clock, with the keys for it. */
 export function playbackPlugin(): Plugin {
@@ -20,5 +44,6 @@ export function playbackPlugin(): Plugin {
       },
     },
     bindings: playbackBindings,
+    pointerHandlers: [rulerPointer],
   };
 }

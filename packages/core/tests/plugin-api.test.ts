@@ -149,7 +149,7 @@ describe('commitChange', () => {
 });
 
 describe('a Plugin in the place of a default one', () => {
-  it('has the same power through the public API, so a click selects with its own select Command', () => {
+  it('has the same power through the public API, so its click handler selects with its own select Command', () => {
     const selected: string[][] = [];
     const selection: Plugin = {
       name: 'selection',
@@ -161,6 +161,13 @@ describe('a Plugin in the place of a default one', () => {
           },
         },
       },
+      pointerHandlers: [
+        {
+          click: ({ target }, context) =>
+            target.kind === 'item' &&
+            context.timeline.run({ command: 'select', args: { ids: [target.id] } }, context.view),
+        },
+      ],
     };
     const timeline = setup({
       plugins: defaults => defaults.map(plugin => (plugin.name === 'selection' ? selection : plugin)),

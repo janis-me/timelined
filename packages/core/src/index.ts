@@ -25,6 +25,14 @@ export type { OrderKey } from './order';
 export { orderBetween, orderKey } from './order';
 export { overwrite } from './overwrite';
 export type { ListOption, Plugin, TimelineConfig } from './plugins';
+export type {
+  DragSession,
+  PointerClick,
+  PointerContext,
+  PointerDown,
+  PointerHandler,
+  PointerMove,
+} from './pointer';
 export type { Readable } from './reactive';
 export type {
   AnyItem,

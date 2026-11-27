@@ -2,9 +2,89 @@ import { editingBindings } from '../bindings';
 import { checkFinite, checkInteger } from '../check';
 import { constrained, defaultConstraints } from '../constraints';
 import type { Plugin } from '../plugins';
+import type { PointerHandler } from '../pointer';
 import { batch } from '../reactive';
-import type { AnyItem } from '../records';
-import { cancel, canTake, formatTime, keyStepFrom, selectedItems } from './shared';
+import type { AnyItem, GestureChange } from '../records';
+import { snapped } from '../snapping';
+import { cancel, canTake, formatTime, keyStepFrom, runIfThere, selectedItems } from './shared';
+
+/**
+ * A drag on an Item moves the selected Items, and one on an edge resizes them at that edge, as a Gesture that commits
+ * when the drag ends. The Item is selected first, unless it is selected already. An edge of a Point has nothing to
+ * resize. The drag snaps as the View says, to the snap sources of the Timeline.
+ */
+const editingPointer: PointerHandler = {
+  drag({ target, time, trackIndex }, { timeline, view, snap }) {
+    if (target.kind !== 'item' && target.kind !== 'itemEdge') {
+      return null;
+    }
+    const item = timeline.getItem(target.id);
+    if (!item || (target.kind === 'itemEdge' && item.duration === undefined)) {
+      // A drag that does not start must not leave a Gesture from before it, which nothing would end.
+      timeline.setGesture(null);
+      return null;
+    }
+    const { id } = target;
+    batch(() => {
+      runIfThere(timeline, view, { command: 'focus', args: { id } });
+      if (!timeline.state.selection.get().ids.includes(id)) {
+        timeline.run({ command: 'select', args: { ids: [id] } }, view);
+      }
+      // A rejected start keeps the last Gesture, which must not be one from before this drag.
+      timeline.setGesture(null);
+      timeline.setGesture(
+        target.kind === 'item'
+          ? { kind: 'move', delta: 0, trackDelta: 0 }
+          : { kind: 'resize', edge: target.edge, delta: 0 },
+      );
+    });
+    // Without a Gesture, because a Constraint rejected it, the press stays a click.
+    if (!timeline.state.gesture.get()) {
+      return null;
+    }
+    // The start is kept as a time, so a pan or a zoom during the drag does not move the grab.
+    let trackDelta = 0;
+    return {
+      move(at) {
+        const current = timeline.state.gesture.get();
+        // The Gesture can be over before the pointer is released: the cancel Command ends it.
+        if (!current) {
+          return false;
+        }
+        const delta = Math.round(at.time - time);
+        let change: GestureChange;
+        if (target.kind === 'itemEdge') {
+          change = { kind: 'resize', edge: target.edge, delta };
+        } else {
+          if (at.trackIndex !== null && trackIndex !== null) {
+            trackDelta = at.trackIndex - trackIndex;
+          }
+          change = { kind: 'move', delta, trackDelta };
+        }
+        const all = timeline.state.items.get();
+        const items = current.ids.flatMap(moving => all.get(moving) ?? []);
+        const reach = snap.reach(at.mod);
+        const result =
+          reach === null
+            ? { change, snap: null }
+            : snapped(timeline.state.config.get().snapSources, change, reach, { timeline, view, items });
+        batch(() => {
+          timeline.setGesture(result.change);
+          // The snap time counts only when the Constraints left it in reach.
+          const reached = timeline.state.gesture.get()?.delta === result.change.delta;
+          snap.show(reached ? result.snap : null);
+        });
+        return true;
+      },
+      end() {
+        timeline.commitGesture({ source: 'user', command: target.kind === 'item' ? 'move' : 'resize' });
+      },
+      cancel() {
+        timeline.setGesture(null);
+      },
+    };
+  },
+};
 
 /** Moving, resizing, splitting and removing the selected Items, with the keys and the Constraints for it. */
 export function editingPlugin(): Plugin {
@@ -108,6 +188,7 @@ export function editingPlugin(): Plugin {
       cancel,
     },
     bindings: editingBindings,
+    pointerHandlers: [editingPointer],
     constraints: defaultConstraints,
   };
 }

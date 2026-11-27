@@ -3,6 +3,7 @@ import type { CommandDefs } from './commands';
 import type { Constraint } from './constraints';
 import { TimelinedError } from './errors';
 import type { ItemTypeDef, PartialItemOptions } from './item-options';
+import type { PointerHandler } from './pointer';
 import type { AnyItem } from './records';
 import type { SnapSource } from './snapping';
 import type { BeforeCommitHook, TimelineInstance } from './timeline';
@@ -17,6 +18,8 @@ export interface Plugin<TItem extends AnyItem = AnyItem> {
   name: string;
   commands?: Partial<CommandDefs<TItem>>;
   bindings?: readonly Binding[];
+  /** Take presses of a pointer. Those of a later Plugin get a press first. */
+  pointerHandlers?: readonly PointerHandler<TItem>[];
   /** Merged with the others by `key`: a Constraint with the key of an earlier one replaces it in place. */
   constraints?: readonly Constraint<TItem>[];
   /** Merged with the others by `key`, as Constraints are. */
@@ -41,6 +44,8 @@ export interface TimelineConfig<TItem extends AnyItem = AnyItem> {
   plugins: readonly Plugin<TItem>[];
   commands: Partial<CommandDefs<TItem>>;
   bindings: readonly Binding[];
+  /** In list order: the View asks them from the last. */
+  pointerHandlers: readonly PointerHandler<TItem>[];
   constraints: readonly Constraint<TItem>[];
   snapSources: readonly SnapSource<TItem>[];
   itemTypes: Readonly<Record<string, ItemTypeDef<TItem>>>;
@@ -159,6 +164,7 @@ export function resolveConfig<TItem extends AnyItem>(
       options.bindings,
       plugins.flatMap(plugin => plugin.bindings ?? []),
     ),
+    pointerHandlers: plugins.flatMap(plugin => plugin.pointerHandlers ?? []),
     constraints: fromOption(options.constraints, byKey(plugins.map(plugin => plugin.constraints))),
     snapSources: fromOption(options.snapSources, byKey(plugins.map(plugin => plugin.snapSources))),
     itemTypes,
