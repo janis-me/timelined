@@ -94,11 +94,15 @@ export function editingPlugin(): Plugin {
             const { removable: canRemove, selectable } = timeline.getItemOptions(item.id);
             return canRemove && selectable;
           });
+          if (removable.length === 0) {
+            return false;
+          }
           timeline.transact(tx => {
             for (const { id } of removable) {
               tx.removeItem(id);
             }
           });
+          return true;
         },
       },
       cancel,

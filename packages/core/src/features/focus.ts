@@ -22,18 +22,21 @@ export function focusPlugin(): Plugin {
             focused ? timeline.getItem(focused.id) : undefined,
             direction,
           );
-          if (next) {
-            batch(() => {
-              timeline.setFocus(next.id);
-              // The Selection changes only with the selection Plugin, which has these Commands. With the View of the
-              // key, which a Command of the app may need.
-              if (extend && 'selectRange' in timeline.commands) {
-                timeline.run({ command: 'selectRange', args: { to: next.id } }, view);
-              } else if (select && !extend && 'select' in timeline.commands) {
-                timeline.run({ command: 'select', args: { ids: [next.id] } }, view);
-              }
-            });
+          // At the end of a Track the Focus stays, and the key goes to the page.
+          if (!next || next.id === focused?.id) {
+            return false;
           }
+          batch(() => {
+            timeline.setFocus(next.id);
+            // The Selection changes only with the selection Plugin, which has these Commands. With the View of the
+            // key, which a Command of the app may need.
+            if (extend && 'selectRange' in timeline.commands) {
+              timeline.run({ command: 'selectRange', args: { to: next.id } }, view);
+            } else if (select && !extend && 'select' in timeline.commands) {
+              timeline.run({ command: 'select', args: { ids: [next.id] } }, view);
+            }
+          });
+          return true;
         },
       },
     },

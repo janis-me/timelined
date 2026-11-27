@@ -128,6 +128,20 @@ describe('focusNext', () => {
     expect(focusedId(timeline)).toBe('outro');
   });
 
+  it('does not take the key when the Focus cannot move, so it goes to the page', () => {
+    const timeline = timelineWithTracks();
+    timeline.commands.focus({ id: 'outro' });
+
+    expect(timeline.commands.focusNext({ direction: 'next' })).toBe(false);
+  });
+
+  it('takes the key when the Focus moves', () => {
+    const timeline = timelineWithTracks();
+    timeline.commands.focus({ id: 'intro' });
+
+    expect(timeline.commands.focusNext({ direction: 'next' })).toBe(true);
+  });
+
   it('goes down to the Item that is at the same time in the next Track that has Items', () => {
     const timeline = timelineWithTracks();
     timeline.commands.focus({ id: 'intro' });
