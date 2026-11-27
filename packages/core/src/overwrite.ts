@@ -60,7 +60,8 @@ function overwriteCovered<TItem extends AnyItem>(
   const ids = new Set(edited.map(item => item.id));
   for (const { id } of edited) {
     const cutter = tx.getItem(id);
-    if (cutter?.duration === undefined) {
+    // A Span of no duration covers no time, so it cuts nothing.
+    if (!cutter?.duration) {
       continue;
     }
     const start = cutter.start;
@@ -68,7 +69,7 @@ function overwriteCovered<TItem extends AnyItem>(
     // Edges that only touch are no overlap. Items of the same edit keep their overlaps with each other.
     const covered = tx
       .queryRange(cutter.trackId, start, end)
-      .filter(other => !ids.has(other.id) && other.duration !== undefined && other.start < end && endOf(other) > start);
+      .filter(other => !ids.has(other.id) && Boolean(other.duration) && other.start < end && endOf(other) > start);
     for (const other of covered) {
       // The options are known for Items that are committed. A part that this Transaction added stays as it is.
       if (timeline.getItem(other.id)) {

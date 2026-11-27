@@ -377,8 +377,9 @@ export function createDraft<TItem extends AnyItem>(
         const [left, right] = context.splitParts(item, at);
         checkItem({ ...item, ...left });
         checkItem(right);
-        items.update(id, left);
+        // The add first: it throws for a taken id, and then the Item is not shortened.
         items.add(right);
+        items.update(id, left);
         return right.id;
       },
     },

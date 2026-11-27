@@ -96,7 +96,8 @@ export function createWriter(view: View, registry: Registry): Writer {
       previewList = { from: previews, list: [...previews.values()] };
     }
     const item = previews.get(id) ?? timeline.getItem(id);
-    if (item?.duration === undefined) {
+    // A Span of no duration covers no time, as a Point does.
+    if (!item?.duration) {
       return false;
     }
     const { start, trackId } = item;
@@ -105,6 +106,7 @@ export function createWriter(view: View, registry: Registry): Writer {
       other.id !== id &&
       other.trackId === trackId &&
       other.duration !== undefined &&
+      other.duration > 0 &&
       other.start < end &&
       other.start + other.duration > start;
     const removed = timeline.state.previewRemoved.get();

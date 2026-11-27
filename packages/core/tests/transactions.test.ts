@@ -99,6 +99,16 @@ describe('tx.splitItem', () => {
     expect(right).toBe('a-right');
   });
 
+  it('leaves the Item as it was when the id of the right part is taken', () => {
+    const timeline = createTimeline<AnyItem>({ defaultItems: [a], createId: () => 'a' });
+
+    timeline.transact(tx => {
+      expect(() => tx.splitItem('a', 400)).toThrow();
+    });
+
+    expect(timeline.getItem('a')).toEqual(a);
+  });
+
   it('cuts nothing and returns null for a time that is not inside the Item', () => {
     const { timeline, transactions } = timelineWithTwoItems();
     let right: string | null = 'unset';

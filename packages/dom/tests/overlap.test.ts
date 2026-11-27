@@ -35,6 +35,14 @@ describe('data-overlap on an Item', () => {
     expect(a.hasAttribute('data-overlap')).toBe(false);
   });
 
+  it('is not on a Span of no duration inside another Item, nor on that Item', () => {
+    const { timeline, a, b } = mountRegistered();
+
+    timeline.transact(tx => tx.updateItem('b', { start: 500, duration: 0 }));
+
+    expect([a.hasAttribute('data-overlap'), b.hasAttribute('data-overlap')]).toEqual([false, false]);
+  });
+
   it('goes once they no longer overlap', () => {
     const { timeline, a } = mountRegistered();
     timeline.transact(tx => tx.updateItem('b', { start: 500 }));

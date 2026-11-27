@@ -35,6 +35,17 @@ describe('the overwrite hook', () => {
     ]);
   });
 
+  it('cuts nothing for an Item of no duration inside another', () => {
+    const { timeline, spans } = setup();
+
+    timeline.transact(tx => tx.updateItem('short', { start: 500, duration: 0 }));
+
+    expect(spans()).toEqual([
+      ['long', 0, 1000],
+      ['short', 500, 0],
+    ]);
+  });
+
   it('trims the end of an Item that the edited one covers from its start on', () => {
     const { timeline, spans } = setup();
 
