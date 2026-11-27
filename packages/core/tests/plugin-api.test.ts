@@ -217,13 +217,14 @@ describe('focusNext with a select Command of the app', () => {
 
 describe('selectionPlugin', () => {
   it('selects the range that its range function gives', () => {
-    const selection = selectionPlugin({ range: ({ to }) => [to.id] });
+    const selection = selectionPlugin({ range: ({ from, to }) => [`${from.id}-${to.id}`, to.id] });
     const timeline = setup({
       plugins: defaults => defaults.map(plugin => (plugin.name === 'selection' ? selection : plugin)),
     });
+    timeline.commands.select({ ids: ['a'] });
 
     timeline.commands.selectRange({ to: 'b' });
 
-    expect(timeline.state.selection.get().ids).toEqual(['b']);
+    expect(timeline.state.selection.get().ids).toEqual(['a-b', 'b']);
   });
 });
