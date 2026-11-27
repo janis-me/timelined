@@ -356,11 +356,13 @@ describe('the Preview', () => {
 
     timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 1 });
 
-    expect([...timeline.state.previews.get()]).toEqual([['a', { id: 'a', trackId: 't2', start: 150, duration: 100 }]]);
+    expect([...(timeline.state.preview.get()?.items ?? [])]).toEqual([
+      ['a', { id: 'a', trackId: 't2', start: 150, duration: 100 }],
+    ]);
   });
 
-  it('is empty without a Gesture', () => {
-    expect(setup().timeline.state.previews.get().size).toBe(0);
+  it('is null without a Gesture', () => {
+    expect(setup().timeline.state.preview.get()).toBeNull();
   });
 });
 

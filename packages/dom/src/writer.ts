@@ -1,7 +1,9 @@
-import type { AnyItem, Readable, View } from '@timelined/core';
+import type { AnyItem, Preview, Readable, View } from '@timelined/core';
 import type { Cleanup } from './cleanup';
 import { writeWhilePlaying } from './playing';
 import type { Registry } from './registry';
+
+const EMPTY_PREVIEW: Preview = { items: new Map(), removed: new Set() };
 
 function setAttribute(element: HTMLElement, name: string, value: string | null): void {
   if (element.getAttribute(name) === value) {
@@ -77,23 +79,24 @@ export function createWriter(view: View, registry: Registry): Writer {
     setAttribute(element, 'data-focused', focusedId === id ? '' : null);
     setAttribute(element, 'data-dragging', timeline.state.gesture.get()?.ids.includes(id) ? '' : null);
     // An Item that the Preview removes keeps its element only while it has the Focus. The app can hide it.
-    setAttribute(element, 'data-removed', timeline.state.previewRemoved.get().has(id) ? '' : null);
+    setAttribute(element, 'data-removed', timeline.state.preview.get()?.removed.has(id) ? '' : null);
     // One Item element is a stop of the Tab key: the one with the Focus, or else the first that registered.
     const tabStop = focusedId === undefined ? registry.items.keys().next().value === id : focusedId === id;
     setAttribute(element, 'tabindex', tabStop ? '0' : '-1');
   }
 
   // The Previews as a list, made once for all the Items of a pass.
-  let previewList: { from: ReadonlyMap<string, AnyItem>; list: AnyItem[] } | null = null;
+  let previewList: { from: Preview | null; list: AnyItem[] } | null = null;
 
   /**
    * Whether a Span overlaps another Span on its Track, where the Gesture shows them: the Items of the Preview as it has
    * them, without the ones it removes, and the others where they are. Edges that only touch are no overlap.
    */
   function overlaps(id: string): boolean {
-    const previews = timeline.state.previews.get();
-    if (previewList?.from !== previews) {
-      previewList = { from: previews, list: [...previews.values()] };
+    const preview = timeline.state.preview.get();
+    const { items: previews, removed } = preview ?? EMPTY_PREVIEW;
+    if (previewList?.from !== preview) {
+      previewList = { from: preview, list: [...previews.values()] };
     }
     const item = previews.get(id) ?? timeline.getItem(id);
     // A Span of no duration covers no time, as a Point does.
@@ -109,7 +112,6 @@ export function createWriter(view: View, registry: Registry): Writer {
       other.duration > 0 &&
       other.start < end &&
       other.start + other.duration > start;
-    const removed = timeline.state.previewRemoved.get();
     return (
       timeline
         .queryRange(trackId, start, end)
@@ -124,7 +126,7 @@ export function createWriter(view: View, registry: Registry): Writer {
 
   function writeGeometry(id: string, element: HTMLElement): void {
     // An Item that only the Preview has, such as a part that a hook adds, is placed too.
-    const item = timeline.getItem(id) ?? timeline.state.previews.get().get(id);
+    const item = timeline.getItem(id) ?? timeline.state.preview.get()?.items.get(id);
     if (item) {
       const { x, width } = view.geometry(item);
       setStyle(element, 'transform', `translateX(${x}px)`);
@@ -171,10 +173,10 @@ export function createWriter(view: View, registry: Registry): Writer {
     if (tracks.size === 0) {
       return;
     }
-    const previews = timeline.state.previews.get();
+    const previews = timeline.state.preview.get()?.items;
     for (const [id, { element }] of registry.items) {
       const item = timeline.getItem(id);
-      const shown = previews.get(id) ?? item;
+      const shown = previews?.get(id) ?? item;
       if (ids.has(id) || (item && tracks.has(item.trackId)) || (shown && tracks.has(shown.trackId))) {
         writeOverlap(id, element);
       }
@@ -256,14 +258,18 @@ export function createWriter(view: View, registry: Registry): Writer {
         withPrevious(timeline.state.gesture, (next, previous) =>
           forIds(writeState, [...(next?.ids ?? []), ...(previous?.ids ?? [])]),
         ),
-        withPrevious(timeline.state.previewRemoved, (next, previous) => {
-          forIds(writeState, [...next, ...previous]);
-          writeOverlapOn([...next, ...previous].map(id => timeline.getItem(id)));
-        }),
-        withPrevious(timeline.state.previews, (next, previous) => {
-          const ids = [...next.keys(), ...previous.keys()];
+        withPrevious(timeline.state.preview, (next, previous) => {
+          const { items: nextItems, removed: nextRemoved } = next ?? EMPTY_PREVIEW;
+          const { items: previousItems, removed: previousRemoved } = previous ?? EMPTY_PREVIEW;
+          const removed = [...nextRemoved, ...previousRemoved];
+          forIds(writeState, removed);
+          const ids = [...nextItems.keys(), ...previousItems.keys()];
           forIds(writeGeometry, ids);
-          writeOverlapOn([...next.values(), ...previous.values(), ...ids.map(id => timeline.getItem(id))]);
+          writeOverlapOn([
+            ...nextItems.values(),
+            ...previousItems.values(),
+            ...[...ids, ...removed].map(id => timeline.getItem(id)),
+          ]);
         }),
         view.state.layout.subscribe(forItems(writeGeometry)),
         view.state.layout.subscribe(writeTicks),

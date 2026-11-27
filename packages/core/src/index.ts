@@ -45,6 +45,7 @@ export { frames, milliseconds } from './time-model';
 export type {
   BeforeCommitContext,
   BeforeCommitHook,
+  Preview,
   TimelineEvents,
   TimelineInstance,
   TimelineOptions,

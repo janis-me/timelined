@@ -217,7 +217,7 @@ describe('an Item that cannot change its Track', () => {
 
     timeline.setGesture({ kind: 'move', delta: 0, trackDelta: 1 });
 
-    expect(timeline.state.previews.get().get('a')?.trackId).toBe('inner');
+    expect(timeline.state.preview.get()?.items.get('a')?.trackId).toBe('inner');
   });
 });
 

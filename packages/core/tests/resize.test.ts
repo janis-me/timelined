@@ -185,7 +185,7 @@ describe('a resize Gesture', () => {
 
     timeline.setGesture({ kind: 'resize', edge: 'start', delta: -40 });
 
-    expect(timeline.state.previews.get().get('a')).toEqual({ id: 'a', trackId: 't1', start: 60, duration: 140 });
+    expect(timeline.state.preview.get()?.items.get('a')).toEqual({ id: 'a', trackId: 't1', start: 60, duration: 140 });
   });
 
   it('is narrowed by the Constraints', () => {

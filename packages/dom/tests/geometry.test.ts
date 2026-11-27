@@ -137,7 +137,7 @@ describe('the element of an Item during a Gesture', () => {
     timeline.use({ name: 'cut', beforeCommit: tx => void tx.splitItem('a', 400) });
     timeline.commands.select({ ids: ['b'] });
     timeline.setGesture({ kind: 'move', delta: 100, trackDelta: 0 });
-    const [added = ''] = [...timeline.state.previews.get().keys()].filter(id => !timeline.getItem(id));
+    const [added = ''] = [...(timeline.state.preview.get()?.items.keys() ?? [])].filter(id => !timeline.getItem(id));
     const part = document.createElement('div');
     content.append(part);
 

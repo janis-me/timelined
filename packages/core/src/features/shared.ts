@@ -40,7 +40,7 @@ export function grabbedItem(timeline: TimelineInstance, current: Gesture, previe
   const id = current.ids.find(other => other === focused) ?? current.ids[0];
   return id === undefined
     ? undefined
-    : ((preview ? timeline.state.previews.get().get(id) : undefined) ?? timeline.getItem(id));
+    : ((preview ? timeline.state.preview.get()?.items.get(id) : undefined) ?? timeline.getItem(id));
 }
 
 /** The time of the grabbed part of an Item: its end for a resize of the end, else its start. */

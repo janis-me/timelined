@@ -521,11 +521,11 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
             }
             // The Items of a Gesture are in the lane of their Preview, also when that is outside the window, and the
             // ones that its commit would remove are not, except the one with the Focus, which must keep its element.
-            const previews = timeline.state.previews.get();
-            const removed = timeline.state.previewRemoved.get();
-            if (previews.size > 0 || removed.size > 0) {
+            const preview = timeline.state.preview.get();
+            if (preview) {
+              const { items: previews, removed } = preview;
               // The Previews themselves, so the order is the order on screen during the Gesture.
-              const here = [...previews.values()].filter(preview => preview.trackId === trackId);
+              const here = [...previews.values()].filter(shown => shown.trackId === trackId);
               listed = [
                 ...listed.filter(item => !previews.has(item.id) && !(removed.has(item.id) && item !== focused)),
                 ...here,
@@ -548,7 +548,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     timeToLayoutPx,
     // Each edge is rounded on its own and the width is the difference, so Items that touch in time share an edge.
     geometry(item) {
-      const { start, duration } = timeline.state.previews.get().get(item.id) ?? item;
+      const { start, duration } = timeline.state.preview.get()?.items.get(item.id) ?? item;
       const x = timeToLayoutPx(start);
       return { x, width: duration === undefined ? 0 : timeToLayoutPx(start + duration) - x };
     },

@@ -9,9 +9,9 @@ export interface Reported<TValue> {
 /**
  * Keeps the value that was reported to the owner of a controlled value, so that a change right after it builds on it.
  * It is kept until the owner passes a value again, and at most until the code that made the change is done:
- * an owner that has not answered by then has rejected the change.
+ * an owner that has not answered by then has rejected the change. `onExpire` runs then.
  */
-export function createReported<TValue>(): Reported<TValue> {
+export function createReported<TValue>(onExpire?: () => void): Reported<TValue> {
   let reported: TValue | null = null;
   const clear = (): void => {
     reported = null;
@@ -20,7 +20,13 @@ export function createReported<TValue>(): Reported<TValue> {
     get: () => reported,
     set(value) {
       reported = value;
-      void Promise.resolve().then(clear);
+      void Promise.resolve().then(() => {
+        // Only the value of this call: a later one is kept until its own code is done.
+        if (reported === value) {
+          clear();
+          onExpire?.();
+        }
+      });
     },
     clear,
   };
