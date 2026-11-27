@@ -77,6 +77,14 @@ describe('the bounds of time', () => {
     expect(timeline.getItem('a')?.start).toBe(-400);
   });
 
+  it('take an infinity of either sign as no bound', () => {
+    const timeline = setup(withBounds({ start: Number.POSITIVE_INFINITY, end: Number.NEGATIVE_INFINITY }));
+
+    timeline.commands.move({ delta: -500 });
+
+    expect(timeline.getItem('a')?.start).toBe(-400);
+  });
+
   it('keep the moving edge of an Item that is outside already from going past the other bound', () => {
     const timeline = setup({ defaultItems: [{ id: 'a', start: -50, duration: 100 }] });
 

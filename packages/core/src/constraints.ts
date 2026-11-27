@@ -125,12 +125,15 @@ export function durationConstraint({
  * for the Commands and the Gestures that move and resize; a Transaction of code can still write any time.
  */
 export function boundsConstraint({
-  start = 0,
-  end = Number.POSITIVE_INFINITY,
+  start: startOption = 0,
+  end: endOption = Number.POSITIVE_INFINITY,
 }: {
   start?: number;
   end?: number;
 } = {}): Constraint {
+  // An infinity of either sign is no bound on its side.
+  const start = startOption === Number.POSITIVE_INFINITY ? Number.NEGATIVE_INFINITY : startOption;
+  const end = endOption === Number.NEGATIVE_INFINITY ? Number.POSITIVE_INFINITY : endOption;
   checkLimit('The start of boundsConstraint', start);
   checkLimit('The end of boundsConstraint', end);
   checkAtMost('The start of boundsConstraint', start, 'its end', end);
