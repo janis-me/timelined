@@ -1,4 +1,4 @@
-import { createTimeline, createView, type Plugin, type TimelineInstance } from '@timelined/core';
+import { type AnyItem, createTimeline, createView, type Plugin, type TimelineInstance } from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
 
 declare module '@timelined/core' {
@@ -282,9 +282,50 @@ describe('the setups while a Timeline is mounted', () => {
 
     expect(setup).toHaveBeenCalledOnce();
   });
+
+  it('do not run for a Plugin that an earlier setup took out', () => {
+    const later = vi.fn();
+    const b: Plugin = { name: 'b', setup: later };
+    const a: Plugin = { name: 'a', setup: own => own.setOptions({ plugins: [a] }) };
+    const timeline = createTimeline({ plugins: [a, b] });
+
+    timeline.mount();
+
+    expect(later).not.toHaveBeenCalled();
+  });
+
+  it('see the Items that the same setOptions gives', () => {
+    const timeline = createTimeline<AnyItem>({ items: [] });
+    timeline.mount();
+    const focus: Plugin = { name: 'focus-first', setup: own => own.setFocus('a') };
+
+    timeline.setOptions({ items: [{ id: 'a', start: 0, duration: 10 }], plugins: defaults => [...defaults, focus] });
+
+    expect(timeline.state.focus.get()?.id).toBe('a');
+  });
 });
 
 describe('the beforeCommit hook of a Plugin', () => {
+  it('runs from the next round on when a hook adds it during a Transaction', () => {
+    const added = vi.fn();
+    const timeline = createTimeline<AnyItem>({ defaultItems: [{ id: 'a', start: 0, duration: 10 }] });
+    let once = false;
+    timeline.use({
+      name: 'adder',
+      beforeCommit: tx => {
+        if (!once) {
+          once = true;
+          timeline.use({ name: 'added', beforeCommit: added });
+          tx.updateItem('a', { label: 'changed' });
+        }
+      },
+    });
+
+    timeline.transact(tx => tx.updateItem('a', { start: 5 }));
+
+    expect(added).toHaveBeenCalled();
+  });
+
   it('still runs in a round after another hook changed the config', () => {
     const beforeCommit = vi.fn();
     const timeline = createTimeline({ defaultItems: [{ id: 'a', start: 0, duration: 10 }] });

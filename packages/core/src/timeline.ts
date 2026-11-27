@@ -701,8 +701,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     about: Pick<Transaction<TItem>, 'source' | 'command' | 'meta'>,
     preview: boolean,
   ): void {
-    const list = config.get().hooks;
-    if (list.length === 0) {
+    if (config.get().hooks.length === 0) {
       return;
     }
     const context: BeforeCommitContext<TItem> = { ...about, edit: current.writer.diff(), preview, timeline };
@@ -714,7 +713,8 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         );
       }
       current.startRound();
-      for (const hook of list) {
+      // Read for each round, so a hook that a Plugin added during the Transaction runs from the next round on.
+      for (const hook of config.get().hooks) {
         // A hook that an earlier one removed does not run any more.
         if (config.get().hooks.includes(hook)) {
           hook(current.writer, context);
@@ -877,7 +877,8 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       }
     }
     for (const plugin of current) {
-      if (!mounted.has(plugin)) {
+      // A setup before this one can unmount the Timeline or take this Plugin out.
+      if (mounted && !mounted.has(plugin) && config.get().plugins.includes(plugin)) {
         // Marked before the setup runs, so a setup that changes the Plugins does not run again.
         mounted.set(plugin, undefined);
         callSafely(() => {
@@ -995,9 +996,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         setConfigInputs({ ...configInputs.get(), options: merged });
       }
       options = merged;
-      if (changesConfig) {
-        syncSetups();
-      }
       // Passing records, changed or not, is the answer of the owner to what it was told.
       if ('items' in next) {
         reportedItems.clear();
@@ -1017,6 +1015,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
           tracks.set(byId(options.tracks));
         }
       });
+      // After the records, so the setups of new Plugins see the Items and Tracks of the same call.
+      if (changesConfig) {
+        syncSetups();
+      }
     },
     on: emitter.on,
     queryRange(trackId, start, end) {
