@@ -237,6 +237,35 @@ describe('the Selection that an undo restores', () => {
 });
 
 describe('the grouping of the history Plugin', () => {
+  it('restores the Selection before the first change of a group on undo, and after the last on redo', () => {
+    const { plugin, timeline } = setup(
+      {},
+      {
+        defaultItems: [
+          { id: 'a', start: 0, duration: 100 },
+          { id: 'b', start: 500 },
+        ],
+      },
+    );
+    const edit = (start: number, ids: string[]) =>
+      timeline.transact(
+        tx => {
+          tx.updateItem('a', { start });
+          tx.setSelection({ kind: 'item', ids });
+        },
+        { source: 'user', command: 'nudge' },
+      );
+    edit(10, ['b']);
+    edit(20, ['a', 'b']);
+    const selected = () => timeline.state.selection.get().ids;
+
+    plugin.undo();
+    const afterUndo = selected();
+    plugin.redo();
+
+    expect([afterUndo, selected()]).toEqual([['a'], ['a', 'b']]);
+  });
+
   it('makes one step of changes of the same Command of the user within 500 ms', () => {
     const { plugin, timeline, start } = setup();
     const view = createView(timeline);
