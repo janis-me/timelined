@@ -76,7 +76,37 @@ const constraints = (defaults: readonly Constraint[]): Constraint[] => [
 /** Made once for the page: a new Plugin object would be a new history, with an empty stack. */
 const undo = history();
 
-const plugins = (defaults: readonly Plugin[]): Plugin[] => [...defaults, undo];
+type Tool = 'select' | 'razor';
+
+/** The tool of the page. The razor reads it when a press comes, so the page only has to keep it current. */
+const tool: { current: Tool } = { current: 'select' };
+
+/**
+ * The razor tool of the app, as a Plugin of its own: a click on a clip cuts it at the frame under the pointer, through
+ * the split Command and so through the Constraints, which round it to a frame, and a drag on a clip does nothing. Listed after the defaults, so it
+ * gets a press before them. With the select tool it takes nothing, and the defaults select and drag as before.
+ */
+const razor: Plugin = {
+  name: 'razor',
+  pointerHandlers: [
+    {
+      click({ target, time }, { timeline }) {
+        if (tool.current !== 'razor' || (target.kind !== 'item' && target.kind !== 'itemEdge')) {
+          return false;
+        }
+        timeline.commands.select({ ids: [target.id] });
+        timeline.commands.split({ at: time });
+        return true;
+      },
+      drag: ({ target }) =>
+        tool.current === 'razor' && (target.kind === 'item' || target.kind === 'itemEdge')
+          ? { move: () => undefined, end: () => undefined, cancel: () => undefined }
+          : null,
+    },
+  ],
+};
+
+const plugins = (defaults: readonly Plugin[]): Plugin[] => [...defaults, undo, razor];
 
 function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap: boolean) => void }): ReactNode {
   const timeline = useTimeline();
@@ -86,6 +116,10 @@ function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap:
   useEffect(() => (overwriting ? timeline.use(overwrite()) : undefined), [timeline, overwriting]);
   const playing = usePlaying();
   const { ids } = useSelection();
+  const [current, setCurrent] = useState<Tool>(tool.current);
+  useEffect(() => {
+    tool.current = current;
+  }, [current]);
 
   const addTitle = (): void => {
     const id = crypto.randomUUID();
@@ -124,6 +158,12 @@ function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap:
         <input type="checkbox" checked={overwriting} onChange={event => setOverwriting(event.target.checked)} />
         Overwrite
       </label>
+      {(['select', 'razor'] as const).map(name => (
+        <label key={name}>
+          <input type="radio" name="tool" checked={current === name} onChange={() => setCurrent(name)} />
+          {name === 'select' ? 'Select' : 'Razor'}
+        </label>
+      ))}
     </div>
   );
 }
@@ -152,6 +192,7 @@ export function VideoEditor(): ReactNode {
           'Select a clip, click the Ruler and press S to split.',
           'Turn on Overwrite and drop a clip on another: the covered part is cut.',
           'Undo with Cmd or Ctrl and Z, redo with Shift added.',
+          'Pick Razor and click a clip: it is cut at the frame you clicked, and a drag moves nothing. Pick Select again.',
         ]}
       />
       <Timeline.Provider timeline={timeline}>
