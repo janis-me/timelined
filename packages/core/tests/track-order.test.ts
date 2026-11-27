@@ -71,6 +71,15 @@ describe('the order of Tracks', () => {
     expect(rows(timeline)).toEqual(['a', 'b', 'c']);
   });
 
+  it('gives a default Track without a key one below the key of a later sibling, and keeps it there after an undo', () => {
+    const timeline = createTimeline({ defaultTracks: [{ id: 'a' }, { id: 'b', order: orderBetween() }] });
+    const removed = timeline.transact(tx => tx.removeTrack('a'));
+
+    timeline.apply({ tracks: invertDiff(removed?.tracks ?? { added: {}, updated: {}, removed: {} }) });
+
+    expect(rows(timeline)).toEqual(['a', 'b']);
+  });
+
   it('keeps the order of controlled Tracks without keys as the records have it, and writes no key into them', () => {
     const tracks: AnyTrack[] = [{ id: 'b' }, { id: 'a' }];
     const timeline = createTimeline({ tracks, onTracksChange: () => undefined });

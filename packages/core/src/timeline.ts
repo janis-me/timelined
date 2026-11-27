@@ -18,7 +18,7 @@ import {
   type PartialItemOptions,
   resolveItemOptions,
 } from './item-options';
-import { byOrder, checkTrackOrder, type OrderKey, orderAfter } from './order';
+import { byOrder, checkTrackOrder, type OrderKey, orderAfter, orderBetween } from './order';
 import { configKeys, type ListOption, type Plugin, pluginList, resolveConfig, type TimelineConfig } from './plugins';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
@@ -389,12 +389,25 @@ function toVisibleTracks(tracks: ReadonlyMap<string, AnyTrack>): VisibleTrack[] 
   return visibleTracks;
 }
 
-/** The Tracks, where each one without an order key gets one after the highest key of its siblings so far. */
+/**
+ * The Tracks, where each one without an order key gets one after the highest key of its siblings so far, and below the
+ * key of the next sibling that has one. When that next key is not above, it gets one after every key of its siblings,
+ * so no two siblings share a key.
+ */
 function withOrder(tracks: readonly AnyTrack[]): AnyTrack[] {
   const highest = new Map<string | undefined, OrderKey>();
-  return tracks.map(track => {
+  return tracks.map((track, index) => {
     const last = highest.get(track.parentId);
-    const order = track.order ?? orderAfter([last]);
+    let order = track.order;
+    if (order === undefined) {
+      const next = tracks
+        .slice(index + 1)
+        .find(other => other.parentId === track.parentId && other.order !== undefined);
+      order =
+        next?.order !== undefined && (last === undefined || next.order > last)
+          ? orderBetween(last, next.order)
+          : orderAfter([last, ...tracks.filter(other => other.parentId === track.parentId).map(other => other.order)]);
+    }
     if (last === undefined || order > last) {
       highest.set(track.parentId, order);
     }
