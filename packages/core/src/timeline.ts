@@ -641,7 +641,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   /** Runs code of the app. An error in it must not stop the Timeline. */
   function callSafely(run: () => void): void {
     try {
-      run();
+      outsideCall(run);
     } catch (error) {
       if (options.onError) {
         options.onError(error);
@@ -800,6 +800,21 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   // The Command that runs, for the source and the name of its Transactions.
   let activeCall: { source: TransactionSource; command: string } | null = null;
 
+  /** Runs a listener of the app outside the Command that runs, so its Transactions are not labeled as the Command's. */
+  function outsideCall(run: () => void): void {
+    const call = activeCall;
+    activeCall = null;
+    try {
+      run();
+    } finally {
+      activeCall = call;
+    }
+  }
+
+  function isolated<T>(state: Readable<T>): Readable<T> {
+    return { get: state.get, subscribe: listener => state.subscribe(value => outsideCall(() => listener(value))) };
+  }
+
   const reportedItems = createReported<ReadonlyMap<string, TItem>>();
   const reportedTracks = createReported<ReadonlyMap<string, AnyTrack>>();
 
@@ -878,20 +893,21 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   }
 
   const timeline: TimelineInstance<TItem> = {
+    // Each listener runs outside the Command that runs.
     state: {
-      items,
-      tracks,
-      visibleTracks,
-      selection,
-      focus,
-      gesture,
-      grab,
-      previews,
-      previewRemoved,
-      time,
-      playing,
+      items: isolated(items),
+      tracks: isolated(tracks),
+      visibleTracks: isolated(visibleTracks),
+      selection: isolated(selection),
+      focus: isolated(focus),
+      gesture: isolated(gesture),
+      grab: isolated(grab),
+      previews: isolated(previews),
+      previewRemoved: isolated(previewRemoved),
+      time: isolated(time),
+      playing: isolated(playing),
       // The cast: the same config, read with the loose Item type.
-      config: config as unknown as Readable<TimelineConfig>,
+      config: isolated(config as unknown as Readable<TimelineConfig>),
     },
     isTransacting() {
       return draft !== null;
@@ -955,20 +971,13 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         ...result.transaction,
         selection: { before: selectionBefore, after: selectionAfter },
       };
-      // Outside the Command that runs, so a Transaction of the app in a callback is not labeled as one of its own.
-      const call = activeCall;
-      activeCall = null;
-      try {
-        if (itemsChanged) {
-          callSafely(() => options.onItemsChange?.([...nextItems.values()], transaction));
-        }
-        if (tracksChanged) {
-          callSafely(() => options.onTracksChange?.([...nextTracks.values()], transaction));
-        }
-        emitter.emit('transaction', transaction);
-      } finally {
-        activeCall = call;
+      if (itemsChanged) {
+        callSafely(() => options.onItemsChange?.([...nextItems.values()], transaction));
       }
+      if (tracksChanged) {
+        callSafely(() => options.onTracksChange?.([...nextTracks.values()], transaction));
+      }
+      emitter.emit('transaction', transaction);
       return transaction;
     },
     setOptions(next) {

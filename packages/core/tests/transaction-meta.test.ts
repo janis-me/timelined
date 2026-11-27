@@ -198,6 +198,56 @@ describe('the command of a Transaction', () => {
   });
 });
 
+describe('a Transaction that a listener starts while a Command runs', () => {
+  it('is not one of the Command, from a subscription to the state', () => {
+    const { timeline } = setup({
+      defaultItems: [
+        { id: 'a', start: 0, duration: 100 },
+        { id: 'b', start: 200 },
+      ],
+    });
+    const view = createView(timeline);
+    const own: (Transaction | null)[] = [];
+    let done = false;
+    timeline.state.items.subscribe(() => {
+      if (!done) {
+        done = true;
+        own.push(timeline.transact(tx => tx.updateItem('b', { start: 300 })));
+      }
+    });
+
+    timeline.run({ command: 'remove' }, view);
+
+    expect(own.map(tx => tx && { source: tx.source, command: tx.command })).toEqual([
+      { source: 'api', command: undefined },
+    ]);
+  });
+
+  it('is not one of the Command, from an announce listener', () => {
+    const { timeline } = setup({
+      defaultItems: [
+        { id: 'a', start: 0, duration: 100 },
+        { id: 'b', start: 200 },
+      ],
+    });
+    const view = createView(timeline);
+    const own: (Transaction | null)[] = [];
+    let done = false;
+    timeline.on('announce', () => {
+      if (!done) {
+        done = true;
+        own.push(timeline.transact(tx => tx.updateItem('b', { start: 300 })));
+      }
+    });
+
+    timeline.run({ command: 'nudge', args: { direction: 'later' } }, view);
+
+    expect(own.map(tx => tx && { source: tx.source, command: tx.command })).toEqual([
+      { source: 'api', command: undefined },
+    ]);
+  });
+});
+
 describe('the id of a Transaction', () => {
   it('comes from createId with the kind "transaction"', () => {
     const { timeline, transactions } = setup({
