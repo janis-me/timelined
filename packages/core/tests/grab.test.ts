@@ -1,4 +1,4 @@
-import { createTimeline, createView, frames, type TimelineOptions } from '@timelined/core';
+import { createTimeline, createView, frames, grabMode, type TimelineOptions } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 const noMods = { shift: false, alt: false, mod: false, repeat: false };
@@ -267,13 +267,13 @@ describe('the default Bindings of the grab mode', () => {
   });
 });
 
-describe('a Binding with when', () => {
-  it('runs only in that mode, and one without it only outside every mode', () => {
+describe('a Binding with the grab mode in when', () => {
+  it('runs only in the grab mode, and one without a mode only outside it', () => {
     const { timeline, press } = setup({
       bindings: [
         { key: 'p', command: 'play' },
         { key: 'g', command: 'grab', args: {} },
-        { key: 'p', command: 'drop', when: 'grab' },
+        { key: 'p', command: 'drop', when: grabMode },
       ],
     });
     press('g');

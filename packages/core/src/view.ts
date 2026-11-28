@@ -422,8 +422,12 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   function keyInput(event: KeyPress): boolean {
     // A Binding of a Command that no Plugin has leaves its key to the page.
-    const bindings = timeline.state.config.get().bindings.filter(({ command }) => command in timeline.commands);
-    const binding = findBinding(bindings, event, timeline.state.grab.get() ? 'grab' : undefined);
+    const binding = findBinding(
+      timeline.state.config.get().bindings,
+      event,
+      { timeline, view },
+      ({ command }) => command in timeline.commands,
+    );
     if (!binding) {
       return false;
     }

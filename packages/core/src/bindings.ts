@@ -1,4 +1,29 @@
 import type { CommandCall } from './commands';
+import type { TimelineInstance } from './timeline';
+import type { View } from './view';
+
+/** What the mode of a Binding gets to decide whether it is active: the Timeline and the View of the key. */
+export interface KeyModeContext {
+  timeline: TimelineInstance;
+  view: View;
+}
+
+/**
+ * A state in which some Bindings apply, such as the grab mode or a tool of the app. The Plugin or the app that owns
+ * the state makes the mode, and its Bindings name it in `when`. `active` is read on each key press.
+ *
+ * While an exclusive mode is active it has the keys: only the Bindings with that mode in `when` apply, and a key it
+ * does not bind goes to the page, never to another Binding of the Timeline. With two exclusive modes active, the one of
+ * the later Binding in the list has the keys.
+ *
+ * A mode is compared by identity, so make it once, not in a render. `active` runs on key presses, an exclusive one on
+ * every press, so it must be cheap and change nothing; an error in it goes to the caller of the key input, as one in a
+ * Command does. The context only grows.
+ */
+export interface KeyMode {
+  active(context: KeyModeContext): boolean;
+  exclusive?: boolean | undefined;
+}
 
 /**
  * A key and the Command it runs. The key is the `key` of a keyboard event, with the modifier keys before it:
@@ -10,11 +35,14 @@ import type { CommandCall } from './commands';
  * the press gives no ASCII character, as on a Russian layout, with Option on a Mac, or for a dead key.
  *
  * Shift only matches when the Binding names it, except for a symbol such as `?`, which some layouts need Shift for.
+ *
+ * A Binding with a mode in `when` applies only while that mode is active. One without applies while no exclusive mode
+ * is active.
  */
 export type Binding = CommandCall & {
   key: string;
-  /** The mode it applies in. A Binding without it applies only outside every mode. */
-  when?: 'grab' | undefined;
+  /** The mode it applies in. */
+  when?: KeyMode | undefined;
   /** Whether the Command runs again and again while the key is held down. Without it, it runs once per press. */
   repeat?: boolean;
 };
@@ -74,24 +102,27 @@ export const editingBindings: readonly Binding[] = [
   { key: 'Escape', command: 'cancel' },
 ];
 
+/** The grab mode: on while keys have grabbed a part of the selected Items. It has the keys while it is on. */
+export const grabMode: KeyMode = { active: ({ timeline }) => timeline.state.grab.get() !== null, exclusive: true };
+
 /** The grab mode. Alt+Enter, because Enter toggles the Selection, as in React Aria. */
 export const grabBindings: readonly Binding[] = [
   { key: 'Alt+Enter', command: 'grab', args: {} },
   { key: 'F2', command: 'grab', args: {} },
-  { key: 'BracketLeft', command: 'grab', args: { part: 'start' }, when: 'grab' },
-  { key: 'BracketRight', command: 'grab', args: { part: 'end' }, when: 'grab' },
-  { key: 'Backslash', command: 'grab', args: { part: 'item' }, when: 'grab' },
+  { key: 'BracketLeft', command: 'grab', args: { part: 'start' }, when: grabMode },
+  { key: 'BracketRight', command: 'grab', args: { part: 'end' }, when: grabMode },
+  { key: 'Backslash', command: 'grab', args: { part: 'item' }, when: grabMode },
   ...(['ArrowLeft', 'ArrowRight'] as const).flatMap((key, later): Binding[] => {
     const direction = later ? 'later' : 'earlier';
     return [
-      { key, command: 'grabStep', args: { direction }, when: 'grab', repeat: true },
-      { key: `Shift+${key}`, command: 'grabStep', args: { direction, large: true }, when: 'grab', repeat: true },
+      { key, command: 'grabStep', args: { direction }, when: grabMode, repeat: true },
+      { key: `Shift+${key}`, command: 'grabStep', args: { direction, large: true }, when: grabMode, repeat: true },
     ];
   }),
-  { key: 'ArrowUp', command: 'grabStep', args: { direction: 'up' }, when: 'grab' },
-  { key: 'ArrowDown', command: 'grabStep', args: { direction: 'down' }, when: 'grab' },
-  { key: 'Enter', command: 'drop', when: 'grab' },
-  { key: 'Escape', command: 'cancel', when: 'grab' },
+  { key: 'ArrowUp', command: 'grabStep', args: { direction: 'up' }, when: grabMode },
+  { key: 'ArrowDown', command: 'grabStep', args: { direction: 'down' }, when: grabMode },
+  { key: 'Enter', command: 'drop', when: grabMode },
+  { key: 'Escape', command: 'cancel', when: grabMode },
 ];
 
 /** Space plays or pauses. */
@@ -160,11 +191,29 @@ function matches(binding: Binding, press: KeyPress): boolean {
   );
 }
 
-/** The last Binding of the mode with the key of the press, so that a Binding added later wins. */
+/**
+ * The last Binding that applies now and has the key of the press, so that a Binding added later wins. Each mode is
+ * asked once per press.
+ */
 export function findBinding(
   bindings: readonly Binding[],
   press: KeyPress,
-  mode: 'grab' | undefined,
+  context: KeyModeContext,
+  usable: (binding: Binding) => boolean = () => true,
 ): Binding | undefined {
-  return bindings.findLast(binding => binding.when === mode && matches(binding, press));
+  const asked = new Map<KeyMode, boolean>();
+  const isActive = (mode: KeyMode): boolean => {
+    let active = asked.get(mode);
+    if (active === undefined) {
+      active = mode.active(context);
+      asked.set(mode, active);
+    }
+    return active;
+  };
+  // From every Binding, also one that is not usable: an exclusive mode has the keys it does not bind too.
+  const claim = bindings.findLast(({ when }) => when?.exclusive && isActive(when))?.when;
+  const applies = ({ when }: Binding): boolean =>
+    claim ? when === claim : when === undefined || (!when.exclusive && isActive(when));
+  // A mode that is not exclusive is asked only for a key that its Binding has.
+  return bindings.findLast(binding => matches(binding, press) && usable(binding) && applies(binding));
 }
