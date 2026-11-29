@@ -149,11 +149,11 @@ describe('the source of a Transaction', () => {
     expect([last()?.source, last()?.command]).toEqual(['api', 'outer']);
   });
 
-  it('is "api" for a Gesture that code commits', () => {
+  it('is "api" for a Preview without a source that code commits', () => {
     const { timeline, last } = setup();
-    timeline.setGesture({ kind: 'move', delta: 10, trackDelta: 0 });
+    timeline.setPreview({ ids: ['a'], write: tx => tx.updateItem('a', { start: 10 }) });
 
-    timeline.commitGesture();
+    timeline.commitPreview();
 
     expect(last()?.source).toBe('api');
   });

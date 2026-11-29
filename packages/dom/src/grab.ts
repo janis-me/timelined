@@ -1,4 +1,4 @@
-import type { View } from '@timelined/core';
+import { grabMode, type View } from '@timelined/core';
 import { type Cleanup, listen } from './cleanup';
 
 /**
@@ -9,7 +9,7 @@ export function cancelGrabOnLeave(root: HTMLElement, view: View): Cleanup {
   const { timeline } = view;
   const page = root.ownerDocument;
   const cancel = (): void => {
-    if (timeline.state.grab.get() && 'cancel' in timeline.commands) {
+    if (grabMode.active({ timeline, view }) && 'cancel' in timeline.commands) {
       timeline.commands.cancel();
     }
   };

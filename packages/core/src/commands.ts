@@ -24,20 +24,20 @@ export interface BaselineCommands {
   /**
    * Moves the selected Items, in one Transaction: by `delta` in time, in the unit of the TimeModel, and by `trackDelta`
    * Tracks, where a positive number is down. The Items move as a group, as far as the Constraints allow: by default it
-   * stops at the first and the last Track. It ends the Gesture in progress.
+   * stops at the first and the last Track. A Preview of a moved Item ends, as with any Transaction on its Items.
    */
   move: { delta?: number; trackDelta?: number };
   /**
    * Moves one edge of each selected Item that has a duration by `delta`, in the unit of the TimeModel, in one
    * Transaction. The other edge stays where it is. Points stay as they are. The Items change as a group, as far as the
-   * Constraints allow: by default each one stays at least 1 long. It ends the Gesture in progress.
+   * Constraints allow: by default each one stays at least 1 long. A Preview of a changed Item ends.
    */
   resize: { edge: 'start' | 'end'; delta: number };
   /**
    * Cuts each selected Item that `at` is inside into two at that time, in one Transaction, unless a Constraint rejects
    * it: by default when a part would be shorter than 1. `at` is the current time without it. The left part keeps the id,
    * so the Selection and the Focus stay on it. The right part is a copy with a new id from `createId`. Points and Items
-   * that `at` is on the edge of stay whole. It ends the Gesture in progress.
+   * that `at` is on the edge of stay whole. A Preview of a cut Item ends.
    */
   split: { at?: number };
   /**
@@ -48,8 +48,8 @@ export interface BaselineCommands {
    */
   nudge: { direction: 'earlier' | 'later'; large?: boolean };
   /**
-   * Grabs the selected Items with keys: a part of them goes into a Gesture, and the grab mode is on until the Gesture
-   * ends. `part` is the whole Items without it. A grab of another part commits the change of the part before. When the
+   * Grabs the selected Items with keys: a part of them is shown as a Preview, and the grab mode (`grabMode`) is on
+   * while that Preview is shown. `part` is the whole Items without it. A grab of another part commits the change of the part before. When the
    * Item with the Focus is not selected, it is selected first, as a drag selects the Item under the pointer.
    */
   grab: { part?: GrabPart };
@@ -60,7 +60,7 @@ export interface BaselineCommands {
   grabStep: { direction: 'earlier' | 'later' | 'up' | 'down'; large?: boolean };
   /** Commits the grabbed change and ends the grab. Without a grab it does nothing. */
   drop: undefined;
-  /** Ends the Gesture in progress without a change. A key bound to it is left to the page when there is no Gesture. */
+  /** Ends the Preview without a change, of a drag, a grab or the app. A key bound to it is left to the page without one. */
   cancel: undefined;
   /** Moves the Focus to an Item. The Selection stays as it is. */
   focus: { id: string };

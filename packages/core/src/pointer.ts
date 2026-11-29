@@ -54,7 +54,7 @@ export interface PointerContext<TItem extends AnyItem = AnyItem> {
   /**
    * How a drag snaps in this View. `reach` is how far in time an edge snaps, or `null` when a move with this state of
    * the Mod key does not snap: the View option `snap`, which Mod turns around while it is held. `show` sets
-   * `view.state.snap`, which the snap guide follows, while the Timeline has a Gesture.
+   * `view.state.snap`, which the snap guide follows, while the Timeline has a Preview.
    *
    * Temporary: it is here because the snap options and the snap guide still belong to the View. It goes when snapping
    * leaves the View and the guide becomes state of a Plugin (`feat/plugin-element-state`), so do not build on it.

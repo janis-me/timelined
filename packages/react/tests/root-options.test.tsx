@@ -31,11 +31,11 @@ async function renderRoot(initial: RootOptions) {
   return { container, view: view as View, rerender };
 }
 
-/** The delta of a drag of `a` that brings its end 12 px before the start of `b`. */
+/** Where the Preview has the start of `a` after a drag that brings its end 12 px before the start of `b`. */
 function dragNearB(view: View): number | undefined {
   view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 50, trackIndex: 0 });
   view.input({ type: 'dragMove', x: 438, trackIndex: 0 });
-  return view.timeline.state.gesture.get()?.delta;
+  return view.timeline.state.preview.get()?.items.get('a')?.start;
 }
 
 describe('the snapping options of Timeline.Root', () => {

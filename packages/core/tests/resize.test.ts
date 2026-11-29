@@ -6,6 +6,7 @@ import {
   type Transaction,
 } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
+import { showChange } from './fixtures/preview';
 
 const invalid = expect.objectContaining({ code: 'invalid-argument' });
 
@@ -88,13 +89,13 @@ describe('the resize Command', () => {
     expect(timeline.commands.resize({ edge: 'end', delta: -500 })).toBe(true);
   });
 
-  it('ends the Gesture in progress', () => {
+  it('ends a Preview of its Items, which it changes', () => {
     const { timeline } = setup();
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
 
     timeline.commands.resize({ edge: 'end', delta: 10 });
 
-    expect(timeline.state.gesture.get()).toBeNull();
+    expect(timeline.state.preview.get()).toBeNull();
   });
 
   it('throws for a delta that is not finite', () => {
@@ -170,20 +171,20 @@ describe('durationConstraint', () => {
   });
 });
 
-describe('a resize Gesture', () => {
+describe('a resize shown as a Preview', () => {
   it('is about the selected Items that have a duration', () => {
     const { timeline } = setup();
     timeline.commands.select({ ids: ['a', 'point'] });
 
-    timeline.setGesture({ kind: 'resize', edge: 'end', delta: 50 });
+    showChange(timeline, { kind: 'resize', edge: 'end', delta: 50 });
 
-    expect(timeline.state.gesture.get()).toEqual({ kind: 'resize', ids: ['a'], edge: 'end', delta: 50 });
+    expect(timeline.state.preview.get()?.ids).toEqual(['a']);
   });
 
   it('shows each Item resized in the Preview', () => {
     const { timeline } = setup();
 
-    timeline.setGesture({ kind: 'resize', edge: 'start', delta: -40 });
+    showChange(timeline, { kind: 'resize', edge: 'start', delta: -40 });
 
     expect(timeline.state.preview.get()?.items.get('a')).toEqual({ id: 'a', trackId: 't1', start: 60, duration: 140 });
   });
@@ -191,16 +192,16 @@ describe('a resize Gesture', () => {
   it('is narrowed by the Constraints', () => {
     const { timeline } = setup();
 
-    timeline.setGesture({ kind: 'resize', edge: 'end', delta: -500 });
+    showChange(timeline, { kind: 'resize', edge: 'end', delta: -500 });
 
-    expect(timeline.state.gesture.get()?.delta).toBe(-99);
+    expect(timeline.state.preview.get()?.items.get('a')?.duration).toBe(1);
   });
 
   it('commits the resize in one Transaction', () => {
     const { timeline, transactions, spanOf } = setup();
-    timeline.setGesture({ kind: 'resize', edge: 'end', delta: 50 });
+    showChange(timeline, { kind: 'resize', edge: 'end', delta: 50 });
 
-    timeline.commitGesture();
+    timeline.commitPreview();
 
     expect([spanOf('a'), spanOf('b'), transactions.length]).toEqual([[100, 150], [500, 150], 1]);
   });
@@ -210,36 +211,36 @@ describe('a resize Gesture', () => {
     const view = createView(timeline, { defaultViewport: { zoom: 1 } });
     view.setWidth(1000);
 
-    timeline.setGesture({ kind: 'resize', edge: 'start', delta: -40 });
+    showChange(timeline, { kind: 'resize', edge: 'start', delta: -40 });
 
     expect(view.geometry(timeline.getItem('a') ?? { id: 'missing', start: 0 })).toEqual({ x: 60, width: 140 });
   });
 });
 
-describe('a resize Gesture whose Item changes', () => {
+describe('a Preview of a resize whose Item changes', () => {
   it('ends, so it never commits a change that the Constraints did not see', () => {
     const { timeline, spanOf } = setup();
-    timeline.setGesture({ kind: 'resize', edge: 'end', delta: -99 });
+    showChange(timeline, { kind: 'resize', edge: 'end', delta: -99 });
 
     timeline.transact(tx => tx.updateItem('a', { duration: 50 }));
 
-    expect([timeline.state.gesture.get(), timeline.commitGesture(), spanOf('a')]).toEqual([null, null, [100, 50]]);
+    expect([timeline.state.preview.get(), timeline.commitPreview(), spanOf('a')]).toEqual([null, null, [100, 50]]);
   });
 
   it('goes on when an owner of controlled Items passes new objects with the same values', () => {
     const items = [{ id: 'a', start: 100, duration: 100 }];
     const timeline = createTimeline({ items, defaultSelection: { kind: 'item', ids: ['a'] } });
-    timeline.setGesture({ kind: 'resize', edge: 'end', delta: 10 });
+    showChange(timeline, { kind: 'resize', edge: 'end', delta: 10 });
 
     timeline.setOptions({ items: items.map(item => ({ ...item })) });
 
-    expect(timeline.state.gesture.get()?.delta).toBe(10);
+    expect(timeline.state.preview.get()?.items.get('a')?.duration).toBe(110);
   });
 
   it('goes on, with the new value, when an owner of controlled Items changes another field of one of its Items', () => {
     const items = [{ id: 'a', start: 100, duration: 100 }];
     const timeline = createTimeline({ items, defaultSelection: { kind: 'item', ids: ['a'] } });
-    timeline.setGesture({ kind: 'resize', edge: 'end', delta: 10 });
+    showChange(timeline, { kind: 'resize', edge: 'end', delta: 10 });
 
     timeline.setOptions({ items: items.map(item => ({ ...item, label: 'renamed' })) });
 
@@ -254,20 +255,20 @@ describe('a resize Gesture whose Item changes', () => {
   it('ends when an owner of controlled Items passes a new place for one of its Items', () => {
     const items = [{ id: 'a', start: 100, duration: 100 }];
     const timeline = createTimeline({ items, defaultSelection: { kind: 'item', ids: ['a'] } });
-    timeline.setGesture({ kind: 'resize', edge: 'end', delta: 10 });
+    showChange(timeline, { kind: 'resize', edge: 'end', delta: 10 });
 
     timeline.setOptions({ items: items.map(item => ({ ...item, start: 120 })) });
 
-    expect(timeline.state.gesture.get()).toBeNull();
+    expect(timeline.state.preview.get()).toBeNull();
   });
 
   it('goes on when another Item changes', () => {
     const { timeline } = setup();
-    timeline.setGesture({ kind: 'resize', edge: 'end', delta: 10 });
+    showChange(timeline, { kind: 'resize', edge: 'end', delta: 10 });
 
     timeline.transact(tx => tx.updateItem('c', { duration: 50 }));
 
-    expect(timeline.state.gesture.get()?.delta).toBe(10);
+    expect(timeline.state.preview.get()?.items.get('a')?.duration).toBe(110);
   });
 });
 
@@ -316,7 +317,11 @@ describe('a drag on an edge of an Item', () => {
     view.input({ type: 'dragStart', target: { kind: 'itemEdge', id: 'c', edge: 'end' }, x: 1300, trackIndex: 0 });
     view.input({ type: 'dragMove', x: 1350, trackIndex: 0 });
 
-    expect(timeline.state.gesture.get()).toEqual({ kind: 'resize', ids: ['c'], edge: 'end', delta: 50 });
+    const shown = timeline.state.preview.get();
+    expect([shown?.ids, shown?.items.get('c')]).toEqual([
+      ['c'],
+      { id: 'c', trackId: 't1', start: 1000, duration: 350 },
+    ]);
   });
 
   it('resizes every selected Item when the Item was selected', () => {
@@ -325,7 +330,11 @@ describe('a drag on an edge of an Item', () => {
     view.input({ type: 'dragStart', target: { kind: 'itemEdge', id: 'a', edge: 'start' }, x: 100, trackIndex: 0 });
     view.input({ type: 'dragMove', x: 80, trackIndex: 0 });
 
-    expect(timeline.state.gesture.get()).toEqual({ kind: 'resize', ids: ['a', 'b'], edge: 'start', delta: -20 });
+    const shown = timeline.state.preview.get();
+    expect([shown?.ids, shown?.items.get('a')]).toEqual([
+      ['a', 'b'],
+      { id: 'a', trackId: 't1', start: 80, duration: 120 },
+    ]);
   });
 
   it('stays on its Track when the pointer is over another Track', () => {
@@ -334,7 +343,12 @@ describe('a drag on an edge of an Item', () => {
     view.input({ type: 'dragStart', target: { kind: 'itemEdge', id: 'c', edge: 'end' }, x: 1300, trackIndex: 0 });
     view.input({ type: 'dragMove', x: 1350, trackIndex: 2 });
 
-    expect(timeline.state.gesture.get()?.kind).toBe('resize');
+    expect(timeline.state.preview.get()?.items.get('c')).toEqual({
+      id: 'c',
+      trackId: 't1',
+      start: 1000,
+      duration: 350,
+    });
   });
 
   it('commits when it ends', () => {
@@ -354,7 +368,7 @@ describe('a drag on an edge of an Item', () => {
 
     view.input({ type: 'dragEnd', cancelled: true });
 
-    expect([spanOf('c'), timeline.state.gesture.get()]).toEqual([[1000, 300], null]);
+    expect([spanOf('c'), timeline.state.preview.get()]).toEqual([[1000, 300], null]);
   });
 
   it('does not start on the edge of a Point, also when Items with a duration are selected', () => {
@@ -368,7 +382,7 @@ describe('a drag on an edge of an Item', () => {
       trackIndex: 0,
     });
 
-    expect([started, timeline.state.gesture.get()]).toEqual([false, null]);
+    expect([started, timeline.state.preview.get()]).toEqual([false, null]);
   });
 
   it('follows a zoom while the pointer stands still', () => {
@@ -379,15 +393,16 @@ describe('a drag on an edge of an Item', () => {
     // 1350 px is now the time 1080.
     view.zoomBy(1.25, 0);
 
-    expect(timeline.state.gesture.get()?.delta).toBe(-220);
+    expect(timeline.state.preview.get()?.items.get('c')?.duration).toBe(80);
   });
 
-  it('does not start, and leaves no Gesture, when the Constraints reject it while another Gesture was there', () => {
+  it('does not start when the Constraints reject it, and leaves a Preview that it did not make alone', () => {
     const { timeline, view } = setupView();
     timeline.setOptions({
       constraints: defaults => [...defaults, { key: 'no-resize', apply: p => (p.kind === 'resize' ? null : p) }],
     });
-    timeline.setGesture({ kind: 'move', delta: 30, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 30, trackDelta: 0 });
+    const before = timeline.state.preview.get();
 
     const started = view.input({
       type: 'dragStart',
@@ -396,12 +411,13 @@ describe('a drag on an edge of an Item', () => {
       trackIndex: 0,
     });
 
-    expect([started, timeline.state.gesture.get()]).toEqual([false, null]);
+    expect([started, timeline.state.preview.get() === before]).toEqual([false, true]);
   });
 
-  it('does not start on the edge of a Point, and leaves no Gesture from before', () => {
+  it('does not start on the edge of a Point, and leaves a Preview that it did not make alone', () => {
     const { timeline, view } = setupView();
-    timeline.setGesture({ kind: 'move', delta: 30, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 30, trackDelta: 0 });
+    const before = timeline.state.preview.get();
 
     const started = view.input({
       type: 'dragStart',
@@ -410,16 +426,7 @@ describe('a drag on an edge of an Item', () => {
       trackIndex: 0,
     });
 
-    expect([started, timeline.state.gesture.get()]).toEqual([false, null]);
-  });
-
-  it('does not start on an Item that is gone, and leaves no Gesture from before', () => {
-    const { timeline, view } = setupView();
-    timeline.setGesture({ kind: 'move', delta: 30, trackDelta: 0 });
-
-    view.input({ type: 'dragStart', target: { kind: 'itemEdge', id: 'gone', edge: 'end' }, x: 0, trackIndex: 0 });
-
-    expect(timeline.state.gesture.get()).toBeNull();
+    expect([started, timeline.state.preview.get() === before]).toEqual([false, true]);
   });
 
   it('does not start on an Item that is gone', () => {

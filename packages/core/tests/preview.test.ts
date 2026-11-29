@@ -9,6 +9,7 @@ import {
   type TransactionWriter,
 } from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
+import { showChange } from './fixtures/preview';
 
 /** `a` is selected, `b` follows it on the same Track, and `long` is on a second Track. */
 function setup(policy: Plugin | ((tx: TransactionWriter, context: BeforeCommitContext) => void)) {
@@ -48,11 +49,11 @@ const preview = (timeline: ReturnType<typeof setup>['timeline']) => {
   return current && { items: Object.fromEntries(current.items), removed: [...current.removed] };
 };
 
-describe('the Preview of a Gesture', () => {
+describe('the Preview of a move', () => {
   it('shows what the beforeCommit hooks write, as the commit will do it', () => {
     const { timeline } = setup(follow);
 
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
 
     expect(preview(timeline)).toEqual({
       items: {
@@ -63,11 +64,11 @@ describe('the Preview of a Gesture', () => {
     });
   });
 
-  it('commits nothing while the Gesture changes', () => {
+  it('commits nothing while the move changes', () => {
     const { timeline, transactions } = setup(follow);
 
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
-    timeline.setGesture({ kind: 'move', delta: 60, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 60, trackDelta: 0 });
 
     expect([transactions, timeline.getItem('b')?.start]).toEqual([[], 200]);
   });
@@ -75,7 +76,7 @@ describe('the Preview of a Gesture', () => {
   it('has the Items that a hook removes as removed', () => {
     const { timeline } = setup(overwrite());
 
-    timeline.setGesture({ kind: 'move', delta: 200, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 200, trackDelta: 0 });
 
     expect(preview(timeline)).toEqual({
       items: { a: { id: 'a', trackId: 't1', start: 200, duration: 100 } },
@@ -83,14 +84,14 @@ describe('the Preview of a Gesture', () => {
     });
   });
 
-  it('has a part that a hook adds, with an id that stays while the Gesture changes, and a new id at the commit', () => {
+  it('has a part that a hook adds, with an id that stays while the move changes, and a new id at the commit', () => {
     const { timeline } = setup(overwrite());
 
-    timeline.setGesture({ kind: 'move', delta: 400, trackDelta: 1 });
+    showChange(timeline, { kind: 'move', delta: 400, trackDelta: 1 });
     const first = [...(timeline.state.preview.get()?.items.keys() ?? [])];
-    timeline.setGesture({ kind: 'move', delta: 410, trackDelta: 1 });
+    showChange(timeline, { kind: 'move', delta: 410, trackDelta: 1 });
     const second = [...(timeline.state.preview.get()?.items.keys() ?? [])];
-    const committed = timeline.commitGesture();
+    const committed = timeline.commitPreview();
 
     expect([first.length, second, Object.keys(committed?.items.added ?? {})]).toEqual([3, first, ['new1']]);
   });
@@ -99,8 +100,8 @@ describe('the Preview of a Gesture', () => {
     const contexts: boolean[] = [];
     const { timeline } = setup((_, context) => contexts.push(context.preview));
 
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
-    timeline.commitGesture();
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
+    timeline.commitPreview();
 
     expect(contexts).toEqual([true, false]);
   });
@@ -108,9 +109,9 @@ describe('the Preview of a Gesture', () => {
   it('shows the Items where they are when a hook aborts', () => {
     const { timeline } = setup(tx => tx.abort());
 
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
 
-    expect([timeline.state.gesture.get()?.delta, preview(timeline)]).toEqual([50, { items: {}, removed: [] }]);
+    expect([timeline.state.preview.get()?.ids, preview(timeline)]).toEqual([['a'], { items: {}, removed: [] }]);
   });
 
   it('keeps the last Preview that worked when a hook throws, and the error goes to onError', () => {
@@ -121,12 +122,12 @@ describe('the Preview of a Gesture', () => {
       }
       follow(tx, context);
     });
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
 
-    timeline.setGesture({ kind: 'move', delta: 60, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 60, trackDelta: 0 });
 
-    expect([timeline.state.gesture.get()?.delta, preview(timeline)?.items.b?.start, onError.mock.calls]).toEqual([
-      60,
+    expect([preview(timeline)?.items.a?.start, preview(timeline)?.items.b?.start, onError.mock.calls]).toEqual([
+      50,
       250,
       [[error]],
     ]);
@@ -137,7 +138,7 @@ describe('the Preview of a Gesture', () => {
       throw new Error('hook');
     });
 
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
 
     expect(preview(timeline)).toEqual({
       items: { a: { id: 'a', trackId: 't1', start: 50, duration: 100 } },
@@ -145,20 +146,20 @@ describe('the Preview of a Gesture', () => {
     });
   });
 
-  it('runs the hooks in the call that changes the Gesture', () => {
+  it('runs the hooks in the call that changes the Preview', () => {
     const hook = vi.fn();
     const { timeline } = setup(hook);
 
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
 
     expect(hook).toHaveBeenCalledOnce();
   });
 
-  it('runs no hook for a Gesture that changes nothing, as its commit runs none', () => {
+  it('runs no hook for a move that changes nothing, as its commit runs none', () => {
     const hook = vi.fn();
     const { timeline } = setup(hook);
 
-    timeline.setGesture({ kind: 'move', delta: 0, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 0, trackDelta: 0 });
 
     expect(hook).not.toHaveBeenCalled();
   });
@@ -170,18 +171,18 @@ describe('the Preview of a Gesture', () => {
       }
     });
 
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
 
     expect([timeline.state.preview.get()?.items.get('b')?.start, transactions]).toEqual([300, []]);
   });
 
-  it('reports a hook that throws the same error once for a drag, not for each change of the Gesture', () => {
+  it('reports a hook that throws the same error once for a drag, not for each change of the Preview', () => {
     const { timeline, onError } = setup(() => {
       throw new Error('hook');
     });
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
 
-    timeline.setGesture({ kind: 'move', delta: 60, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 60, trackDelta: 0 });
 
     expect(onError).toHaveBeenCalledOnce();
   });
@@ -190,10 +191,10 @@ describe('the Preview of a Gesture', () => {
     const { timeline, onError } = setup(() => {
       throw new Error('hook');
     });
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
-    timeline.setGesture(null);
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
+    timeline.setPreview(null);
 
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
 
     expect(onError).toHaveBeenCalledTimes(2);
   });
@@ -211,16 +212,16 @@ describe('the Preview of a Gesture', () => {
     });
     timeline.transact(tx => tx.updateItem('b', { duration: 50 }));
 
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
     const shown = timeline.state.preview.get()?.items.get('b');
-    timeline.commitGesture();
+    timeline.commitPreview();
 
     expect(shown).toEqual(reported.at(-1)?.find(item => item.id === 'b'));
   });
 
-  it('shows the hook of a Plugin that is added during the Gesture', () => {
+  it('shows the hook of a Plugin that is added during the Preview', () => {
     const { timeline } = setup(() => undefined);
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
 
     timeline.use({ name: 'follow', beforeCommit: follow });
 
@@ -231,14 +232,14 @@ describe('the Preview of a Gesture', () => {
     const timeline = controlledTimeline();
     timeline.transact(tx => tx.updateItem('a', { duration: 50 }));
 
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
 
     expect(timeline.state.preview.get()?.items.get('a')).toEqual({ id: 'a', start: 50, duration: 50 });
   });
 
   it('ends with a Transaction on one of its controlled Items that the owner has not passed back yet', () => {
     const timeline = controlledTimeline();
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
 
     timeline.transact(tx => tx.updateItem('a', { duration: 50 }));
 
@@ -249,10 +250,10 @@ describe('the Preview of a Gesture', () => {
     const reported: AnyItem[][] = [];
     const timeline = controlledTimeline(next => reported.push(next));
     timeline.transact(tx => tx.updateItem('a', { start: 30 }));
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
     const shown = timeline.state.preview.get()?.items.get('a');
 
-    timeline.commitGesture();
+    timeline.commitPreview();
 
     expect([shown?.start, reported.at(-1)?.find(item => item.id === 'a')?.start]).toEqual([80, 80]);
   });
@@ -260,7 +261,7 @@ describe('the Preview of a Gesture', () => {
   it('goes back to the Items as they are when the owner of controlled Items did not take the change', async () => {
     const timeline = controlledTimeline();
     timeline.transact(tx => tx.updateItem('a', { duration: 50 }));
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
 
     await Promise.resolve();
 
@@ -269,7 +270,7 @@ describe('the Preview of a Gesture', () => {
 
   it('changes once for options that change both the Plugins and the Items', () => {
     const timeline = controlledTimeline();
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
     const shown: (number | undefined)[] = [];
     timeline.state.preview.subscribe(next => shown.push(next?.items.get('b')?.start));
 
@@ -284,11 +285,11 @@ describe('the Preview of a Gesture', () => {
     expect(shown).toEqual([250]);
   });
 
-  it('is null without a Gesture', () => {
+  it('is null after setPreview with null', () => {
     const { timeline } = setup(follow);
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
 
-    timeline.setGesture(null);
+    timeline.setPreview(null);
 
     expect(timeline.state.preview.get()).toBeNull();
   });
@@ -306,13 +307,13 @@ function controlledTimeline(onItemsChange: (next: AnyItem[]) => void = () => und
   });
 }
 
-describe('the Items of a lane during a Gesture', () => {
+describe('the Items of a lane during a Preview', () => {
   it('leave out the ones the Preview removes, and have the ones it adds', () => {
     const { timeline } = setup(overwrite());
     const view = createView(timeline, { defaultViewport: { zoom: 1 }, snap: false });
     view.setWidth(2000);
 
-    timeline.setGesture({ kind: 'move', delta: 400, trackDelta: 1 });
+    showChange(timeline, { kind: 'move', delta: 400, trackDelta: 1 });
     const [, , added] = [...(timeline.state.preview.get()?.items.keys() ?? [])];
 
     expect(view.visibleItems('t2').get()).toEqual(['long', 'a', added]);
@@ -323,14 +324,14 @@ describe('the Items of a lane during a Gesture', () => {
     const view = createView(timeline, { defaultViewport: { zoom: 1 }, snap: false });
     view.setWidth(2000);
 
-    timeline.setGesture({ kind: 'move', delta: 200, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 200, trackDelta: 0 });
 
     expect(view.visibleItems('t1').get()).toEqual(['a']);
   });
 });
 
-describe('a grab step during a Gesture', () => {
-  it('steps from where the Gesture puts the Item, not from where a hook holds it', () => {
+describe('a grab step during a Preview', () => {
+  it('steps from where the grabbed change puts the Item, not from where a hook holds it', () => {
     const { timeline } = setup((tx, { edit }) => {
       const moved = edit.items.updated.a;
       if (moved) {
@@ -345,6 +346,7 @@ describe('a grab step during a Gesture', () => {
     timeline.run({ command: 'grabStep', args: { direction: 'later' } }, view);
     timeline.run({ command: 'grabStep', args: { direction: 'later' } }, view);
 
-    expect(timeline.state.gesture.get()?.delta).toBe(view.stepFrom(view.stepFrom(0, 'later'), 'later'));
+    // Two steps of 10 from 0, and the 7 of the hook once: 34 if a step started where the hook holds the Item.
+    expect(timeline.state.preview.get()?.items.get('a')?.start).toBe(27);
   });
 });

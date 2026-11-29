@@ -1,36 +1,62 @@
 import { grabBindings } from '../bindings';
 import { changed } from '../change';
-import type { BaselineCommands } from '../commands';
+import type { BaselineCommands, CommandDef } from '../commands';
+import { constrain, itemsTaking, writeChange } from '../edit-rules';
 import type { Plugin } from '../plugins';
 import { batch } from '../reactive';
-import type { AnyItem, Gesture, GestureChange } from '../records';
+import type { AnyItem, GestureChange, GrabPart } from '../records';
 import type { TimelineInstance } from '../timeline';
 import type { View } from '../view';
-import { cancel, canTake, formatTime, grabbedItem, grabbedTime, isSelectable, keyStepFrom, timeOfGrab } from './shared';
+import { grabWrites } from './grab-mode';
+import { formatTime, isSelectable, keyStepFrom } from './shared';
 
-const groupOf = (timeline: TimelineInstance, current: Gesture): AnyItem[] =>
-  current.ids.flatMap(id => timeline.getItem(id) ?? []);
+/** A grab in progress: the part that keys hold, the change it shows, and the Items it is about. */
+interface Grab {
+  part: GrabPart;
+  change: GestureChange;
+  items: readonly AnyItem[];
+}
 
-/** The change for one Item of a group: an Item that may not change its Track moves in time only. */
+const sameChange = (a: GestureChange, b: GestureChange): boolean =>
+  a.kind === 'move'
+    ? b.kind === 'move' && a.delta === b.delta && a.trackDelta === b.trackDelta
+    : b.kind === 'resize' && a.edge === b.edge && a.delta === b.delta;
+
+/** The change for one Item: an Item that may not change its Track moves in time only. */
 function changeFor(timeline: TimelineInstance, item: AnyItem, change: GestureChange): GestureChange {
   return change.kind === 'move' && change.trackDelta !== 0 && !timeline.getItemOptions(item.id).trackChangeable
     ? { ...change, trackDelta: 0 }
     : change;
 }
 
-/** The Gesture of a grab after one key step, or `null` when the step cannot apply, such as up for an edge. */
-function steppedGesture(
+/** The Item with the Focus among the Items of a grab, or else the first one: what a grab is said about. */
+function grabbedItem(timeline: TimelineInstance, grab: Grab, inPreview: boolean): AnyItem | undefined {
+  const focused = timeline.state.focus.get()?.id;
+  const id = grab.items.find(item => item.id === focused)?.id ?? grab.items[0]?.id;
+  return id === undefined
+    ? undefined
+    : ((inPreview ? timeline.state.preview.get()?.items.get(id) : undefined) ?? timeline.getItem(id));
+}
+
+/** The time of the grabbed part of an Item: its end for a resize of the end, else its start. */
+function timeOfGrab(change: GestureChange, shown: AnyItem): number {
+  return change.kind === 'resize' && change.edge === 'end' ? shown.start + (shown.duration ?? 0) : shown.start;
+}
+
+/** The change of a grab after one key step, or `null` when the step cannot apply, such as up for an edge. */
+function stepped(
   timeline: TimelineInstance,
-  current: Gesture,
+  grab: Grab,
   { direction, large = false }: BaselineCommands['grabStep'],
   view: View | null,
 ): GestureChange | null {
+  const current = grab.change;
   if (direction === 'up' || direction === 'down') {
     const trackStep = direction === 'down' ? 1 : -1;
     return current.kind === 'move' ? { ...current, trackDelta: current.trackDelta + trackStep } : null;
   }
-  // From where the Gesture alone puts the Item, not where a hook holds it, or a held Item would build up delta.
-  const item = grabbedItem(timeline, current, false);
+  // From where the change alone puts the Item, not where a hook holds it, or a held Item would build up delta.
+  const item = grabbedItem(timeline, grab, false);
   if (!item) {
     return null;
   }
@@ -39,39 +65,82 @@ function steppedGesture(
   return { ...current, delta: current.delta + Math.round(keyStepFrom(timeline, view, from, direction, large) - from) };
 }
 
-/** Says what a grab is now: its start, or the part that was picked, or its step. */
-function announceGrab(timeline: TimelineInstance, kind: 'grab' | 'part' | 'step', trackChanged = false): void {
-  const current = timeline.state.gesture.get();
-  const part = timeline.state.grab.get()?.part;
-  const at = current ? grabbedTime(timeline, current) : null;
-  if (!(current && part && at !== null)) {
-    return;
-  }
-  const formatted = formatTime(timeline, at);
-  if (kind === 'grab') {
-    const item = grabbedItem(timeline, current, false);
-    timeline.announce('grab', { items: groupOf(timeline, current), name: item?.label ?? item?.id ?? '', part });
-  } else if (kind === 'part') {
-    timeline.announce('part', { part, time: at, formatted });
-  } else {
-    const trackId = grabbedItem(timeline, current, true)?.trackId;
-    const trackIndex = timeline.state.visibleTracks.get().findIndex(visibleTrack => visibleTrack.trackId === trackId);
-    timeline.announce('step', {
-      items: groupOf(timeline, current),
-      part,
-      time: at,
-      formatted,
-      trackIndex,
-      trackChanged,
-    });
-  }
-}
-
 /** Moving and resizing with keys alone: grab a part, step it, and drop or cancel it, with the keys for it. */
 export function grabPlugin(): Plugin {
-  // Whether the last step of a grab stopped at a limit, for each Timeline, so the limit is said once and not on every
-  // press.
-  const atLimit = new WeakMap<TimelineInstance, boolean>();
+  // The grab in progress and the write it showed last, on this Plugin object, which serves one Timeline.
+  let grab: Grab | null = null;
+  let shownWrite: unknown = null;
+  // Whether the last step stopped at a limit, so the limit is said once and not on every press.
+  let atLimit = false;
+
+  /** Whether the Preview is still the one of this grab, and not one that a drag or the app put in its place. */
+  const active = (timeline: TimelineInstance): Grab | null =>
+    grab && timeline.state.preview.get()?.write === shownWrite ? grab : null;
+
+  function show(timeline: TimelineInstance, next: Grab): void {
+    const write = writeChange(
+      timeline,
+      next.items.map(item => item.id),
+      next.change,
+    );
+    grabWrites.add(write);
+    timeline.setPreview({
+      ids: next.items.map(item => item.id),
+      write,
+      meta: { source: 'user', command: next.change.kind },
+    });
+    // After setPreview, which throws for a write that throws and keeps the Preview before.
+    grab = next;
+    shownWrite = write;
+  }
+
+  /** Says what the grab is now: its start, or the part that was picked, or its step. */
+  function announce(timeline: TimelineInstance, kind: 'grab' | 'part' | 'step', trackChanged = false): void {
+    const current = active(timeline);
+    const shown = current ? grabbedItem(timeline, current, true) : undefined;
+    if (!(current && shown)) {
+      return;
+    }
+    const at = timeOfGrab(current.change, shown);
+    const formatted = formatTime(timeline, at);
+    if (kind === 'grab') {
+      const item = grabbedItem(timeline, current, false);
+      timeline.announce('grab', { items: current.items, name: item?.label ?? item?.id ?? '', part: current.part });
+    } else if (kind === 'part') {
+      timeline.announce('part', { part: current.part, time: at, formatted });
+    } else {
+      const trackIndex = timeline.state.visibleTracks
+        .get()
+        .findIndex(visibleTrack => visibleTrack.trackId === shown.trackId);
+      timeline.announce('step', {
+        items: current.items,
+        part: current.part,
+        time: at,
+        formatted,
+        trackIndex,
+        trackChanged,
+      });
+    }
+  }
+
+  /** Ends the Preview without a change: the grab's, said as a cancel, or any other. Escape ends either. */
+  const cancel: CommandDef<undefined> = {
+    run({ timeline }) {
+      const current = active(timeline);
+      const item = current ? grabbedItem(timeline, current, false) : undefined;
+      if (!timeline.state.preview.get()) {
+        return false;
+      }
+      timeline.setPreview(null);
+      grab = null;
+      if (current && item) {
+        const at = timeOfGrab(current.change, item);
+        timeline.announce('cancel', { time: at, formatted: formatTime(timeline, at) });
+      }
+      return true;
+    },
+  };
+
   return {
     name: 'grab',
     commands: {
@@ -81,7 +150,7 @@ export function grabPlugin(): Plugin {
           if (!((part === 'item' ? 'move' : 'resize') in timeline.commands)) {
             return false;
           }
-          const change: GestureChange =
+          const start: GestureChange =
             part === 'item' ? { kind: 'move', delta: 0, trackDelta: 0 } : { kind: 'resize', edge: part, delta: 0 };
           const focused = timeline.state.focus.get()?.id;
           const { ids } = timeline.state.selection.get();
@@ -89,77 +158,76 @@ export function grabPlugin(): Plugin {
           const grabbed = (focused !== undefined && !ids.includes(focused) ? [focused] : ids).filter(id =>
             isSelectable(timeline, id),
           );
-          // Nothing changes, not even the Selection, when no grabbed Item can take the change.
-          const canGrab = grabbed.some(id => {
-            const item = timeline.getItem(id);
-            return item !== undefined && canTake(timeline, item, change);
-          });
-          if (!canGrab) {
-            return false;
-          }
           const before = timeline.state.selection.get();
-          const switched = timeline.state.grab.get() !== null;
+          const switched = active(timeline) !== null;
+          let started = false;
           batch(() => {
             timeline.setSelection({ kind: 'item', ids: [...grabbed] });
-            // One Gesture cannot move and resize, so the part grabbed before is committed.
-            if (switched) {
-              timeline.commitGesture();
-            } else {
-              // A Gesture of a drag or of the app is not part of the grab, and a rejected grab must not keep it.
-              timeline.setGesture(null);
-            }
-            timeline.setGesture(change, { grab: part });
-            if (!timeline.state.gesture.get()) {
+            // No Item can take the new part, such as the end of a Point: the grab before goes on, not committed.
+            if (itemsTaking(timeline, start).length === 0) {
               timeline.setSelection(before);
+              return;
             }
+            // One Preview cannot move and resize, so the part grabbed before is committed, before the Constraints look
+            // at the Items for the new part.
+            if (switched) {
+              timeline.commitPreview();
+            }
+            const items = itemsTaking(timeline, start);
+            const next = items.length > 0 ? constrain(timeline, { ...start, items }) : null;
+            // Nothing changes, not even the Selection, when no grabbed Item can take the change.
+            if (!next) {
+              timeline.setSelection(before);
+              return;
+            }
+            show(timeline, { part, change: next, items });
+            started = true;
           });
-          if (!timeline.state.grab.get()) {
+          if (!started) {
             return false;
           }
-          atLimit.set(timeline, false);
-          announceGrab(timeline, switched ? 'part' : 'grab');
+          atLimit = false;
+          announce(timeline, switched ? 'part' : 'grab');
           return true;
         },
       },
       grabStep: {
         run({ timeline, view }, args) {
-          const current = timeline.state.gesture.get();
-          const grab = timeline.state.grab.get();
-          if (!(current && grab)) {
+          const current = active(timeline);
+          if (!current) {
             return false;
           }
-          const next = steppedGesture(timeline, current, args, view);
-          if (next) {
-            timeline.setGesture(next, { grab: grab.part });
-          }
-          const after = timeline.state.gesture.get();
-          // The Gesture keeps its object when nothing changed.
-          if (after === current) {
-            if (!atLimit.get(timeline)) {
+          const proposed = stepped(timeline, current, args, view);
+          const next = proposed ? constrain(timeline, { ...proposed, items: current.items }) : null;
+          if (!next || sameChange(next, current.change)) {
+            if (!atLimit) {
               timeline.announce('limit', undefined);
             }
-            atLimit.set(timeline, true);
-          } else {
-            atLimit.set(timeline, false);
-            announceGrab(timeline, 'step', after?.kind === 'move' && after.trackDelta !== 0);
+            atLimit = true;
+            return true;
           }
+          show(timeline, { ...current, change: next });
+          atLimit = false;
+          announce(timeline, 'step', next.kind === 'move' && next.trackDelta !== 0);
           return true;
         },
       },
       drop: {
         run({ timeline }) {
-          const current = timeline.state.gesture.get();
-          if (!(current && timeline.state.grab.get())) {
+          const current = active(timeline);
+          if (!current) {
             return false;
           }
-          const group = groupOf(timeline, current);
-          const at = grabbedTime(timeline, current, false);
-          const changes = current.delta !== 0 || (current.kind === 'move' && current.trackDelta !== 0);
+          const item = grabbedItem(timeline, current, false);
+          const changes =
+            current.change.delta !== 0 || (current.change.kind === 'move' && current.change.trackDelta !== 0);
+          grab = null;
           // A change that a beforeCommit hook stopped is said as a cancel: the Items are where they were.
-          if (!timeline.commitGesture() && changes && at !== null) {
+          if (!timeline.commitPreview() && changes && item) {
+            const at = timeOfGrab(current.change, item);
             timeline.announce('cancel', { time: at, formatted: formatTime(timeline, at) });
           } else {
-            timeline.announce('drop', { items: group });
+            timeline.announce('drop', { items: current.items });
           }
           return true;
         },

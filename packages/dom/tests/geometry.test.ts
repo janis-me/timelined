@@ -2,6 +2,7 @@ import { createTimeline, createView } from '@timelined/core';
 import { createViewDom } from '@timelined/dom';
 import { describe, expect, it } from 'vitest';
 import { mount, mountRegistered } from './fixtures/mount';
+import { showChange } from './fixtures/preview';
 
 describe('the element of a Span', () => {
   it('gets its position as a transform and its width, from the geometry of the View', () => {
@@ -112,8 +113,8 @@ describe('an element registered for an id that is not an Item', () => {
   });
 });
 
-describe('the element of an Item during a Gesture', () => {
-  it('is where a beforeCommit hook puts it in the Preview, though it is not in the Gesture', () => {
+describe('the element of an Item during a Preview', () => {
+  it('is where a beforeCommit hook puts it in the Preview, though it is not one of the Items of the Preview', () => {
     const { timeline, a } = mountRegistered();
     // `a` moves with `b`, as a ripple would move it.
     timeline.use({
@@ -127,7 +128,7 @@ describe('the element of an Item during a Gesture', () => {
     });
     timeline.commands.select({ ids: ['b'] });
 
-    timeline.setGesture({ kind: 'move', delta: 500, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 500, trackDelta: 0 });
 
     expect([a.style.transform, timeline.getItem('a')?.start]).toEqual(['translateX(50px)', 0]);
   });
@@ -136,7 +137,7 @@ describe('the element of an Item during a Gesture', () => {
     const { timeline, dom, content } = mountRegistered();
     timeline.use({ name: 'cut', beforeCommit: tx => void tx.splitItem('a', 400) });
     timeline.commands.select({ ids: ['b'] });
-    timeline.setGesture({ kind: 'move', delta: 100, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 100, trackDelta: 0 });
     const [added = ''] = [...(timeline.state.preview.get()?.items.keys() ?? [])].filter(id => !timeline.getItem(id));
     const part = document.createElement('div');
     content.append(part);

@@ -1,4 +1,5 @@
 import type { CommandCall } from './commands';
+import { grabMode } from './features/grab-mode';
 import type { TimelineInstance } from './timeline';
 import type { View } from './view';
 
@@ -101,9 +102,6 @@ export const editingBindings: readonly Binding[] = [
   { key: 's', command: 'split', args: {} },
   { key: 'Escape', command: 'cancel' },
 ];
-
-/** The grab mode: on while keys have grabbed a part of the selected Items. It has the keys while it is on. */
-export const grabMode: KeyMode = { active: ({ timeline }) => timeline.state.grab.get() !== null, exclusive: true };
 
 /** The grab mode. Alt+Enter, because Enter toggles the Selection, as in React Aria. */
 export const grabBindings: readonly Binding[] = [

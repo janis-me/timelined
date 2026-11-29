@@ -1,10 +1,9 @@
 import { defaultMessages, type Messages } from './announcements';
 import type { Binding } from './bindings';
-import { changed, takesChange } from './change';
-import { checkAtMost, checkFinite, checkInteger, checkItem } from './check';
+import { checkAtMost, checkFinite, checkItem } from './check';
 import { type Clock, createClock, followClock } from './clock';
 import type { CommandCall, CommandDef, CommandFunctions } from './commands';
-import { type Constraint, constrained, limitedTrackDelta } from './constraints';
+import type { Constraint } from './constraints';
 import { createReported } from './controlled';
 import { createEmitter } from './emitter';
 import { TimelinedError } from './errors';
@@ -22,17 +21,7 @@ import { byOrder, checkTrackOrder, type OrderKey, orderAfter, orderBetween } fro
 import { configKeys, type ListOption, type Plugin, pluginList, resolveConfig, type TimelineConfig } from './plugins';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
-import type {
-  AnyItem,
-  AnyTrack,
-  Focus,
-  Gesture,
-  GestureChange,
-  Grab,
-  GrabPart,
-  Selection,
-  VisibleTrack,
-} from './records';
+import type { AnyItem, AnyTrack, Focus, Selection, VisibleTrack } from './records';
 import type { SnapSource } from './snapping';
 import { milliseconds, type TimeModel } from './time-model';
 import {
@@ -138,8 +127,8 @@ export interface BeforeCommitContext<TItem extends AnyItem = AnyItem>
    */
   edit: Pick<Transaction<TItem>, 'items' | 'tracks'>;
   /**
-   * True while the hook runs for the Preview of a Gesture: on a draft that is thrown away, again for each change of the
-   * Gesture, so in every frame of a drag. A hook must only write into `tx`; one that also does something else, such as
+   * True while the hook runs for a Preview: on a draft that is thrown away, again for each change of it, so in every
+   * frame of a drag. A hook must only write into `tx`; one that also does something else, such as
    * a request, does it only when this is false.
    */
   preview: boolean;
@@ -191,20 +180,13 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
     readonly visibleTracks: Readable<readonly VisibleTrack[]>;
     readonly selection: Readable<Selection>;
     readonly focus: Readable<Focus | null>;
-    /** The Gesture in progress. It is not part of the Items, so the owner of controlled Items hears of it only when it commits. */
-    readonly gesture: Readable<Gesture | null>;
     /**
-     * The Preview: the change of `setPreview`, or of the Gesture, and what its commit would do, made in the call that
-     * changes it or its Items. The `beforeCommit` hooks run for it, so it shows what they write too. An added Item has
+     * The Preview: the change of `setPreview` and what its commit would do, made in the call that changes it or its
+     * Items. The `beforeCommit` hooks run for it, so it shows what they write too. An added Item has
      * an id of the Preview, which stays while the change changes; the commit gives it one from `createId`. When a hook
      * throws, the error goes to `onError` and the last Preview that worked stays. `null` without a change to show.
      */
     readonly preview: Readable<Preview<TItem> | null>;
-    /**
-     * The part of the selected Items that keys grabbed, while the grab mode is on: Bindings with `when: 'grab'` apply
-     * then, and no others. `null` without a grab, also during a Gesture of a drag.
-     */
-    readonly grab: Readable<Grab | null>;
     /** The current time, updated ten times a second while playing. For text such as a timecode. `now()` is exact. */
     readonly time: Readable<number>;
     readonly playing: Readable<boolean>;
@@ -235,8 +217,7 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
   /** The Clock that the Timeline plays with, which the playback Commands move. */
   readonly clock: Clock;
   /**
-   * Replaces the Selection. The same ids keep the object, so nothing that reads it updates. It ends the Gesture, which
-   * is about the selected Items. An id that is not an Item yet stays: an app can select an Item it just added while
+   * Replaces the Selection. The same ids keep the object, so nothing that reads it updates. An id that is not an Item yet stays: an app can select an Item it just added while
    * the owner of controlled Items has not passed it back, and the next change of the Items drops ids that are still
    * missing. Whether an Item may be selected is up to the Plugin that selects, as the selection Plugin leaves out the
    * ones whose options say they are not `selectable`.
@@ -251,27 +232,6 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
   announce<TName extends keyof Messages>(name: TName, context: Parameters<Messages<TItem>[TName]>[0]): void;
   /** The exact current time, in the unit of the TimeModel, with fractions. */
   now(): number;
-  /**
-   * Starts the Gesture, or changes the one in progress: what an input such as a drag would do to the selected Items.
-   * No Item changes until `commitGesture`. `null` ends the Gesture without a change, as the `cancel` Command does.
-   * There is no Gesture without a Selection, and a change of the Selection ends it. With `grab`, it is a Gesture of
-   * the grab mode for that part, and `state.grab` has it until the Gesture ends. A call without it is no grab.
-   */
-  setGesture(change: GestureChange | null, options?: { grab?: GrabPart | undefined }): void;
-  /**
-   * Makes a change to the selected Items at once, after the Constraints, as the commit of a Gesture with it would: the
-   * selected Items that can take it change as a group. It ends the Gesture in progress. Returns the Transaction, `null`
-   * when a Constraint or a hook stopped the change or it changes nothing, or `false` when no selected Item can take it.
-   * The move and resize Commands are made of it.
-   */
-  commitChange(change: GestureChange): Transaction<TItem> | null | false;
-  /**
-   * Ends the Gesture and makes its change, in one Transaction. Returns it, or `null` when nothing changed.
-   * It writes the Items itself, so a `move` Command of the app is not run for it: Commands are the entries for keys
-   * and code. A rule for every edit, such as a ripple, goes in a `beforeCommit` hook, which runs for a drag, for keys
-   * and for the Preview.
-   */
-  commitGesture(meta?: TransactionMeta): Transaction<TItem> | null;
   /**
    * Shows a change before it commits, in `state.preview`, or ends the one shown with `null`. Nothing changes until
    * `commitPreview`. The core runs `write` at once on a draft, with the `beforeCommit` hooks; an error of `write` throws
@@ -405,13 +365,6 @@ function movedAway(before: AnyItem | undefined, after: AnyItem | undefined): boo
   );
 }
 
-function sameChange(a: GestureChange, b: GestureChange): boolean {
-  if (a.kind === 'move') {
-    return b.kind === 'move' && a.delta === b.delta && a.trackDelta === b.trackDelta;
-  }
-  return b.kind === 'resize' && a.delta === b.delta && a.edge === b.edge;
-}
-
 function toVisibleTracks(tracks: ReadonlyMap<string, AnyTrack>): VisibleTrack[] {
   if (tracks.size === 0) {
     return [{ trackId: undefined, level: 1 }];
@@ -482,54 +435,24 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const visibleTracks = computed(() => toVisibleTracks(tracks.get()));
   const selection = atom<Selection>(options.defaultSelection ?? { kind: 'item', ids: [] });
   const focus = atom<Focus | null>(null);
-  const gesture = atom<Gesture | null>(null);
-  // The part that keys grabbed. It counts only while there is a Gesture, which a drag or the app replaces.
-  const grabPart = atom<GrabPart | null>(null);
-  const grab = computed(
-    (): Grab | null => {
-      const part = grabPart.get();
-      return part && gesture.get() ? { part } : null;
-    },
-    (current, next) => current?.part === next?.part,
-  );
-  // The change to show, from `setPreview` or the Gesture.
+  // The change to show, from `setPreview`.
   const pending = atom<PreviewRequest<TItem> | null>(null);
   const preview = atom<Preview<TItem> | null>(null);
   // What the Preview was made from, so a call that changes none of it does not run the hooks again.
   let previewInputs: readonly unknown[] = [];
   // Whether the write of the Preview changes anything, so a commit of nothing commits nothing.
   let previewChanges = false;
-
-  /** The request of a Gesture: its change, to its Items as the base has them. */
-  function requestOf(current: Gesture): PreviewRequest<TItem> {
-    return {
-      ids: current.ids,
-      write: tx => {
-        for (const id of current.ids) {
-          const item = tx.getItem(id);
-          if (item) {
-            tx.updateItem(
-              id,
-              changed(visibleTracks.get(), item, changeFor(item, current)) as Partial<Omit<TItem, 'id'>>,
-            );
-          }
-        }
-      },
-      meta: { source: 'user', command: current.kind },
-    };
-  }
-
-  /** Sets the Gesture, and the change to show with it. */
-  function setGestureState(next: Gesture | null): void {
-    gesture.set(next);
-    pending.set(next ? requestOf(next) : null);
-  }
   // What threw last for which Items, so a broken hook is reported once for a drag and not in every frame of it.
   let failed: { ids: readonly string[]; message: string } | null = null;
 
+  /** Ends the change to show. */
+  function endPreview(): void {
+    pending.set(null);
+  }
+
   /**
-   * Makes the Preview again when the Gesture or what it is made from changed. Called in a batch with each change of
-   * them, so that nothing reads a new Gesture with an old Preview. An error goes to `onError`, and the last Preview
+   * Makes the Preview again when the change to show or what it is made from changed. Called in a batch with each
+   * change of them, so that nothing reads a new change with an old Preview. An error goes to `onError`, and the last Preview
    * that worked stays.
    */
   function refreshPreview(strict = false): void {
@@ -628,10 +551,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     if (current.kind !== next.kind || !sameIds(current.ids, next.ids)) {
       batch(() => {
         selection.set(next);
-        // A Gesture is about the selected Items. A change of setPreview is not.
-        if (gesture.get()) {
-          setGestureState(null);
-        }
         refreshPreview();
       });
     }
@@ -654,7 +573,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   function endPreviewOf(changedOne: (ids: readonly string[]) => boolean): void {
     const request = pending.get();
     if (request && changedOne(request.ids)) {
-      setGestureState(null);
+      endPreview();
     }
   }
 
@@ -683,72 +602,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     return resolved;
   }
 
-  /** The change for one Item of a group: an Item that may not change its Track moves in time only. */
-  function changeFor(item: TItem, change: GestureChange): GestureChange {
-    return change.kind === 'move' && change.trackDelta !== 0 && !optionsOf(item).trackChangeable
-      ? { ...change, trackDelta: 0 }
-      : change;
-  }
-
-  /** The selected Items that a change is about: the ones that the change can be made to. */
-  function groupFor(change: GestureChange): TItem[] {
-    const all = items.get();
-    return selection
-      .get()
-      .ids.flatMap(id => all.get(id) ?? [])
-      .filter(item => takesChange(item, optionsOf(item), change));
-  }
-
-  /** Makes a change in one Transaction, or none when it changes nothing. It has been through the Constraints already. */
-  function makeChange(
-    change: GestureChange,
-    group: readonly TItem[],
-    meta?: TransactionMeta,
-  ): Transaction<TItem> | null {
-    if (change.delta === 0 && (change.kind !== 'move' || change.trackDelta === 0)) {
-      return null;
-    }
-    return timeline.transact(tx => {
-      for (const { id } of group) {
-        // From the base of the Transaction, as the Preview has it: for controlled Items, what the owner was last told.
-        const item = tx.getItem(id);
-        if (item) {
-          tx.updateItem(id, changed(visibleTracks.get(), item, changeFor(item, change)) as Partial<Omit<TItem, 'id'>>);
-        }
-      }
-    }, meta);
-  }
-
-  function changeGesture(change: GestureChange | null): void {
-    batch(() => {
-      setGestureOf(change);
-      refreshPreview();
-    });
-  }
-
-  function setGestureOf(change: GestureChange | null): void {
-    const group = change ? groupFor(change) : [];
-    if (!change || group.length === 0) {
-      setGestureState(null);
-      return;
-    }
-    checkFinite('The delta of a Gesture', change.delta);
-    if (change.kind === 'move') {
-      checkInteger('The Track delta of a Gesture', change.trackDelta);
-    }
-    const next = constrainedChange(change, group);
-    // A rejected change keeps the last one that was allowed.
-    if (!next) {
-      return;
-    }
-    const ids = group.map(item => item.id);
-    const current = gesture.get();
-    // An equal Gesture keeps its object, as an equal Selection does.
-    if (!(current && sameIds(current.ids, ids) && sameChange(current, next))) {
-      setGestureState({ ...next, ids });
-    }
-  }
-
   function announce<TName extends keyof Messages>(name: TName, context: Parameters<Messages<TItem>[TName]>[0]): void {
     // The casts: each message gets the context of its own name.
     const message = (options.messages?.[name] ?? defaultMessages[name]) as (context: unknown) => string;
@@ -756,32 +609,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     if (text) {
       emitter.emit('announce', { message: text });
     }
-  }
-
-  /**
-   * Makes a change to the selected Items, after the Constraints. Returns the Transaction, `null` when nothing changed
-   * because a Constraint or a `beforeCommit` hook stopped it, or `false` when no selected Item can take the change.
-   */
-  function commitChange(change: GestureChange): Transaction<TItem> | null | false {
-    const group = groupFor(change);
-    if (group.length === 0) {
-      batch(() => {
-        setGestureState(null);
-        refreshPreview();
-      });
-      return false;
-    }
-    const next = constrainedChange(change, group);
-    let transaction: Transaction<TItem> | null = null;
-    batch(() => {
-      // A Gesture shows what its commit would do, and that is no longer true after its Items changed.
-      setGestureState(null);
-      refreshPreview();
-      if (next) {
-        transaction = makeChange(next, group);
-      }
-    });
-    return transaction;
   }
 
   function setFocus(id: string | null): void {
@@ -827,21 +654,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   }
 
   /** The change after the Constraints, for the selected Items. `null` when one of them rejected it. */
-  function constrainedChange(change: GestureChange, group: readonly TItem[]): GestureChange | null {
-    const next = constrained(config.get().constraints, { ...change, items: group }, { timeline });
-    if (next?.kind !== 'move' || next.trackDelta === 0) {
-      return next;
-    }
-    // The Items that change Track stay on the Tracks as a group, also without the tracks Constraint or with one of the
-    // app: no Item of the group moves alone.
-    const trackDelta = limitedTrackDelta(
-      visibleTracks.get(),
-      group.filter(item => optionsOf(item).trackChangeable),
-      next.trackDelta,
-    );
-    return trackDelta === next.trackDelta ? next : { ...next, trackDelta };
-  }
-
   let draft: Draft<TItem> | null = null;
 
   /** Where a Transaction came from: what `transact` was given, or else the Command that runs. */
@@ -1069,8 +881,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       visibleTracks: isolated(visibleTracks),
       selection: isolated(selection),
       focus: isolated(focus),
-      gesture: isolated(gesture),
-      grab: isolated(grab),
       preview: isolated(preview),
       time: isolated(time),
       playing: isolated(playing),
@@ -1282,25 +1092,14 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         }
       };
     },
-    setGesture(change, gestureOptions = {}) {
-      batch(() => {
-        // A Gesture of the app or a drag is not a grab.
-        grabPart.set(gestureOptions.grab ?? null);
-        changeGesture(change);
-      });
-    },
-    commitChange,
     setPreview(request) {
-      const before = { pending: pending.get(), gesture: gesture.get() };
+      const before = pending.get();
       batch(() => {
-        // A change of the app or a Plugin is not a Gesture.
-        gesture.set(null);
         pending.set(request);
         try {
           refreshPreview(true);
         } catch (error) {
-          gesture.set(before.gesture);
-          pending.set(before.pending);
+          pending.set(before);
           throw error;
         }
       });
@@ -1313,7 +1112,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       const changes = previewChanges;
       let transaction: Transaction<TItem> | null = null;
       batch(() => {
-        setGestureState(null);
+        endPreview();
         refreshPreview();
         if (changes) {
           transaction = timeline.transact(request.write, { ...request.meta, ...meta });
@@ -1344,24 +1143,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       }, meta);
     },
 
-    commitGesture(meta) {
-      const current = gesture.get();
-      if (!current) {
-        return null;
-      }
-      const all = items.get();
-      let transaction: Transaction<TItem> | null = null;
-      batch(() => {
-        setGestureState(null);
-        refreshPreview();
-        transaction = makeChange(
-          current,
-          current.ids.flatMap(id => all.get(id) ?? []),
-          meta,
-        );
-      });
-      return transaction;
-    },
     getItem: id => items.get().get(id),
     getItemOptions(id) {
       const item = items.get().get(id);

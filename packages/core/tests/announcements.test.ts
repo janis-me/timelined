@@ -1,5 +1,6 @@
 import { createTimeline, frames, type TimelineOptions } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
+import { showChange } from './fixtures/preview';
 
 /**
  * Frames at 30 per second. Two Tracks; `a` ("Interview") is on the first from 30 to 60, selected and with the Focus,
@@ -122,9 +123,9 @@ describe('the announcements of a grab', () => {
     expect(messages.at(-1)).toBe('Cancelled, back at 0:00:01:00.');
   });
 
-  it('say nothing when a Gesture of a drag is cancelled', () => {
+  it('say nothing when a Preview that is not a grab is cancelled', () => {
     const { timeline, messages } = setup();
-    timeline.setGesture({ kind: 'move', delta: 5, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 5, trackDelta: 0 });
 
     timeline.commands.cancel();
 

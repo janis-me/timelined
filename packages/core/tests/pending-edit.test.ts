@@ -1,9 +1,16 @@
-import { type AnyItem, createTimeline, type Transaction, type TransactionWriter } from '@timelined/core';
+import {
+  type AnyItem,
+  constrain,
+  createTimeline,
+  itemsTaking,
+  type Transaction,
+  type TransactionWriter,
+} from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
 
 /** `a` from 0 to 100 and `b` from 200 to 300, on the implicit Track. */
 function setup() {
-  const timeline = createTimeline({
+  const timeline = createTimeline<AnyItem>({
     defaultItems: [
       { id: 'a', start: 0, duration: 100 },
       { id: 'b', start: 200, duration: 100 },
@@ -108,13 +115,27 @@ describe('commitPreview', () => {
 });
 
 describe('a Preview whose Items change underneath it', () => {
-  it('ends when one of its Items changes', () => {
+  it('ends when one of its Items changes its place: its start, its duration or its Track', () => {
     const { timeline } = setup();
     timeline.setPreview({ ids: ['a'], write: moveA(50) });
 
     timeline.transact(tx => tx.updateItem('a', { duration: 50 }));
 
     expect(timeline.state.preview.get()).toBeNull();
+  });
+
+  it('goes on, with the new value, when one of its Items changes another field', () => {
+    const { timeline } = setup();
+    timeline.setPreview({ ids: ['a'], write: moveA(50) });
+
+    timeline.transact(tx => tx.updateItem('a', { label: 'renamed' }));
+
+    expect(timeline.state.preview.get()?.items.get('a')).toEqual({
+      id: 'a',
+      start: 50,
+      duration: 100,
+      label: 'renamed',
+    });
   });
 
   it('ends when one of its Items is removed', () => {
@@ -152,5 +173,78 @@ describe('a Preview whose Items change underneath it', () => {
     timeline.setSelection({ kind: 'item', ids: ['b'] });
 
     expect(timeline.state.preview.get()?.items.get('a')?.start).toBe(50);
+  });
+});
+
+describe('a Preview whose hook throws', () => {
+  it('has the write of the latest call, with the Items of the last Preview that worked, so its Gesture goes on', () => {
+    const onError = vi.fn();
+    const timeline = createTimeline({
+      defaultItems: [{ id: 'a', start: 0, duration: 100 }],
+      plugins: defaults => [
+        ...defaults,
+        {
+          name: 'fails-late',
+          beforeCommit: (_, { edit }) => {
+            if ((edit.items.updated.a?.[1].start ?? 0) >= 60) {
+              throw new Error('hook');
+            }
+          },
+        },
+      ],
+      onError,
+    });
+    timeline.setPreview({ ids: ['a'], write: moveA(50) });
+    const write = moveA(60);
+
+    timeline.setPreview({ ids: ['a'], write });
+
+    const shown = timeline.state.preview.get();
+    expect([shown?.write === write, shown?.items.get('a')?.start, onError.mock.calls.length]).toEqual([true, 50, 1]);
+  });
+});
+
+describe('a Preview of controlled Items', () => {
+  it('stays when the owner passes new objects with the same nested values', () => {
+    const items: AnyItem[] = [{ id: 'a', start: 0, duration: 100, options: { movable: true } }];
+    const timeline = createTimeline({ items, onItemsChange: () => undefined });
+    timeline.setPreview({ ids: ['a'], write: moveA(50) });
+
+    timeline.setOptions({ items: [{ id: 'a', start: 0, duration: 100, options: { movable: true } }] });
+
+    expect(timeline.state.preview.get()?.items.get('a')?.start).toBe(50);
+  });
+
+  it('stays for an id that is not an Item yet while other Items change', () => {
+    const items: AnyItem[] = [{ id: 'a', start: 0, duration: 100 }];
+    const timeline = createTimeline({ items, onItemsChange: () => undefined });
+    timeline.setPreview({ ids: ['a', 'soon'], write: moveA(50) });
+
+    timeline.setOptions({ items: [...items, { id: 'b', start: 300, duration: 10 }] });
+
+    expect(timeline.state.preview.get()?.items.get('a')?.start).toBe(50);
+  });
+});
+
+describe('the meta of commitPreview', () => {
+  it('goes over the meta of the request, field by field', () => {
+    const { timeline, transactions } = setup();
+    timeline.setPreview({ ids: ['a'], write: moveA(50), meta: { source: 'user', command: 'move' } });
+
+    timeline.commitPreview({ command: 'drop' });
+
+    expect([transactions[0]?.source, transactions[0]?.command]).toEqual(['user', 'drop']);
+  });
+});
+
+describe('constrain', () => {
+  it('throws for a delta that is not a finite number', () => {
+    const { timeline } = setup();
+    timeline.setSelection({ kind: 'item', ids: ['a'] });
+    const items = itemsTaking(timeline, { kind: 'move', delta: 0, trackDelta: 0 });
+
+    expect(() => constrain(timeline, { kind: 'move', delta: Number.NaN, trackDelta: 0, items })).toThrow(
+      'The delta of a change',
+    );
   });
 });

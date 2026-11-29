@@ -77,7 +77,8 @@ export function createWriter(view: View, registry: Registry): Writer {
     setAttribute(element, 'aria-selected', selectable ? String(selected) : null);
     const focusedId = timeline.state.focus.get()?.id;
     setAttribute(element, 'data-focused', focusedId === id ? '' : null);
-    setAttribute(element, 'data-dragging', timeline.state.gesture.get()?.ids.includes(id) ? '' : null);
+    // An Item of the Preview, of a drag, a grab or the app.
+    setAttribute(element, 'data-dragging', timeline.state.preview.get()?.ids.includes(id) ? '' : null);
     // An Item that the Preview removes keeps its element only while it has the Focus. The app can hide it.
     setAttribute(element, 'data-removed', timeline.state.preview.get()?.removed.has(id) ? '' : null);
     // One Item element is a stop of the Tab key: the one with the Focus, or else the first that registered.
@@ -255,14 +256,11 @@ export function createWriter(view: View, registry: Registry): Writer {
         }),
         // The Item options, such as `selectable`, can change with an option or a Plugin.
         timeline.state.config.subscribe(forItems(writeState)),
-        withPrevious(timeline.state.gesture, (next, previous) =>
-          forIds(writeState, [...(next?.ids ?? []), ...(previous?.ids ?? [])]),
-        ),
         withPrevious(timeline.state.preview, (next, previous) => {
           const { items: nextItems, removed: nextRemoved } = next ?? EMPTY_PREVIEW;
           const { items: previousItems, removed: previousRemoved } = previous ?? EMPTY_PREVIEW;
           const removed = [...nextRemoved, ...previousRemoved];
-          forIds(writeState, removed);
+          forIds(writeState, [...removed, ...(next?.ids ?? []), ...(previous?.ids ?? [])]);
           const ids = [...nextItems.keys(), ...previousItems.keys()];
           forIds(writeGeometry, ids);
           writeOverlapOn([

@@ -1,93 +1,131 @@
 import { editingBindings } from '../bindings';
 import { checkFinite, checkInteger } from '../check';
-import { constrained, defaultConstraints } from '../constraints';
+import { defaultConstraints } from '../constraints';
+import { constrain, itemsTaking, writeChange } from '../edit-rules';
 import type { Plugin } from '../plugins';
 import type { PointerHandler } from '../pointer';
 import { batch } from '../reactive';
 import type { AnyItem, GestureChange } from '../records';
 import { snapped } from '../snapping';
-import { cancel, canTake, formatTime, keyStepFrom, runIfThere, selectedItems } from './shared';
+import type { TimelineInstance } from '../timeline';
+import type { Transaction } from '../transaction';
+import { cancel, formatTime, keyStepFrom, runIfThere, selectedItems } from './shared';
+
+/** Makes a move or a resize of the selected Items at once, after the Constraints, as the commit of a drag would. */
+function commitChange(timeline: TimelineInstance, change: GestureChange): Transaction | null | false {
+  const items = itemsTaking(timeline, change);
+  if (items.length === 0) {
+    return false;
+  }
+  const next = constrain(timeline, { ...change, items });
+  if (!next || (next.delta === 0 && (next.kind !== 'move' || next.trackDelta === 0))) {
+    return null;
+  }
+  return timeline.transact(writeChange(timeline, ids(items), next));
+}
+
+const ids = (items: readonly AnyItem[]): string[] => items.map(item => item.id);
 
 /**
- * A drag on an Item moves the selected Items, and one on an edge resizes them at that edge, as a Gesture that commits
- * when the drag ends. The Item is selected first, unless it is selected already. An edge of a Point has nothing to
- * resize. The drag snaps as the View says, to the snap sources of the Timeline.
+ * A drag on an Item moves the selected Items, and one on an edge resizes them at that edge: a Gesture, shown with
+ * `setPreview`, that commits when the drag ends. The Item is selected first, unless it is selected already. An edge of
+ * a Point has nothing to resize. The drag snaps as the View says, to the snap sources of the Timeline. It is about the
+ * Items it started with, and goes on only while the Preview is the one it set last.
  */
-const editingPointer: PointerHandler = {
-  drag({ target, time, trackIndex }, { timeline, view, snap }) {
-    if (target.kind !== 'item' && target.kind !== 'itemEdge') {
-      return null;
-    }
-    const item = timeline.getItem(target.id);
-    if (!item || (target.kind === 'itemEdge' && item.duration === undefined)) {
-      // A drag that does not start must not leave a Gesture from before it, which nothing would end.
-      timeline.setGesture(null);
-      return null;
-    }
-    const { id } = target;
-    batch(() => {
-      runIfThere(timeline, view, { command: 'focus', args: { id } });
-      if (!timeline.state.selection.get().ids.includes(id)) {
-        timeline.run({ command: 'select', args: { ids: [id] } }, view);
+function dragHandler(drags: { write: unknown }): PointerHandler {
+  return {
+    drag({ target, time, trackIndex }, { timeline, view, snap }) {
+      if (target.kind !== 'item' && target.kind !== 'itemEdge') {
+        return null;
       }
-      // A rejected start keeps the last Gesture, which must not be one from before this drag.
-      timeline.setGesture(null);
-      timeline.setGesture(
+      const item = timeline.getItem(target.id);
+      if (!item || (target.kind === 'itemEdge' && item.duration === undefined)) {
+        return null;
+      }
+      const { id } = target;
+      const start: GestureChange =
         target.kind === 'item'
           ? { kind: 'move', delta: 0, trackDelta: 0 }
-          : { kind: 'resize', edge: target.edge, delta: 0 },
-      );
-    });
-    // Without a Gesture, because a Constraint rejected it, the press stays a click.
-    if (!timeline.state.gesture.get()) {
-      return null;
-    }
-    // The start is kept as a time, so a pan or a zoom during the drag does not move the grab.
-    let trackDelta = 0;
-    return {
-      move(at) {
-        const current = timeline.state.gesture.get();
-        // The Gesture can be over before the pointer is released: the cancel Command ends it.
-        if (!current) {
-          return false;
+          : { kind: 'resize', edge: target.edge, delta: 0 };
+      const command = start.kind;
+      let items: AnyItem[] = [];
+      let shown: GestureChange | null = null;
+      batch(() => {
+        runIfThere(timeline, view, { command: 'focus', args: { id } });
+        if (!timeline.state.selection.get().ids.includes(id)) {
+          timeline.run({ command: 'select', args: { ids: [id] } }, view);
         }
-        const delta = Math.round(at.time - time);
-        let change: GestureChange;
-        if (target.kind === 'itemEdge') {
-          change = { kind: 'resize', edge: target.edge, delta };
-        } else {
-          if (at.trackIndex !== null && trackIndex !== null) {
-            trackDelta = at.trackIndex - trackIndex;
+        items = itemsTaking(timeline, start);
+        shown = items.length > 0 ? constrain(timeline, { ...start, items }) : null;
+        if (shown) {
+          show(shown);
+        }
+      });
+      // Without a change to show, because no Item can take it or a Constraint rejected it, the press stays a click.
+      if (!shown) {
+        return null;
+      }
+      function show(change: GestureChange): void {
+        const write = writeChange(timeline, ids(items), change);
+        timeline.setPreview({ ids: ids(items), write, meta: { source: 'user', command } });
+        // After setPreview, which throws for a write that throws and keeps the Preview before.
+        drags.write = write;
+      }
+      const ours = (): boolean => timeline.state.preview.get()?.write === drags.write;
+      // The start is kept as a time, so a pan or a zoom during the drag does not move the grab.
+      let trackDelta = 0;
+      return {
+        move(at) {
+          if (!ours()) {
+            return false;
           }
-          change = { kind: 'move', delta, trackDelta };
-        }
-        const all = timeline.state.items.get();
-        const items = current.ids.flatMap(moving => all.get(moving) ?? []);
-        const reach = snap.reach(at.mod);
-        const result =
-          reach === null
-            ? { change, snap: null }
-            : snapped(timeline.state.config.get().snapSources, change, reach, { timeline, view, items });
-        batch(() => {
-          timeline.setGesture(result.change);
-          // The snap time counts only when the Constraints left it in reach.
-          const reached = timeline.state.gesture.get()?.delta === result.change.delta;
-          snap.show(reached ? result.snap : null);
-        });
-        return true;
-      },
-      end() {
-        timeline.commitGesture({ source: 'user', command: target.kind === 'item' ? 'move' : 'resize' });
-      },
-      cancel() {
-        timeline.setGesture(null);
-      },
-    };
-  },
-};
+          const delta = Math.round(at.time - time);
+          let change: GestureChange;
+          if (target.kind === 'itemEdge') {
+            change = { kind: 'resize', edge: target.edge, delta };
+          } else {
+            if (at.trackIndex !== null && trackIndex !== null) {
+              trackDelta = at.trackIndex - trackIndex;
+            }
+            change = { kind: 'move', delta, trackDelta };
+          }
+          const reach = snap.reach(at.mod);
+          const result =
+            reach === null
+              ? { change, snap: null }
+              : snapped(timeline.state.config.get().snapSources, change, reach, { timeline, view, items });
+          const next = constrain(timeline, { ...result.change, items });
+          // A rejected change keeps the last one that was allowed.
+          if (next) {
+            batch(() => {
+              show(next);
+              // The snap time counts only when the Constraints left it in reach.
+              snap.show(next.delta === result.change.delta ? result.snap : null);
+            });
+          }
+          return true;
+        },
+        end() {
+          if (ours()) {
+            timeline.commitPreview();
+          }
+          drags.write = null;
+        },
+        cancel() {
+          if (ours()) {
+            timeline.setPreview(null);
+          }
+          drags.write = null;
+        },
+      };
+    },
+  };
+}
 
 /** Moving, resizing, splitting and removing the selected Items, with the keys and the Constraints for it. */
 export function editingPlugin(): Plugin {
+  // The write of the drag in progress, so the drag knows its Preview from one that replaced it.
+  const drags: { write: unknown } = { write: null };
   return {
     name: 'editing',
     commands: {
@@ -95,27 +133,25 @@ export function editingPlugin(): Plugin {
         run({ timeline }, { delta = 0, trackDelta = 0 }) {
           checkFinite('The delta of a move', delta);
           checkInteger('The Track delta of a move', trackDelta);
-          return timeline.commitChange({ kind: 'move', delta, trackDelta }) !== false;
+          return commitChange(timeline, { kind: 'move', delta, trackDelta }) !== false;
         },
       },
       resize: {
         run({ timeline }, { edge, delta }) {
           checkFinite('The delta of a resize', delta);
-          return timeline.commitChange({ kind: 'resize', edge, delta }) !== false;
+          return commitChange(timeline, { kind: 'resize', edge, delta }) !== false;
         },
       },
       nudge: {
         run({ timeline, view }, { direction, large = false }) {
-          const group = selectedItems(timeline).filter(item =>
-            canTake(timeline, item, { kind: 'move', delta: 0, trackDelta: 0 }),
-          );
+          const group = itemsTaking(timeline, { kind: 'move', delta: 0, trackDelta: 0 });
           const focused = timeline.state.focus.get()?.id;
           const reference = group.find(item => item.id === focused) ?? group[0];
           if (!reference) {
             return false;
           }
           const to = keyStepFrom(timeline, view, reference.start, direction, large);
-          const done = timeline.commitChange({ kind: 'move', delta: to - reference.start, trackDelta: 0 });
+          const done = commitChange(timeline, { kind: 'move', delta: to - reference.start, trackDelta: 0 });
           // Said from the Transaction and not from the Items, which an owner of controlled Items passes back later.
           const moved = done ? done.items.updated[reference.id] : undefined;
           if (moved && moved[1].start !== moved[0].start) {
@@ -140,8 +176,8 @@ export function editingPlugin(): Plugin {
       split: {
         run({ timeline }, { at = timeline.now() }) {
           checkFinite('The time of a split', at);
-          const inside = (cut: number) => (item: AnyItem) =>
-            item.duration !== undefined && item.start < cut && cut < item.start + item.duration;
+          const inside = (time: number) => (item: AnyItem) =>
+            item.duration !== undefined && item.start < time && time < item.start + item.duration;
           const group = selectedItems(timeline).filter(item => {
             const { splittable, selectable } = timeline.getItemOptions(item.id);
             return inside(at)(item) && splittable && selectable;
@@ -149,22 +185,15 @@ export function editingPlugin(): Plugin {
           if (group.length === 0) {
             return false;
           }
-          const next = constrained(
-            timeline.state.config.get().constraints,
-            { kind: 'split', at, items: group },
-            { timeline },
-          );
-          batch(() => {
-            timeline.setGesture(null);
-            const cut = next ? group.filter(inside(next.at)) : [];
-            if (next && cut.length > 0) {
-              timeline.transact(tx => {
-                for (const item of cut) {
-                  tx.splitItem(item.id, next.at);
-                }
-              });
-            }
-          });
+          const next = constrain(timeline, { kind: 'split', at, items: group });
+          const cut = next ? group.filter(inside(next.at)) : [];
+          if (next && cut.length > 0) {
+            timeline.transact(tx => {
+              for (const item of cut) {
+                tx.splitItem(item.id, next.at);
+              }
+            });
+          }
           return true;
         },
       },
@@ -188,7 +217,7 @@ export function editingPlugin(): Plugin {
       cancel,
     },
     bindings: editingBindings,
-    pointerHandlers: [editingPointer],
+    pointerHandlers: [dragHandler(drags)],
     constraints: defaultConstraints,
   };
 }

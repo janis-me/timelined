@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { mount, mountRegistered } from './fixtures/mount';
+import { showChange } from './fixtures/preview';
 
 describe('the element of an Item', () => {
   it('has data-selected and aria-selected="true" while the Item is selected', () => {
@@ -72,14 +73,14 @@ describe('the element of an Item', () => {
 });
 
 describe('data-removed on an Item', () => {
-  it('is on an Item that the Preview of a Gesture removes, and goes with the Gesture', () => {
+  it('is on an Item that the Preview removes, and goes with the Preview', () => {
     const { timeline, a } = mountRegistered();
     timeline.use({ name: 'remove-a', beforeCommit: tx => tx.getItem('a') && tx.removeItem('a') });
     timeline.commands.select({ ids: ['b'] });
 
-    timeline.setGesture({ kind: 'move', delta: 100, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 100, trackDelta: 0 });
     const during = a.hasAttribute('data-removed');
-    timeline.setGesture(null);
+    timeline.setPreview(null);
 
     expect([during, a.hasAttribute('data-removed')]).toEqual([true, false]);
   });

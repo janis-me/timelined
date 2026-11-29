@@ -1,5 +1,6 @@
 import { createTimeline, createView, frames, grabMode, type TimelineOptions } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
+import { showChange } from './fixtures/preview';
 
 const noMods = { shift: false, alt: false, mod: false, repeat: false };
 
@@ -27,27 +28,28 @@ function setup(options: TimelineOptions = {}) {
     const item = timeline.getItem(id);
     return [item?.trackId, item?.start, item?.duration];
   };
-  return { timeline, view, press, spanOf };
+  const grabbing = () => grabMode.active({ timeline, view });
+  const shownA = () => timeline.state.preview.get()?.items.get('a');
+  return { timeline, view, press, spanOf, grabbing, shownA };
 }
 
 describe('the grab Command', () => {
-  it('grabs the selected Items into a Gesture that moves them', () => {
-    const { timeline } = setup();
+  it('grabs the selected Items into a Preview of a move, in the grab mode', () => {
+    const { timeline, grabbing } = setup();
 
     timeline.commands.grab({});
 
-    expect([timeline.state.grab.get(), timeline.state.gesture.get()]).toEqual([
-      { part: 'item' },
-      { kind: 'move', ids: ['a'], delta: 0, trackDelta: 0 },
-    ]);
+    const shown = timeline.state.preview.get();
+    expect([grabbing(), shown?.ids, shown?.meta?.command]).toEqual([true, ['a'], 'move']);
   });
 
-  it('grabs an edge into a Gesture that resizes them', () => {
-    const { timeline } = setup();
+  it('grabs an edge into a Preview that resizes them at that edge', () => {
+    const { timeline, view, shownA } = setup();
 
     timeline.commands.grab({ part: 'end' });
+    timeline.run({ command: 'grabStep', args: { direction: 'later' } }, view);
 
-    expect(timeline.state.gesture.get()).toEqual({ kind: 'resize', ids: ['a'], edge: 'end', delta: 0 });
+    expect(shownA()).toEqual({ id: 'a', trackId: 't1', start: 100, duration: 101 });
   });
 
   it('selects the Item with the Focus first when it is not selected, as a drag does', () => {
@@ -55,7 +57,7 @@ describe('the grab Command', () => {
 
     timeline.commands.grab({});
 
-    expect(timeline.state.gesture.get()?.ids).toEqual(['a']);
+    expect(timeline.state.preview.get()?.ids).toEqual(['a']);
   });
 
   it('changes nothing, not even the Selection, when the Item with the Focus is a Point and an edge is grabbed', () => {
@@ -69,18 +71,19 @@ describe('the grab Command', () => {
   it('does nothing and leaves the key to the page without a Selection and a Focus', () => {
     const timeline = createTimeline({ defaultItems: [{ id: 'a', start: 0, duration: 10 }] });
 
-    expect([timeline.commands.grab({}), timeline.state.grab.get()]).toEqual([false, null]);
+    expect([timeline.commands.grab({}), timeline.state.preview.get()]).toEqual([false, null]);
   });
 
-  it('leaves no Gesture from before, which a drop would commit, when a Constraint rejects the grab', () => {
-    const { timeline } = setup({
+  it('leaves a Preview that it did not make alone when a Constraint rejects the grab', () => {
+    const { timeline, grabbing } = setup({
       constraints: defaults => [...defaults, { key: 'no-resize', apply: p => (p.kind === 'resize' ? null : p) }],
     });
-    timeline.setGesture({ kind: 'move', delta: 30, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 30, trackDelta: 0 });
+    const before = timeline.state.preview.get();
 
     const grabbed = timeline.commands.grab({ part: 'end' });
 
-    expect([grabbed, timeline.state.grab.get(), timeline.state.gesture.get()]).toEqual([false, null, null]);
+    expect([grabbed, grabbing(), timeline.state.preview.get() === before]).toEqual([false, false, true]);
   });
 
   it('keeps the Selection when a Constraint rejects the grab', () => {
@@ -95,72 +98,97 @@ describe('the grab Command', () => {
   });
 
   it('commits the part grabbed before when it grabs another part, and goes on with the new one', () => {
-    const { timeline, view, spanOf } = setup();
+    const { timeline, view, spanOf, grabbing } = setup();
     timeline.commands.grab({});
     timeline.run({ command: 'grabStep', args: { direction: 'later' } }, view);
 
     timeline.commands.grab({ part: 'end' });
 
-    expect([spanOf('a'), timeline.state.grab.get()]).toEqual([['t1', 101, 100], { part: 'end' }]);
+    expect([spanOf('a'), grabbing(), timeline.state.preview.get()?.meta?.command]).toEqual([
+      ['t1', 101, 100],
+      true,
+      'resize',
+    ]);
+  });
+
+  it('keeps the grab of the part before, without a commit, when no grabbed Item can take the new part', () => {
+    const { timeline, view, spanOf, grabbing, shownA } = setup({
+      defaultItems: [{ id: 'a', trackId: 't1', start: 100 }],
+    });
+    timeline.commands.grab({});
+    timeline.run({ command: 'grabStep', args: { direction: 'later' } }, view);
+
+    const grabbed = timeline.commands.grab({ part: 'end' });
+
+    expect([grabbed, spanOf('a'), grabbing(), shownA()?.start]).toEqual([false, ['t1', 100, undefined], true, 101]);
   });
 });
 
-describe('the grab state', () => {
-  it('ends with the Gesture, for example when the Selection changes', () => {
-    const { timeline } = setup();
+describe('the grab mode', () => {
+  it('stays on when the Selection changes', () => {
+    const { timeline, grabbing } = setup();
     timeline.commands.grab({});
 
     timeline.commands.select({ ids: ['b'] });
 
-    expect(timeline.state.grab.get()).toBeNull();
+    expect(grabbing()).toBe(true);
   });
 
-  it('is not there for a Gesture of a drag', () => {
-    const { timeline } = setup();
+  it('ends with its Preview, for example when a Transaction changes a grabbed Item', () => {
+    const { timeline, grabbing } = setup();
+    timeline.commands.grab({});
 
-    timeline.setGesture({ kind: 'move', delta: 10, trackDelta: 0 });
+    timeline.transact(tx => tx.updateItem('a', { duration: 50 }));
 
-    expect(timeline.state.grab.get()).toBeNull();
+    expect(grabbing()).toBe(false);
+  });
+
+  it('is off for a Preview that the grab Plugin did not make', () => {
+    const { timeline, grabbing } = setup();
+
+    showChange(timeline, { kind: 'move', delta: 10, trackDelta: 0 });
+
+    expect(grabbing()).toBe(false);
   });
 });
 
 describe('the grabStep Command', () => {
   it('moves the grabbed Items by a key step of the View', () => {
-    const { timeline, view } = setup();
+    const { timeline, view, shownA } = setup();
     timeline.commands.grab({});
 
     timeline.run({ command: 'grabStep', args: { direction: 'later', large: true } }, view);
 
-    expect(timeline.state.gesture.get()?.delta).toBe(10);
+    expect(shownA()?.start).toBe(110);
   });
 
   it('adds up its steps', () => {
-    const { timeline, view } = setup();
+    const { timeline, view, shownA } = setup();
     timeline.commands.grab({});
 
     timeline.run({ command: 'grabStep', args: { direction: 'later' } }, view);
     timeline.run({ command: 'grabStep', args: { direction: 'later' } }, view);
 
-    expect(timeline.state.gesture.get()?.delta).toBe(2);
+    expect(shownA()?.start).toBe(102);
   });
 
   it('moves the grabbed Items to the Track below and above', () => {
-    const { timeline, view } = setup();
+    const { timeline, view, shownA } = setup();
     timeline.commands.grab({});
 
     timeline.run({ command: 'grabStep', args: { direction: 'down' } }, view);
 
-    expect(timeline.state.gesture.get()).toMatchObject({ trackDelta: 1 });
+    expect(shownA()?.trackId).toBe('t2');
   });
 
   it('moves a grabbed edge, and not between Tracks', () => {
-    const { timeline, view } = setup();
+    const { timeline, view, shownA } = setup();
     timeline.commands.grab({ part: 'start' });
 
     timeline.run({ command: 'grabStep', args: { direction: 'earlier' } }, view);
     timeline.run({ command: 'grabStep', args: { direction: 'down' } }, view);
 
-    expect(timeline.state.gesture.get()).toEqual({ kind: 'resize', ids: ['a'], edge: 'start', delta: -1 });
+    expect(shownA()).toEqual({ id: 'a', trackId: 't1', start: 99, duration: 101 });
   });
 
   it('steps from the grid of the View to its next line, from where the edge is in the Preview', () => {
@@ -173,10 +201,11 @@ describe('the grabStep Command', () => {
     timeline.commands.grab({});
 
     timeline.run({ command: 'grabStep', args: { direction: 'later' } }, view);
-    const first = timeline.state.gesture.get()?.delta ?? 0;
+    const first = timeline.state.preview.get()?.items.get('a')?.start;
     timeline.run({ command: 'grabStep', args: { direction: 'later' } }, view);
 
-    expect(130 + (timeline.state.gesture.get()?.delta ?? 0)).toBe(view.stepFrom(130 + first, 'later'));
+    // The lines of the grid are 100 apart at this zoom.
+    expect([first, timeline.state.preview.get()?.items.get('a')?.start]).toEqual([200, 300]);
   });
 
   it('does nothing and leaves the key to the page without a grab', () => {
@@ -188,13 +217,13 @@ describe('the grabStep Command', () => {
 
 describe('the drop Command', () => {
   it('commits the grabbed change and ends the grab', () => {
-    const { timeline, view, spanOf } = setup();
+    const { timeline, view, spanOf, grabbing } = setup();
     timeline.commands.grab({});
     timeline.run({ command: 'grabStep', args: { direction: 'down' } }, view);
 
     timeline.commands.drop();
 
-    expect([spanOf('a'), timeline.state.grab.get()]).toEqual([['t2', 100, 100], null]);
+    expect([spanOf('a'), grabbing()]).toEqual([['t2', 100, 100], false]);
   });
 
   it('does nothing and leaves the key to the page without a grab', () => {
@@ -209,21 +238,21 @@ describe('the default Bindings of the grab mode', () => {
     ['Alt+Enter', 'Enter', { alt: true }],
     ['F2', 'F2', {}],
   ] as const)('grab with %s', ([, key, mods]) => {
-    const { timeline, press } = setup();
+    const { press, grabbing } = setup();
 
     press(key, mods);
 
-    expect(timeline.state.grab.get()).toEqual({ part: 'item' });
+    expect(grabbing()).toBe(true);
   });
 
   it('pick the start edge, the end edge and the whole Item with the keys right of P', () => {
-    const { timeline, press } = setup();
+    const { timeline, press } = setup({ messages: { part: ({ part }) => part } });
     press('Enter', { alt: true });
-    const parts = [];
+    const parts: string[] = [];
+    timeline.on('announce', ({ message }) => parts.push(message));
 
     for (const code of ['BracketLeft', 'BracketRight', 'Backslash']) {
       press('x', { code });
-      parts.push(timeline.state.grab.get()?.part);
     }
 
     expect(parts).toEqual(['start', 'end', 'item']);
@@ -242,13 +271,13 @@ describe('the default Bindings of the grab mode', () => {
   });
 
   it('cancel with Escape', () => {
-    const { timeline, press, spanOf } = setup();
+    const { press, spanOf, grabbing } = setup();
     press('Enter', { alt: true });
     press('ArrowRight');
 
     press('Escape');
 
-    expect([spanOf('a'), timeline.state.grab.get()]).toEqual([['t1', 100, 100], null]);
+    expect([spanOf('a'), grabbing()]).toEqual([['t1', 100, 100], false]);
   });
 
   it('give the arrow keys no other job while grabbed: the Focus stays', () => {
@@ -269,7 +298,7 @@ describe('the default Bindings of the grab mode', () => {
 
 describe('a Binding with the grab mode in when', () => {
   it('runs only in the grab mode, and one without a mode only outside it', () => {
-    const { timeline, press } = setup({
+    const { timeline, press, grabbing } = setup({
       bindings: [
         { key: 'p', command: 'play' },
         { key: 'g', command: 'grab', args: {} },
@@ -280,6 +309,6 @@ describe('a Binding with the grab mode in when', () => {
 
     press('p');
 
-    expect([timeline.state.playing.get(), timeline.state.grab.get()]).toEqual([false, null]);
+    expect([timeline.state.playing.get(), grabbing()]).toEqual([false, false]);
   });
 });

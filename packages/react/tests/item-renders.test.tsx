@@ -3,6 +3,7 @@ import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { CountedClip, ExposeView, ItemProbe, PreviewStart } from './fixtures/components';
 import { clipRenders } from './fixtures/counts';
+import { showChange } from './fixtures/preview';
 import { render } from './fixtures/render';
 
 describe('an Item component', () => {
@@ -49,7 +50,7 @@ describe('useItem', () => {
 });
 
 describe('usePreviewItem', () => {
-  it('gives the Item as the Preview of a Gesture has it, and as it is again when the Gesture ends', async () => {
+  it('gives the Item as the Preview has it, and as it is again when the Preview ends', async () => {
     let view: View | undefined;
     const container = await render(
       <Timeline.Provider
@@ -64,9 +65,9 @@ describe('usePreviewItem', () => {
     );
     const text = () => container.querySelector('output')?.textContent;
 
-    act(() => view?.timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 }));
+    act(() => view && showChange(view.timeline, { kind: 'move', delta: 50, trackDelta: 0 }));
     const during = text();
-    act(() => view?.timeline.setGesture(null));
+    act(() => view?.timeline.setPreview(null));
 
     expect([during, text()]).toEqual(['50', '0']);
   });

@@ -3,10 +3,12 @@ import {
   createTimeline,
   createView,
   durationConstraint,
+  grabMode,
   type TimelineOptions,
   type Transaction,
 } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
+import { showChange } from './fixtures/preview';
 
 const invalid = expect.objectContaining({ code: 'invalid-argument' });
 const noMods = { shift: false, alt: false, mod: false, repeat: false };
@@ -116,23 +118,23 @@ describe('the split Command', () => {
     expect([timeline.state.selection.get().ids, timeline.state.focus.get()?.id]).toEqual([['a', 'b', 'point'], 'a']);
   });
 
-  it('ends the Gesture in progress', () => {
+  it('ends a Preview of an Item that it cuts', () => {
     const { timeline } = setup();
-    timeline.setGesture({ kind: 'move', delta: 10, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 10, trackDelta: 0 });
 
     timeline.commands.split({ at: 180 });
 
-    expect(timeline.state.gesture.get()).toBeNull();
+    expect(timeline.state.preview.get()).toBeNull();
   });
 
-  it('ends the Gesture in progress also when a Constraint rejects it', () => {
+  it('leaves a Preview alone when a Constraint rejects the split', () => {
     const noSplit: Constraint = { key: 'no-split', apply: proposal => (proposal.kind === 'split' ? null : proposal) };
     const { timeline } = setup({ constraints: defaults => [...defaults, noSplit] });
-    timeline.setGesture({ kind: 'move', delta: 10, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 10, trackDelta: 0 });
 
     timeline.commands.split({ at: 180 });
 
-    expect(timeline.state.gesture.get()).toBeNull();
+    expect(timeline.state.preview.get()?.items.get('a')?.start).toBe(110);
   });
 
   it('does nothing and leaves the key to the page when no selected Item is cut', () => {
@@ -292,6 +294,6 @@ describe('the default Binding for a split', () => {
 
     view.input({ type: 'key', key: 's', code: 'KeyS', ...noMods });
 
-    expect([transactions.length, timeline.state.grab.get()]).toEqual([0, { part: 'item' }]);
+    expect([transactions.length, grabMode.active({ timeline, view })]).toEqual([0, true]);
   });
 });

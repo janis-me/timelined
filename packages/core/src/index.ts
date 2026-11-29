@@ -2,18 +2,20 @@ export type { Messages, StepMessageContext } from './announcements';
 export { defaultMessages } from './announcements';
 export { applyDiffToArray, invertDiff } from './apply-diff';
 export type { Binding, KeyMode, KeyModeContext, KeyPress } from './bindings';
-export { defaultBindings, grabMode } from './bindings';
+export { defaultBindings } from './bindings';
 export type { Clock } from './clock';
 export { createClock } from './clock';
 export type { CommandCall, CommandContext, CommandDef, CommandDefs, CommandFunctions, Commands } from './commands';
 export type { Constraint, ConstraintContext, Proposal } from './constraints';
 export { boundsConstraint, defaultConstraints, durationConstraint, tracksConstraint } from './constraints';
+export { constrain, itemsTaking, writeChange } from './edit-rules';
 export type { TimelinedErrorCode } from './errors';
 export { TimelinedError } from './errors';
 export { defaultPlugins } from './features/defaults';
 export { editingPlugin } from './features/editing';
 export { focusPlugin } from './features/focus';
 export { grabPlugin } from './features/grab';
+export { grabMode } from './features/grab-mode';
 export { playbackPlugin } from './features/playback';
 export { defaultSelectionRange, type SelectionRange, selectionPlugin } from './features/selection';
 export { snappingPlugin } from './features/snapping';
@@ -38,9 +40,7 @@ export type {
   AnyItem,
   AnyTrack,
   Focus,
-  Gesture,
   GestureChange,
-  Grab,
   GrabPart,
   Selection,
   SplitChange,

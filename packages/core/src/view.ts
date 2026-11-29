@@ -323,8 +323,8 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   let pointer: { x: number; trackIndex: number | null; mod: boolean } | null = null;
 
   const lastSnap = atom<Snap | null>(null);
-  // Only while there is a Gesture: the cancel Command ends it without an input of the View.
-  const snap = computed(() => (timeline.state.gesture.get() ? lastSnap.get() : null));
+  // Only while there is a Preview: the cancel Command ends it without an input of the View.
+  const snap = computed(() => (timeline.state.preview.get() ? lastSnap.get() : null));
 
   let pointerContext: PointerContext | null = null;
   function contextOfPointer(): PointerContext {

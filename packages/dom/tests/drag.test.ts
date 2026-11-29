@@ -50,7 +50,7 @@ describe('a press of the main button on an Item', () => {
     pointer('pointermove', lane, 13);
     await nextFrame();
 
-    expect(timeline.state.gesture.get()).toBeNull();
+    expect(timeline.state.preview.get()).toBeNull();
   });
 
   it('follows the last position of the pointer in a frame', async () => {
@@ -165,7 +165,7 @@ describe('a press of the main button on an Item', () => {
 
     pointer('pointermove', lane, 90, 5, { button: -1, buttons: 0 });
 
-    expect([timeline.state.gesture.get(), timeline.getItem('a')?.start]).toEqual([null, 0]);
+    expect([timeline.state.preview.get(), timeline.getItem('a')?.start]).toEqual([null, 0]);
   });
 });
 
@@ -177,7 +177,7 @@ describe('a press on the empty part of a lane', () => {
     pointer('pointermove', lane, 250, 50);
     await nextFrame();
 
-    expect(timeline.state.gesture.get()).toBeNull();
+    expect(timeline.state.preview.get()).toBeNull();
   });
 });
 

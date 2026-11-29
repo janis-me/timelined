@@ -69,7 +69,7 @@ describe('with base.css', () => {
     expect(itemBox.height).toBe(40);
   });
 
-  it('an Item of a Gesture is above an Item after it in the lane', () => {
+  it('an Item of a Preview is above an Item after it in the lane', () => {
     const lane = part('track-lane');
     lane.style.cssText = 'position: relative; width: 500px; height: 40px';
     const dragged = part('item');
@@ -99,7 +99,7 @@ describe('with base.css', () => {
     expect(document.elementFromPoint(box.left + 50, box.top + 20)).toBe(selected);
   });
 
-  it('an Item of a Gesture is above a selected Item after it in the lane', () => {
+  it('an Item of a Preview is above a selected Item after it in the lane', () => {
     const lane = part('track-lane');
     lane.style.cssText = 'position: relative; width: 500px; height: 40px';
     const dragged = part('item');

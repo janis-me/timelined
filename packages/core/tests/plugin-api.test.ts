@@ -1,12 +1,16 @@
 import {
+  constrain,
   createTimeline,
   createView,
   defaultPlugins,
+  itemsTaking,
   type Plugin,
   selectionPlugin,
   type TimelineOptions,
+  writeChange,
 } from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
+import { showChange } from './fixtures/preview';
 
 /** `a` and `b` on one Track, `a` selected. */
 function setup(options: TimelineOptions = {}) {
@@ -21,15 +25,15 @@ function setup(options: TimelineOptions = {}) {
 }
 
 describe('setSelection', () => {
-  it('sets the Selection and ends the Gesture, which is about the selected Items', () => {
+  it('sets the Selection and keeps the Preview, which is about its own Items', () => {
     const timeline = setup();
-    timeline.setGesture({ kind: 'move', delta: 10, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 10, trackDelta: 0 });
 
     timeline.setSelection({ kind: 'item', ids: ['b'] });
 
-    expect([timeline.state.selection.get(), timeline.state.gesture.get()]).toEqual([
+    expect([timeline.state.selection.get(), timeline.state.preview.get()?.items.get('a')?.start]).toEqual([
       { kind: 'item', ids: ['b'] },
-      null,
+      10,
     ]);
   });
 
@@ -99,30 +103,14 @@ describe('the clock of a Timeline', () => {
   });
 });
 
-describe('setGesture with grab', () => {
-  it('makes the Gesture one of the grab mode, for the part that is given', () => {
+describe('itemsTaking, constrain and writeChange', () => {
+  it('make a change to the selected Items at once, after the Constraints', () => {
     const timeline = setup();
+    const change = { kind: 'resize', edge: 'end', delta: -500 } as const;
+    const items = itemsTaking(timeline, change);
+    const next = constrain(timeline, { ...change, items });
 
-    timeline.setGesture({ kind: 'resize', edge: 'end', delta: 0 }, { grab: 'end' });
-
-    expect(timeline.state.grab.get()).toEqual({ part: 'end' });
-  });
-
-  it('is not a grab without it', () => {
-    const timeline = setup();
-    timeline.setGesture({ kind: 'resize', edge: 'end', delta: 0 }, { grab: 'end' });
-
-    timeline.setGesture({ kind: 'resize', edge: 'end', delta: 10 });
-
-    expect(timeline.state.grab.get()).toBeNull();
-  });
-});
-
-describe('commitChange', () => {
-  it('makes a change to the selected Items at once, after the Constraints', () => {
-    const timeline = setup();
-
-    const transaction = timeline.commitChange({ kind: 'resize', edge: 'end', delta: -500 });
+    const transaction = next && timeline.transact(writeChange(timeline, ['a'], next));
 
     // The duration Constraint keeps each Item at least 1 long.
     expect([transaction && Object.keys(transaction.items.updated), timeline.getItem('a')?.duration]).toEqual([
@@ -131,20 +119,20 @@ describe('commitChange', () => {
     ]);
   });
 
-  it('returns null when a hook stops the change, and ends the Gesture in progress', () => {
+  it('make a Transaction that a hook can stop, which leaves a Preview of the Items in place', () => {
     const timeline = setup();
     timeline.use({ name: 'stop', beforeCommit: tx => tx.abort() });
-    timeline.setGesture({ kind: 'move', delta: 10, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 10, trackDelta: 0 });
 
-    const transaction = timeline.commitChange({ kind: 'move', delta: 50, trackDelta: 0 });
+    const transaction = timeline.transact(writeChange(timeline, ['a'], { kind: 'move', delta: 50, trackDelta: 0 }));
 
-    expect([transaction, timeline.state.gesture.get(), timeline.getItem('a')?.start]).toEqual([null, null, 0]);
+    expect([transaction, timeline.state.preview.get()?.ids, timeline.getItem('a')?.start]).toEqual([null, ['a'], 0]);
   });
 
-  it('returns false when no selected Item can take the change', () => {
+  it('find no Item to change without a Selection', () => {
     const timeline = setup({ defaultSelection: { kind: 'item', ids: [] } });
 
-    expect(timeline.commitChange({ kind: 'move', delta: 10, trackDelta: 0 })).toBe(false);
+    expect(itemsTaking(timeline, { kind: 'move', delta: 10, trackDelta: 0 })).toEqual([]);
   });
 });
 

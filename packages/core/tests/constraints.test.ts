@@ -2,12 +2,14 @@ import {
   type Constraint,
   type ConstraintContext,
   createTimeline,
+  createView,
   defaultConstraints,
   type Proposal,
   type TimelineOptions,
   tracksConstraint,
 } from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
+import { showChange } from './fixtures/preview';
 
 const invalid = expect.objectContaining({ code: 'invalid-argument' });
 
@@ -179,41 +181,49 @@ describe('tracksConstraint', () => {
   });
 });
 
-describe('a Gesture', () => {
+describe('a Preview of a move', () => {
   it('is narrowed by the Constraints', () => {
     const { timeline } = setup(defaults => [...defaults, notBeforeZero]);
 
-    timeline.setGesture({ kind: 'move', delta: -300, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: -300, trackDelta: 0 });
 
-    expect(timeline.state.gesture.get()).toEqual({ kind: 'move', ids: ['a', 'b'], delta: -100, trackDelta: 0 });
-  });
-
-  it('keeps its last change when a Constraint rejects the next one', () => {
-    const rules: { reject: boolean } = { reject: false };
-    const { timeline } = setup([{ key: 'switch', apply: proposal => (rules.reject ? null : proposal) }]);
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
-
-    rules.reject = true;
-    timeline.setGesture({ kind: 'move', delta: 80, trackDelta: 0 });
-
-    expect(timeline.state.gesture.get()?.delta).toBe(50);
-  });
-
-  it('does not start when a Constraint rejects its first change', () => {
-    const { timeline } = setup([rejectAll]);
-
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
-
-    expect(timeline.state.gesture.get()).toBeNull();
+    const shown = timeline.state.preview.get()?.items;
+    expect([shown?.get('a')?.start, shown?.get('b')?.start]).toEqual([0, 400]);
   });
 
   it('commits the narrowed change', () => {
     const { timeline, startOf } = setup(defaults => [...defaults, notBeforeZero]);
-    timeline.setGesture({ kind: 'move', delta: -300, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: -300, trackDelta: 0 });
 
-    timeline.commitGesture();
+    timeline.commitPreview();
 
     expect([startOf('a'), startOf('b')]).toEqual([0, 400]);
+  });
+});
+
+describe('a drag', () => {
+  it('keeps its last change when a Constraint rejects the next one', () => {
+    const rules: { reject: boolean } = { reject: false };
+    const { timeline } = setup([{ key: 'switch', apply: proposal => (rules.reject ? null : proposal) }]);
+    const view = createView(timeline, { defaultViewport: { zoom: 1 }, snap: false });
+    view.setWidth(1000);
+    view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 150, trackIndex: 0 });
+    view.input({ type: 'dragMove', x: 200, trackIndex: 0 });
+
+    rules.reject = true;
+    view.input({ type: 'dragMove', x: 230, trackIndex: 0 });
+
+    expect(timeline.state.preview.get()?.items.get('a')?.start).toBe(150);
+  });
+
+  it('does not start when a Constraint rejects its first change', () => {
+    const { timeline } = setup([rejectAll]);
+    const view = createView(timeline, { defaultViewport: { zoom: 1 }, snap: false });
+    view.setWidth(1000);
+
+    const started = view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 150, trackIndex: 0 });
+
+    expect([started, timeline.state.preview.get()]).toEqual([false, null]);
   });
 });
 
