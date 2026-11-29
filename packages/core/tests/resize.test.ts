@@ -226,14 +226,39 @@ describe('a resize Gesture whose Item changes', () => {
     expect([timeline.state.gesture.get(), timeline.commitGesture(), spanOf('a')]).toEqual([null, null, [100, 50]]);
   });
 
-  it('goes on when an owner of controlled Items passes new objects with the same times', () => {
+  it('goes on when an owner of controlled Items passes new objects with the same values', () => {
     const items = [{ id: 'a', start: 100, duration: 100 }];
     const timeline = createTimeline({ items, defaultSelection: { kind: 'item', ids: ['a'] } });
     timeline.setGesture({ kind: 'resize', edge: 'end', delta: 10 });
 
-    timeline.setOptions({ items: items.map(item => ({ ...item, label: 'rebuilt' })) });
+    timeline.setOptions({ items: items.map(item => ({ ...item })) });
 
     expect(timeline.state.gesture.get()?.delta).toBe(10);
+  });
+
+  it('goes on, with the new value, when an owner of controlled Items changes another field of one of its Items', () => {
+    const items = [{ id: 'a', start: 100, duration: 100 }];
+    const timeline = createTimeline({ items, defaultSelection: { kind: 'item', ids: ['a'] } });
+    timeline.setGesture({ kind: 'resize', edge: 'end', delta: 10 });
+
+    timeline.setOptions({ items: items.map(item => ({ ...item, label: 'renamed' })) });
+
+    expect(timeline.state.preview.get()?.items.get('a')).toEqual({
+      id: 'a',
+      start: 100,
+      duration: 110,
+      label: 'renamed',
+    });
+  });
+
+  it('ends when an owner of controlled Items passes a new place for one of its Items', () => {
+    const items = [{ id: 'a', start: 100, duration: 100 }];
+    const timeline = createTimeline({ items, defaultSelection: { kind: 'item', ids: ['a'] } });
+    timeline.setGesture({ kind: 'resize', edge: 'end', delta: 10 });
+
+    timeline.setOptions({ items: items.map(item => ({ ...item, start: 120 })) });
+
+    expect(timeline.state.gesture.get()).toBeNull();
   });
 
   it('goes on when another Item changes', () => {

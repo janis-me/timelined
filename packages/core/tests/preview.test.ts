@@ -236,13 +236,13 @@ describe('the Preview of a Gesture', () => {
     expect(timeline.state.preview.get()?.items.get('a')).toEqual({ id: 'a', start: 50, duration: 50 });
   });
 
-  it('follows a Transaction during the Gesture on controlled Items that the owner has not passed back yet', () => {
+  it('ends with a Transaction on one of its controlled Items that the owner has not passed back yet', () => {
     const timeline = controlledTimeline();
     timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
 
     timeline.transact(tx => tx.updateItem('a', { duration: 50 }));
 
-    expect(timeline.state.preview.get()?.items.get('a')).toEqual({ id: 'a', start: 50, duration: 50 });
+    expect(timeline.state.preview.get()).toBeNull();
   });
 
   it('and its commit move a controlled Item from where the owner was last told it is', () => {

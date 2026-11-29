@@ -54,6 +54,7 @@ export type {
   BeforeCommitContext,
   BeforeCommitHook,
   Preview,
+  PreviewRequest,
   TimelineEvents,
   TimelineInstance,
   TimelineOptions,

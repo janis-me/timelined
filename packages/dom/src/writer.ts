@@ -3,7 +3,7 @@ import type { Cleanup } from './cleanup';
 import { writeWhilePlaying } from './playing';
 import type { Registry } from './registry';
 
-const EMPTY_PREVIEW: Preview = { items: new Map(), removed: new Set() };
+const EMPTY_PREVIEW: Pick<Preview, 'items' | 'removed'> = { items: new Map(), removed: new Set() };
 
 function setAttribute(element: HTMLElement, name: string, value: string | null): void {
   if (element.getAttribute(name) === value) {

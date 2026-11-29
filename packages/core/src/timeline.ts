@@ -154,16 +154,34 @@ export type BeforeCommitHook<TItem extends AnyItem = AnyItem> = (
 
 const MAX_HOOK_ROUNDS = 100;
 
+/** A change to show before it commits: what `setPreview` takes. */
+export interface PreviewRequest<TItem extends AnyItem = AnyItem> {
+  /** The Items it is about. They stay on the page while it is shown, and a change to one of them ends it. */
+  readonly ids: readonly string[];
+  /** Writes the change, as the function of `transact` does: on a draft for the Preview, and again to commit. */
+  write(tx: TransactionWriter<TItem>): void;
+  /** For the Transaction of the commit, and for the hooks of the Preview. */
+  readonly meta?: TransactionMeta | undefined;
+}
+
 /**
- * What the commit of the Gesture would do. `items` has each Item that it would change or add, as it would leave it,
- * by id, and each Item of the Gesture. `removed` has the ids of the Items that it would remove.
+ * A change shown before it commits: the request it was made from, and what its commit would do. `items` has each
+ * Item that it would change or add, as it would leave it, by id, and each Item of `ids`. `removed` has the ids of the
+ * Items that it would remove.
  */
-export interface Preview<TItem extends AnyItem = AnyItem> {
+export interface Preview<TItem extends AnyItem = AnyItem> extends PreviewRequest<TItem> {
   readonly items: ReadonlyMap<string, TItem>;
   readonly removed: ReadonlySet<string>;
 }
 
-const EMPTY_PREVIEW: Preview<never> = { items: new Map<string, never>(), removed: new Set() };
+/** What a draft of a request gives: its diff with the hooks, and whether the write alone changes anything. */
+interface PreviewResult<TItem extends AnyItem> {
+  diff: Pick<Transaction<TItem>, 'items' | 'tracks'> | null;
+  changes: boolean;
+}
+
+/** An error of the write of a request, which goes to the caller of `setPreview`, unlike an error of a hook. */
+class WriteFailed extends Error {}
 
 export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
   readonly state: {
@@ -176,10 +194,10 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
     /** The Gesture in progress. It is not part of the Items, so the owner of controlled Items hears of it only when it commits. */
     readonly gesture: Readable<Gesture | null>;
     /**
-     * The Preview: what the commit of the Gesture would do, made in the call that changes the Gesture or its Items.
-     * The `beforeCommit` hooks run for it, so it shows what they write too. An added Item has an id of the Preview,
-     * which stays while the Gesture changes; the commit gives it one from `createId`. When a hook throws, the error
-     * goes to `onError` and the last Preview that worked stays. `null` without a Gesture.
+     * The Preview: the change of `setPreview`, or of the Gesture, and what its commit would do, made in the call that
+     * changes it or its Items. The `beforeCommit` hooks run for it, so it shows what they write too. An added Item has
+     * an id of the Preview, which stays while the change changes; the commit gives it one from `createId`. When a hook
+     * throws, the error goes to `onError` and the last Preview that worked stays. `null` without a change to show.
      */
     readonly preview: Readable<Preview<TItem> | null>;
     /**
@@ -254,6 +272,18 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
    * and for the Preview.
    */
   commitGesture(meta?: TransactionMeta): Transaction<TItem> | null;
+  /**
+   * Shows a change before it commits, in `state.preview`, or ends the one shown with `null`. Nothing changes until
+   * `commitPreview`. The core runs `write` at once on a draft, with the `beforeCommit` hooks; an error of `write` throws
+   * here and the Preview before stays. The Preview ends by itself when a Transaction or the owner of controlled Items
+   * removes one of its Items or changes its start, duration or Track. A change of another field shows in it. A Gesture keeps the `write` it passed last, and goes on only while the Preview has it.
+   */
+  setPreview(request: PreviewRequest<TItem> | null): void;
+  /**
+   * Ends the Preview and commits its change, by running its `write` as one Transaction on the Items as they are then.
+   * Returns it, or `null` without a Preview or when it changes nothing.
+   */
+  commitPreview(meta?: TransactionMeta): Transaction<TItem> | null;
   getItem(id: string): TItem | undefined;
   /** What may happen to an Item, from all the levels of options. Throws for an Item that does not exist. */
   getItemOptions(id: string): ItemOptions;
@@ -358,9 +388,20 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
-function samePlace(a: AnyItem | undefined, b: AnyItem | undefined): boolean {
+/**
+ * Whether an Item moved away from where it was: it is gone, or its start, duration or Track changed. What a Constraint
+ * saw of a change is its place, so a change of another field leaves a Preview on, which shows the new value. An id
+ * that was no Item before has not moved.
+ */
+function movedAway(before: AnyItem | undefined, after: AnyItem | undefined): boolean {
+  if (before === undefined) {
+    return false;
+  }
   return (
-    a !== undefined && b !== undefined && a.start === b.start && a.duration === b.duration && a.trackId === b.trackId
+    after === undefined ||
+    after.start !== before.start ||
+    after.duration !== before.duration ||
+    after.trackId !== before.trackId
   );
 }
 
@@ -451,9 +492,38 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     },
     (current, next) => current?.part === next?.part,
   );
+  // The change to show, from `setPreview` or the Gesture.
+  const pending = atom<PreviewRequest<TItem> | null>(null);
   const preview = atom<Preview<TItem> | null>(null);
   // What the Preview was made from, so a call that changes none of it does not run the hooks again.
   let previewInputs: readonly unknown[] = [];
+  // Whether the write of the Preview changes anything, so a commit of nothing commits nothing.
+  let previewChanges = false;
+
+  /** The request of a Gesture: its change, to its Items as the base has them. */
+  function requestOf(current: Gesture): PreviewRequest<TItem> {
+    return {
+      ids: current.ids,
+      write: tx => {
+        for (const id of current.ids) {
+          const item = tx.getItem(id);
+          if (item) {
+            tx.updateItem(
+              id,
+              changed(visibleTracks.get(), item, changeFor(item, current)) as Partial<Omit<TItem, 'id'>>,
+            );
+          }
+        }
+      },
+      meta: { source: 'user', command: current.kind },
+    };
+  }
+
+  /** Sets the Gesture, and the change to show with it. */
+  function setGestureState(next: Gesture | null): void {
+    gesture.set(next);
+    pending.set(next ? requestOf(next) : null);
+  }
   // What threw last for which Items, so a broken hook is reported once for a drag and not in every frame of it.
   let failed: { ids: readonly string[]; message: string } | null = null;
 
@@ -462,67 +532,94 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
    * them, so that nothing reads a new Gesture with an old Preview. An error goes to `onError`, and the last Preview
    * that worked stays.
    */
-  function refreshPreview(): void {
-    const current = gesture.get();
-    if (!current) {
+  function refreshPreview(strict = false): void {
+    const request = pending.get();
+    if (!request) {
       previewInputs = [];
+      previewChanges = false;
       failed = null;
       preview.set(null);
       return;
     }
     const base = reportedItems.get() ?? items.get();
-    const inputs = [current, base, reportedTracks.get() ?? tracks.get(), visibleTracks.get(), config.get()];
+    const inputs = [request, base, reportedTracks.get() ?? tracks.get(), visibleTracks.get(), config.get()];
     if (inputs.every((input, index) => input === previewInputs[index])) {
       return;
     }
+    const inputsBefore = previewInputs;
     previewInputs = inputs;
-    // A Gesture that changes nothing commits nothing, so no hook runs for it either.
-    const changes = current.delta !== 0 || (current.kind === 'move' && current.trackDelta !== 0);
-    let diff: Pick<Transaction<TItem>, 'items' | 'tracks'> | null;
+    let result: PreviewResult<TItem>;
     try {
-      diff = previewOf(current, changes);
+      result = previewOf(request, true);
     } catch (error) {
-      const message = String(error);
-      if (!(failed && failed.message === message && sameIds(failed.ids, current.ids))) {
-        failed = { ids: current.ids, message };
-        callSafely(() => {
-          throw error;
-        });
+      if (error instanceof WriteFailed && strict) {
+        previewInputs = inputsBefore;
+        throw error.cause;
       }
-      if (preview.get()) {
+      report(request, error instanceof WriteFailed ? error.cause : error);
+      const last = preview.get();
+      if (last) {
+        // The Items of the last Preview that worked, with the latest request, so its Gesture still knows it as its own.
+        previewChanges = withoutHooks(request).changes;
+        preview.set({ ...request, items: last.items, removed: last.removed });
         return;
       }
-      // No Preview worked yet in this Gesture, so it shows the change alone, and a drag still moves its Items.
-      try {
-        diff = previewOf(current, false);
-      } catch {
-        // The change itself is invalid, so the commit would throw for it, without a Preview to show.
-        preview.set(EMPTY_PREVIEW);
-        return;
-      }
+      // No Preview worked yet for this change, so it shows the change alone, and a drag still moves its Items.
+      result = withoutHooks(request);
     }
-    // A hook that changed the Gesture made the Preview of the new one already, which this must not overwrite.
-    if (gesture.get() !== current) {
-      return;
+    // A hook that changed the request made the Preview of the new one already, which this must not overwrite.
+    if (pending.get() === request) {
+      previewChanges = result.changes;
+      preview.set(previewFrom(request, base, result.diff));
     }
+  }
+
+  /**
+   * The change of a request without the hooks. A write that throws counts as a change, so its commit runs and throws
+   * to its caller.
+   */
+  function withoutHooks(request: PreviewRequest<TItem>): PreviewResult<TItem> {
+    try {
+      return previewOf(request, false);
+    } catch {
+      return { diff: null, changes: true };
+    }
+  }
+
+  function previewFrom(
+    request: PreviewRequest<TItem>,
+    base: ReadonlyMap<string, TItem>,
+    diff: PreviewResult<TItem>['diff'],
+  ): Preview<TItem> {
     if (!diff) {
-      preview.set(EMPTY_PREVIEW);
-      return;
+      return { ...request, items: new Map(), removed: new Set() };
     }
     const { updated, added, removed } = diff.items;
-    // Every Item of the Gesture is in it, also one that does not change, so it is where the Gesture shows it.
-    const ofGesture = current.ids.flatMap((id): [string, TItem][] => {
+    // Every Item of the request is in it, also one that does not change, so it is where the change shows it.
+    const ofRequest = request.ids.flatMap((id): [string, TItem][] => {
       const item = updated[id]?.[1] ?? base.get(id);
       return item && !(id in removed) ? [[id, item]] : [];
     });
-    preview.set({
+    return {
+      ...request,
       items: new Map([
-        ...ofGesture,
+        ...ofRequest,
         ...Object.entries(updated).map(([id, [, to]]): [string, TItem] => [id, to]),
         ...Object.entries(added),
       ]),
       removed: new Set(Object.keys(removed)),
-    });
+    };
+  }
+
+  /** Reports an error of a Preview once for the same Items, and not in every frame of a drag. */
+  function report(request: PreviewRequest<TItem>, error: unknown): void {
+    const message = String(error);
+    if (!(failed && failed.message === message && sameIds(failed.ids, request.ids))) {
+      failed = { ids: request.ids, message };
+      callSafely(() => {
+        throw error;
+      });
+    }
   }
 
   // An equal Selection keeps its object, so nothing that reads it updates.
@@ -531,8 +628,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     if (current.kind !== next.kind || !sameIds(current.ids, next.ids)) {
       batch(() => {
         selection.set(next);
-        // A Gesture is about the selected Items.
-        gesture.set(null);
+        // A Gesture is about the selected Items. A change of setPreview is not.
+        if (gesture.get()) {
+          setGestureState(null);
+        }
         refreshPreview();
       });
     }
@@ -547,10 +646,15 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     if (focused && !all.has(focused.id)) {
       focus.set(null);
     }
-    // Also when one of its Items changed in time or Track: its change went through the Constraints with the Items as they
-    // were. The values and not the objects, because an owner of controlled Items may pass new objects on every render.
-    if (gesture.get()?.ids.some(id => !samePlace(all.get(id), before.get(id)))) {
-      gesture.set(null);
+    // The values and not the objects, because an owner of controlled Items may pass new objects on every render.
+    endPreviewOf(pendingIds => pendingIds.some(id => movedAway(before.get(id), all.get(id))));
+  }
+
+  /** Ends the change to show when one of its Items changed underneath it. */
+  function endPreviewOf(changedOne: (ids: readonly string[]) => boolean): void {
+    const request = pending.get();
+    if (request && changedOne(request.ids)) {
+      setGestureState(null);
     }
   }
 
@@ -625,7 +729,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   function setGestureOf(change: GestureChange | null): void {
     const group = change ? groupFor(change) : [];
     if (!change || group.length === 0) {
-      gesture.set(null);
+      setGestureState(null);
       return;
     }
     checkFinite('The delta of a Gesture', change.delta);
@@ -641,7 +745,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     const current = gesture.get();
     // An equal Gesture keeps its object, as an equal Selection does.
     if (!(current && sameIds(current.ids, ids) && sameChange(current, next))) {
-      gesture.set({ ...next, ids });
+      setGestureState({ ...next, ids });
     }
   }
 
@@ -662,7 +766,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     const group = groupFor(change);
     if (group.length === 0) {
       batch(() => {
-        gesture.set(null);
+        setGestureState(null);
         refreshPreview();
       });
       return false;
@@ -671,7 +775,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     let transaction: Transaction<TItem> | null = null;
     batch(() => {
       // A Gesture shows what its commit would do, and that is no longer true after its Items changed.
-      gesture.set(null);
+      setGestureState(null);
       refreshPreview();
       if (next) {
         transaction = makeChange(next, group);
@@ -816,13 +920,13 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   }
 
   /**
-   * What the commit of a Gesture would change, from a draft that is thrown away. The hooks run on it unless
-   * `withHooks` is false. An added Item gets an id of the Preview from the Item that was cut, so it keeps it while the
-   * Gesture moves the cut.
+   * What the commit of a request would change, from a draft that is thrown away. The hooks run on it unless `withHooks`
+   * is false, and not for a write that changes nothing, as a commit of nothing runs none. An added Item gets an id of
+   * the Preview from the Item that was cut, so it keeps it while the change moves the cut.
    */
-  function previewOf(current: Gesture, withHooks: boolean): Pick<Transaction<TItem>, 'items' | 'tracks'> | null {
+  function previewOf(request: PreviewRequest<TItem>, withHooks: boolean): PreviewResult<TItem> {
     const all = items.get();
-    // By the Item that is cut and the count of its cuts, so the part keeps its id while the Gesture moves the cut.
+    // By the Item that is cut and the count of its cuts, so the part keeps its id while the change moves the cut.
     const cuts = new Map<string, number>();
     const previewId = (source: TItem): string => {
       let id: string;
@@ -833,27 +937,26 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       } while (all.has(id));
       return id;
     };
-    const about = { source: 'user', command: current.kind } as const;
     // On the same base as the commit, which for controlled Items is what was last reported to the owner.
-    const base = reportedItems.get() ?? all;
     return withDraft(
-      base,
+      reportedItems.get() ?? all,
       reportedTracks.get() ?? tracks.get(),
       (item, at) => splitParts(item, at, previewId(item)),
       draftOfPreview => {
-        for (const id of current.ids) {
-          const item = base.get(id);
-          if (item) {
-            draftOfPreview.writer.updateItem(
-              id,
-              changed(visibleTracks.get(), item, changeFor(item, current)) as Partial<Omit<TItem, 'id'>>,
-            );
-          }
+        try {
+          request.write(draftOfPreview.writer);
+        } catch (error) {
+          throw new WriteFailed('The write of a Preview threw.', { cause: error });
         }
-        if (withHooks) {
-          runHooks(draftOfPreview, about, true);
+        const written = draftOfPreview.writer.diff();
+        const changes = [written.items, written.tracks].some(
+          diff =>
+            Object.keys(diff.added).length + Object.keys(diff.updated).length + Object.keys(diff.removed).length > 0,
+        );
+        if (withHooks && changes) {
+          runHooks(draftOfPreview, aboutOf(request.meta ?? {}), true);
         }
-        return draftOfPreview.finishDiff();
+        return { diff: draftOfPreview.finishDiff(), changes };
       },
     );
   }
@@ -1027,6 +1130,14 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         if (tracksChanged && options.tracks === undefined) {
           tracks.set(nextTracks);
         }
+        // Also for controlled Items, which change only when the owner passes them back.
+        const changedItems = result.transaction.items;
+        endPreviewOf(pendingIds =>
+          pendingIds.some(pendingId => {
+            const update = changedItems.updated[pendingId];
+            return pendingId in changedItems.removed || (update !== undefined && movedAway(update[0], update[1]));
+          }),
+        );
         refreshPreview();
         // Before the listeners of the state run, as one of them can change the Selection again.
         selectionAfter = selection.get();
@@ -1179,6 +1290,37 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       });
     },
     commitChange,
+    setPreview(request) {
+      const before = { pending: pending.get(), gesture: gesture.get() };
+      batch(() => {
+        // A change of the app or a Plugin is not a Gesture.
+        gesture.set(null);
+        pending.set(request);
+        try {
+          refreshPreview(true);
+        } catch (error) {
+          gesture.set(before.gesture);
+          pending.set(before.pending);
+          throw error;
+        }
+      });
+    },
+    commitPreview(meta) {
+      const request = pending.get();
+      if (!request) {
+        return null;
+      }
+      const changes = previewChanges;
+      let transaction: Transaction<TItem> | null = null;
+      batch(() => {
+        setGestureState(null);
+        refreshPreview();
+        if (changes) {
+          transaction = timeline.transact(request.write, { ...request.meta, ...meta });
+        }
+      });
+      return transaction;
+    },
     clock,
     setSelection,
     setFocus,
@@ -1210,7 +1352,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       const all = items.get();
       let transaction: Transaction<TItem> | null = null;
       batch(() => {
-        gesture.set(null);
+        setGestureState(null);
         refreshPreview();
         transaction = makeChange(
           current,
