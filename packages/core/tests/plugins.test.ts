@@ -395,6 +395,20 @@ describe('a View of a Timeline without a default Plugin', () => {
     expect(timeline.state.selection.get().ids).toEqual(['a']);
   });
 
+  it('starts no drag on an Item that is not selected without selection, which would drag the others', () => {
+    const timeline = createTimeline({
+      defaultItems: [
+        { id: 'a', start: 0, duration: 100 },
+        { id: 'b', start: 200, duration: 100 },
+      ],
+      defaultSelection: { kind: 'item', ids: ['a'] },
+      plugins: defaults => defaults.filter(plugin => plugin.name !== 'selection'),
+    });
+    const view = createView(timeline);
+
+    expect(view.input({ type: 'dragStart', target: { kind: 'item', id: 'b' }, x: 200, trackIndex: 0 })).toBe(false);
+  });
+
   it('does not move the Clock with a click on the Ruler without playback', () => {
     const { timeline, view } = without('playback');
 

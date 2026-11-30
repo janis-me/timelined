@@ -43,6 +43,10 @@ function dragHandler(drags: { write: unknown }): PointerHandler {
         return null;
       }
       const { id } = target;
+      // Only the selection Plugin selects: without it, a drag on another Item would drag the selected ones.
+      if (!(timeline.state.selection.get().ids.includes(id) || 'select' in timeline.commands)) {
+        return null;
+      }
       const start: GestureChange =
         target.kind === 'item'
           ? { kind: 'move', delta: 0, trackDelta: 0 }
