@@ -62,104 +62,102 @@ const editingBindings: readonly Binding[] = [
  * a Point has nothing to resize. The drag snaps as the View says, to the snap sources of the Timeline. It is about the
  * Items it started with, and goes on only while the Preview is the one it set last.
  */
-function dragHandler(drags: { write: unknown }): PointerHandler {
-  return {
-    drag({ target, time, trackIndex }, { timeline, view, snap }) {
-      if (target.kind !== 'item' && target.kind !== 'itemEdge') {
-        return null;
+const dragHandler: PointerHandler = {
+  drag({ target, time, trackIndex }, { timeline, view, snap }) {
+    if (target.kind !== 'item' && target.kind !== 'itemEdge') {
+      return null;
+    }
+    const item = timeline.getItem(target.id);
+    if (!item || (target.kind === 'itemEdge' && item.duration === undefined)) {
+      return null;
+    }
+    const { id } = target;
+    // Only the selection Plugin selects: without it, a drag on another Item would drag the selected ones.
+    if (!(timeline.state.selection.get().ids.includes(id) || 'select' in timeline.commands)) {
+      return null;
+    }
+    const start: GestureChange =
+      target.kind === 'item'
+        ? { kind: 'move', delta: 0, trackDelta: 0 }
+        : { kind: 'resize', edge: target.edge, delta: 0 };
+    const command = start.kind;
+    let items: AnyItem[] = [];
+    let shown: GestureChange | null = null;
+    // The write that this drag showed last, so it knows its Preview from one that replaced it.
+    let shownWrite: unknown = null;
+    batch(() => {
+      runIfThere(timeline, view, { command: 'focus', args: { id } });
+      if (!timeline.state.selection.get().ids.includes(id)) {
+        timeline.run({ command: 'select', args: { ids: [id] } }, view);
       }
-      const item = timeline.getItem(target.id);
-      if (!item || (target.kind === 'itemEdge' && item.duration === undefined)) {
-        return null;
+      items = itemsTaking(timeline, start);
+      shown = items.length > 0 ? constrain(timeline, { ...start, items }) : null;
+      if (shown) {
+        show(shown);
       }
-      const { id } = target;
-      // Only the selection Plugin selects: without it, a drag on another Item would drag the selected ones.
-      if (!(timeline.state.selection.get().ids.includes(id) || 'select' in timeline.commands)) {
-        return null;
-      }
-      const start: GestureChange =
-        target.kind === 'item'
-          ? { kind: 'move', delta: 0, trackDelta: 0 }
-          : { kind: 'resize', edge: target.edge, delta: 0 };
-      const command = start.kind;
-      let items: AnyItem[] = [];
-      let shown: GestureChange | null = null;
-      batch(() => {
-        runIfThere(timeline, view, { command: 'focus', args: { id } });
-        if (!timeline.state.selection.get().ids.includes(id)) {
-          timeline.run({ command: 'select', args: { ids: [id] } }, view);
+    });
+    // Without a change to show, because no Item can take it or a Constraint rejected it, the press stays a click.
+    if (!shown) {
+      return null;
+    }
+    function show(change: GestureChange): void {
+      const write = writeChange(timeline, ids(items), change);
+      timeline.setPreview({ ids: ids(items), write, meta: { source: 'user', command } });
+      // After setPreview, which throws for a write that throws and keeps the Preview before.
+      shownWrite = write;
+    }
+    const ours = (): boolean => timeline.state.preview.get()?.write === shownWrite;
+    // The start is kept as a time, so a pan or a zoom during the drag does not move the grab.
+    let trackDelta = 0;
+    return {
+      move(at) {
+        if (!ours()) {
+          return false;
         }
-        items = itemsTaking(timeline, start);
-        shown = items.length > 0 ? constrain(timeline, { ...start, items }) : null;
-        if (shown) {
-          show(shown);
+        const delta = Math.round(at.time - time);
+        let change: GestureChange;
+        if (target.kind === 'itemEdge') {
+          change = { kind: 'resize', edge: target.edge, delta };
+        } else {
+          if (at.trackIndex !== null && trackIndex !== null) {
+            trackDelta = at.trackIndex - trackIndex;
+          }
+          change = { kind: 'move', delta, trackDelta };
         }
-      });
-      // Without a change to show, because no Item can take it or a Constraint rejected it, the press stays a click.
-      if (!shown) {
-        return null;
-      }
-      function show(change: GestureChange): void {
-        const write = writeChange(timeline, ids(items), change);
-        timeline.setPreview({ ids: ids(items), write, meta: { source: 'user', command } });
-        // After setPreview, which throws for a write that throws and keeps the Preview before.
-        drags.write = write;
-      }
-      const ours = (): boolean => timeline.state.preview.get()?.write === drags.write;
-      // The start is kept as a time, so a pan or a zoom during the drag does not move the grab.
-      let trackDelta = 0;
-      return {
-        move(at) {
-          if (!ours()) {
-            return false;
-          }
-          const delta = Math.round(at.time - time);
-          let change: GestureChange;
-          if (target.kind === 'itemEdge') {
-            change = { kind: 'resize', edge: target.edge, delta };
-          } else {
-            if (at.trackIndex !== null && trackIndex !== null) {
-              trackDelta = at.trackIndex - trackIndex;
-            }
-            change = { kind: 'move', delta, trackDelta };
-          }
-          const reach = snap.reach(at.mod);
-          const result =
-            reach === null
-              ? { change, snap: null }
-              : snapped(timeline.state.config.get().snapSources, change, reach, { timeline, view, items });
-          const next = constrain(timeline, { ...result.change, items });
-          // A rejected change keeps the last one that was allowed.
-          if (next) {
-            batch(() => {
-              show(next);
-              // The snap time counts only when the Constraints left it in reach.
-              snap.show(next.delta === result.change.delta ? result.snap : null);
-            });
-          }
-          return true;
-        },
-        end() {
-          if (ours()) {
-            timeline.commitPreview();
-          }
-          drags.write = null;
-        },
-        cancel() {
-          if (ours()) {
-            timeline.setPreview(null);
-          }
-          drags.write = null;
-        },
-      };
-    },
-  };
-}
+        const reach = snap.reach(at.mod);
+        const result =
+          reach === null
+            ? { change, snap: null }
+            : snapped(timeline.state.config.get().snapSources, change, reach, { timeline, view, items });
+        const next = constrain(timeline, { ...result.change, items });
+        // A rejected change keeps the last one that was allowed.
+        if (next) {
+          batch(() => {
+            show(next);
+            // The snap time counts only when the Constraints left it in reach.
+            snap.show(next.delta === result.change.delta ? result.snap : null);
+          });
+        }
+        return true;
+      },
+      end() {
+        if (ours()) {
+          timeline.commitPreview();
+        }
+        shownWrite = null;
+      },
+      cancel() {
+        if (ours()) {
+          timeline.setPreview(null);
+        }
+        shownWrite = null;
+      },
+    };
+  },
+};
 
 /** Moving, resizing, splitting and removing the selected Items, with the keys and the Constraints for it. */
 export function editingPlugin(): Plugin {
-  // The write of the drag in progress, so the drag knows its Preview from one that replaced it.
-  const drags: { write: unknown } = { write: null };
   return {
     name: 'editing',
     commands: {
@@ -251,7 +249,7 @@ export function editingPlugin(): Plugin {
       cancel,
     },
     bindings: editingBindings,
-    pointerHandlers: [dragHandler(drags)],
+    pointerHandlers: [dragHandler],
     constraints: defaultConstraints,
   };
 }

@@ -5,7 +5,7 @@ import { constrain, itemsTaking, writeChange } from '../edit-rules';
 import type { Plugin } from '../plugins';
 import { batch } from '../reactive';
 import type { AnyItem, GestureChange, GrabPart } from '../records';
-import type { TimelineInstance } from '../timeline';
+import type { PreviewRequest, TimelineInstance } from '../timeline';
 import type { View } from '../view';
 import { grabMode } from './grab-mode';
 import { formatTime, isSelectable, keyStepFrom } from './shared';
@@ -87,15 +87,17 @@ function stepped(
 
 /** Moving and resizing with keys alone: grab a part, step it, and drop or cancel it, with the keys for it. */
 export function grabPlugin(): Plugin {
-  // The grab in progress and the write it showed last, on this Plugin object, which serves one Timeline.
-  let grab: Grab | null = null;
-  let shownWrite: unknown = null;
-  // Whether the last step stopped at a limit, so the limit is said once and not on every press.
-  let atLimit = false;
+  // Each grab by the write of its Preview, so it is the grab of a Timeline exactly while that Preview is shown, and one
+  // Plugin object serves several Timelines.
+  const grabs = new WeakMap<PreviewRequest['write'], Grab>();
+  // The Timelines whose last step stopped at a limit, so the limit is said once and not on every press.
+  const atLimit = new WeakSet<TimelineInstance>();
 
-  /** Whether the Preview is still the one of this grab, and not one that a drag or the app put in its place. */
-  const active = (timeline: TimelineInstance): Grab | null =>
-    grab && timeline.state.preview.get()?.write === shownWrite ? grab : null;
+  /** The grab of the Preview, or `null` when a drag or the app put another one in its place, or ended it. */
+  const active = (timeline: TimelineInstance): Grab | null => {
+    const write = timeline.state.preview.get()?.write;
+    return (write && grabs.get(write)) ?? null;
+  };
 
   function show(timeline: TimelineInstance, next: Grab): void {
     const write = writeChange(
@@ -110,8 +112,7 @@ export function grabPlugin(): Plugin {
       mode: grabMode,
     });
     // After setPreview, which throws for a write that throws and keeps the Preview before.
-    grab = next;
-    shownWrite = write;
+    grabs.set(write, next);
   }
 
   /** Says what the grab is now: its start, or the part that was picked, or its step. */
@@ -152,7 +153,6 @@ export function grabPlugin(): Plugin {
       }
       const item = grabbedItem(timeline, current, false);
       timeline.setPreview(null);
-      grab = null;
       if (item) {
         const at = timeOfGrab(current.change, item);
         timeline.announce('cancel', { time: at, formatted: formatTime(timeline, at) });
@@ -206,7 +206,7 @@ export function grabPlugin(): Plugin {
           if (!started) {
             return false;
           }
-          atLimit = false;
+          atLimit.delete(timeline);
           announce(timeline, switched ? 'part' : 'grab');
           return true;
         },
@@ -220,14 +220,14 @@ export function grabPlugin(): Plugin {
           const proposed = stepped(timeline, current, args, view);
           const next = proposed ? constrain(timeline, { ...proposed, items: current.items }) : null;
           if (!next || sameChange(next, current.change)) {
-            if (!atLimit) {
+            if (!atLimit.has(timeline)) {
               timeline.announce('limit', undefined);
             }
-            atLimit = true;
+            atLimit.add(timeline);
             return true;
           }
           show(timeline, { ...current, change: next });
-          atLimit = false;
+          atLimit.delete(timeline);
           announce(timeline, 'step', next.kind === 'move' && next.trackDelta !== 0);
           return true;
         },
@@ -241,7 +241,6 @@ export function grabPlugin(): Plugin {
           const item = grabbedItem(timeline, current, false);
           const changes =
             current.change.delta !== 0 || (current.change.kind === 'move' && current.change.trackDelta !== 0);
-          grab = null;
           // A change that a beforeCommit hook stopped is said as a cancel: the Items are where they were.
           if (!timeline.commitPreview() && changes && item) {
             const at = timeOfGrab(current.change, item);

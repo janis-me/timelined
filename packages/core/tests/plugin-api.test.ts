@@ -6,6 +6,7 @@ import {
   itemsTaking,
   type Plugin,
   selectionPlugin,
+  type TimelineInstance,
   type TimelineOptions,
   writeChange,
 } from '@timelined/core';
@@ -212,16 +213,53 @@ describe('editorPreset', () => {
   });
 });
 
-describe('the Plugins of editorPreset on two Timelines', () => {
-  it('keep the anchor of a range apart for each Timeline', () => {
-    const first = setup();
-    const second = setup();
+describe('one list of editorPreset on two Timelines', () => {
+  /** Two Timelines with the same Plugin objects, `a` selected and with the Focus on both. */
+  function twoTimelines() {
+    const plugins = editorPreset();
+    const [first, second] = [setup({ plugins }), setup({ plugins })];
+    for (const timeline of [first, second]) {
+      timeline.commands.focus({ id: 'a' });
+    }
+    return { first, second };
+  }
+
+  it('keeps the anchor of a range apart for each Timeline', () => {
+    const { first, second } = twoTimelines();
     first.commands.select({ ids: ['a'] });
     second.commands.select({ ids: ['b'] });
 
     first.commands.selectRange({ to: 'b' });
 
     expect([first.state.selection.get().ids, second.state.selection.get().ids]).toEqual([['a', 'b'], ['b']]);
+  });
+
+  it('keeps a grab apart for each Timeline', () => {
+    const { first, second } = twoTimelines();
+    first.commands.grab({});
+    first.commands.grabStep({ direction: 'later' });
+    second.commands.grab({});
+
+    first.commands.drop();
+
+    expect([first.getItem('a')?.start, second.state.preview.get()?.ids]).toEqual([1, ['a']]);
+  });
+
+  it('keeps a drag apart for each Timeline', () => {
+    const { first, second } = twoTimelines();
+    const viewOf = (timeline: TimelineInstance) => {
+      const view = createView(timeline, { defaultViewport: { zoom: 1 }, snap: false });
+      view.setWidth(1000);
+      return view;
+    };
+    const [firstView, secondView] = [viewOf(first), viewOf(second)];
+    firstView.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 0, trackIndex: 0 });
+    secondView.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 0, trackIndex: 0 });
+
+    firstView.input({ type: 'dragMove', x: 10, trackIndex: 0 });
+    firstView.input({ type: 'dragEnd', cancelled: false });
+
+    expect([first.getItem('a')?.start, second.state.preview.get()?.ids]).toEqual([10, ['a']]);
   });
 });
 
