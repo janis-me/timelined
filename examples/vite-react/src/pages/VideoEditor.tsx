@@ -2,13 +2,14 @@ import { history } from '@timelined/history';
 import {
   type AnyItem,
   type AnyTrack,
+  type Binding,
   type CommandsOf,
   type Constraint,
   durationConstraint,
   type EditingCommands,
   editorPreset,
   frames,
-  type NoCommands,
+  type KeyMode,
   overwrite,
   type Plugin,
   type SelectionCommands,
@@ -20,7 +21,7 @@ import {
   useTimeline,
   useValue,
 } from '@timelined/react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import { TryThis } from '../TryThis';
 
 const FPS = 30;
@@ -83,17 +84,58 @@ const undo = history();
 
 type Tool = 'select' | 'razor';
 
-/** The tool of the page. The razor reads it when a press comes, so the page only has to keep it current. */
-const tool: { current: Tool } = { current: 'select' };
+/** The tool of the page, which the razor reads when a press or a key comes, and the toolbar shows. */
+const tool = {
+  current: 'select' as Tool,
+  listeners: new Set<() => void>(),
+  set(next: Tool): void {
+    tool.current = next;
+    for (const listener of tool.listeners) {
+      listener();
+    }
+  },
+  subscribe(listener: () => void): () => void {
+    tool.listeners.add(listener);
+    return () => tool.listeners.delete(listener);
+  },
+};
+
+/** The Commands of the tool Plugin of the page. */
+interface ToolCommands {
+  pickTool: { tool: Tool };
+}
+
+/** On while the razor is the tool: its Escape goes back to select. Not exclusive, so every other key still works. */
+const razorMode: KeyMode = { active: () => tool.current === 'razor' };
+
+/** C picks the razor and V the select tool, as in many editors. Escape picks select again while the razor is on. */
+const toolBindings: readonly Binding<ToolCommands>[] = [
+  { key: 'c', command: 'pickTool', args: { tool: 'razor' } },
+  { key: 'v', command: 'pickTool', args: { tool: 'select' } },
+  { key: 'Escape', command: 'pickTool', args: { tool: 'select' }, when: razorMode },
+];
 
 /**
- * The razor tool of the app, as a Plugin of its own: a click on a clip cuts it at the frame under the pointer, through
- * the split Command and so through the Constraints, which round it to a frame, and a drag on a clip does nothing.
- * Listed after the Plugins of `editorPreset`, so it gets a press before them. With the select tool it takes nothing,
- * and they select and drag as before.
+ * The tools of the app, as a Plugin of its own, with a Command and keys to pick one. With the razor, a click on a clip
+ * cuts it at the frame under the pointer, through the split Command of the editing Plugin and so through the
+ * Constraints, which round it to a frame, and a drag on a clip does nothing. Listed after the Plugins of
+ * `editorPreset`, so its presses and keys come first. With the select tool it takes nothing, and they select and drag
+ * as before.
  */
-const razor: Plugin<AnyItem, NoCommands, Pick<SelectionCommands, 'select'> & Pick<EditingCommands, 'split'>> = {
-  name: 'razor',
+const tools: Plugin<AnyItem, ToolCommands, Pick<SelectionCommands, 'select'> & Pick<EditingCommands, 'split'>> = {
+  name: 'tools',
+  commands: {
+    pickTool: {
+      run(_, { tool: next }) {
+        if (tool.current === next) {
+          return false;
+        }
+        tool.set(next);
+        return true;
+      },
+    },
+  },
+  bindings: toolBindings,
   pointerHandlers: [
     {
       click({ target, time }, { timeline }) {
@@ -112,7 +154,7 @@ const razor: Plugin<AnyItem, NoCommands, Pick<SelectionCommands, 'select'> & Pic
   ],
 };
 
-const plugins = [...editorPreset(), undo, razor];
+const plugins = [...editorPreset(), undo, tools];
 
 /** The Commands of the Timeline of the page, for the components below its Provider. */
 type EditorCommands = CommandsOf<typeof plugins>;
@@ -125,10 +167,7 @@ function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap:
   useEffect(() => (overwriting ? timeline.use(overwrite()) : undefined), [timeline, overwriting]);
   const playing = usePlaying();
   const { ids } = useSelection();
-  const [current, setCurrent] = useState<Tool>(tool.current);
-  useEffect(() => {
-    tool.current = current;
-  }, [current]);
+  const current = useSyncExternalStore(tool.subscribe, () => tool.current);
 
   const addTitle = (): void => {
     const id = crypto.randomUUID();
@@ -169,7 +208,12 @@ function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap:
       </label>
       {(['select', 'razor'] as const).map(name => (
         <label key={name}>
-          <input type="radio" name="tool" checked={current === name} onChange={() => setCurrent(name)} />
+          <input
+            type="radio"
+            name="tool"
+            checked={current === name}
+            onChange={() => timeline.commands.pickTool({ tool: name })}
+          />
           {name === 'select' ? 'Select' : 'Razor'}
         </label>
       ))}
@@ -202,6 +246,7 @@ export function VideoEditor(): ReactNode {
           'Turn on Overwrite and drop a clip on another: the covered part is cut.',
           'Undo with Cmd or Ctrl and Z, redo with Shift added.',
           'Pick Razor and click a clip: it is cut at the frame you clicked, and a drag moves nothing. Pick Select again.',
+          'Press C for the razor and V for select, with the focus in the Timeline. Escape also goes back to select.',
         ]}
       />
       <Timeline.Provider timeline={timeline}>
