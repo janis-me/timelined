@@ -1,17 +1,35 @@
 import type { Binding } from '../bindings';
-import { neighbourOf } from '../focus';
+import { type FocusDirection, neighbourOf } from '../focus';
 import type { Plugin } from '../plugins';
 import { batch } from '../reactive';
+import type { AnyItem } from '../records';
+import type { SelectionCommands } from './selection';
 import { arrows } from './shared';
 
+/** The Commands of the focus Plugin. */
+export interface FocusCommands {
+  /** Moves the Focus to an Item. The Selection stays as it is. */
+  focus: { id: string };
+  /**
+   * Moves the Focus to a neighbour of the Item that has it: the Item before or after it in time on its Track,
+   * or the Item at the same time, or else the closest one, in the next Track above or below that has Items.
+   * Without a Focus it goes to the first Item. The Item is selected, unless `select` is false. With `extend`, the
+   * range from the anchor to it is selected, as `selectRange` does. Both select with the selection Plugin only.
+   */
+  focusNext: { direction: FocusDirection; select?: boolean; extend?: boolean };
+}
+
+/** The Commands of the selection Plugin that the focus Plugin runs, when it is there. */
+type FocusUses = Pick<SelectionCommands, 'select' | 'selectRange'>;
+
 /** An arrow key moves the Focus and selects the Item there. With Mod it moves the Focus alone. */
-const focusBindings: readonly Binding[] = Object.entries(arrows).flatMap(([key, direction]): Binding[] => [
+const focusBindings = Object.entries(arrows).flatMap(([key, direction]): Binding<FocusCommands>[] => [
   { key, command: 'focusNext', args: { direction }, repeat: true },
   { key: `Mod+${key}`, command: 'focusNext', args: { direction, select: false }, repeat: true },
 ]);
 
 /** Moving the Focus between Items, with the keys for it. */
-export function focusPlugin(): Plugin {
+export function focusPlugin(): Plugin<AnyItem, FocusCommands, FocusUses> {
   return {
     name: 'focus',
     commands: {

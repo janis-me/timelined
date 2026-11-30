@@ -5,13 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const noMods = { shift: false, alt: false, mod: false, repeat: false };
 
 /** `a` from 0 to 100, selected and with the Focus, with a mounted history Plugin. */
-function setup(options: Parameters<typeof history>[0] = {}, timelineOptions: TimelineOptions = {}) {
+function setup(
+  options: Parameters<typeof history>[0] = {},
+  timelineOptions: Omit<TimelineOptions, 'plugins' | 'bindings'> = {},
+) {
   const plugin = history(options);
   const timeline = createTimeline({
     defaultItems: [{ id: 'a', start: 0, duration: 100 }],
     defaultSelection: { kind: 'item', ids: ['a'] },
-    plugins: [...editorPreset(), plugin],
     ...timelineOptions,
+    plugins: [...editorPreset(), plugin],
   });
   timeline.commands.focus({ id: 'a' });
   const unmount = timeline.mount();

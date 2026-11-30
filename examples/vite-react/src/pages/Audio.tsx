@@ -1,6 +1,7 @@
 import {
   type AnyItem,
   type AnyTrack,
+  type CommandsOf,
   type Constraint,
   editorPreset,
   type ItemPatch,
@@ -163,10 +164,13 @@ const keepSoundInPlace: Plugin<Region> = {
   },
 };
 
-const plugins: Plugin<Region>[] = [...editorPreset(), keepSoundInPlace];
+const plugins = [...editorPreset(), keepSoundInPlace];
+
+/** The Commands of the Timeline of the page, for the components below its Provider. */
+type AudioCommands = CommandsOf<typeof plugins>;
 
 function Transport(): ReactNode {
-  const timeline = useTimeline();
+  const timeline = useTimeline<AudioCommands>();
   const playing = usePlaying();
   const { ids } = useSelection();
   return (
@@ -184,7 +188,7 @@ function Transport(): ReactNode {
 
 /** Regions on two Tracks, each playing a part of a recording. Times are milliseconds. */
 export function Audio(): ReactNode {
-  const timeline = useCreateTimeline<Region>({
+  const timeline = useCreateTimeline({
     defaultItems: regions,
     defaultTracks: tracks,
     constraints,

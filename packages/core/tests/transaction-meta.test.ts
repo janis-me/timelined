@@ -1,24 +1,24 @@
-import { createTimeline, createView, editorPreset, type TimelineOptions, type Transaction } from '@timelined/core';
+import {
+  type AnyItem,
+  createTimeline,
+  createView,
+  type EditingCommands,
+  editorPreset,
+  type Plugin,
+  type Transaction,
+} from '@timelined/core';
 import { describe, expect, it } from 'vitest';
-
-declare module '@timelined/core' {
-  interface Commands {
-    /** A Command of this test that runs another one. */
-    moveTwenty: undefined;
-    /** A Command of this test that throws. */
-    fail: undefined;
-  }
-}
+import type { PresetOptions } from './fixtures/options';
 
 const noMods = { shift: false, alt: false, mod: false, repeat: false };
 
 /** `a` from 0 to 100 is selected and has the Focus. */
-function setup(options: TimelineOptions = {}) {
+function setup({ plugins = editorPreset(), ...options }: PresetOptions = {}) {
   const timeline = createTimeline({
-    plugins: editorPreset(),
     defaultItems: [{ id: 'a', start: 0, duration: 100 }],
     defaultSelection: { kind: 'item', ids: ['a'] },
     ...options,
+    plugins,
   });
   timeline.commands.focus({ id: 'a' });
   const transactions: Transaction[] = [];
@@ -29,6 +29,18 @@ function setup(options: TimelineOptions = {}) {
   };
   return { timeline, transactions, last };
 }
+
+/** A Command of the app that runs the move Command of the editing Plugin. */
+interface AppCommands {
+  moveTwenty: undefined;
+}
+
+const moveTwenty: Plugin<AnyItem, AppCommands, Pick<EditingCommands, 'move'>> = {
+  name: 'app',
+  commands: {
+    moveTwenty: { run: ({ timeline }) => timeline.run({ command: 'move', args: { delta: 20 } }) },
+  },
+};
 
 describe('the source of a Transaction', () => {
   it('is "api" for transact without one', () => {
@@ -86,35 +98,27 @@ describe('the source of a Transaction', () => {
   });
 
   it('is that of the outer Command, which a View ran, for a Command it runs', () => {
-    const { timeline, last } = setup({
-      plugins: [
-        ...editorPreset(),
-        { name: 'app', commands: { moveTwenty: { run: ({ timeline: own }) => own.commands.move({ delta: 20 }) } } },
-      ],
-    });
+    const { timeline, last } = setup();
+    timeline.use(moveTwenty);
 
-    timeline.run({ command: 'moveTwenty' }, createView(timeline));
+    timeline.run<AppCommands>({ command: 'moveTwenty' }, createView(timeline));
 
     expect(last()?.source).toBe('user');
   });
 
   it('is "api" again after a Command that threw', () => {
-    const { timeline, last } = setup({
-      plugins: [
-        ...editorPreset(),
-        {
-          name: 'app',
-          commands: {
-            fail: {
-              run: () => {
-                throw new Error('fail');
-              },
-            },
+    const { timeline, last } = setup();
+    timeline.use({
+      name: 'app',
+      commands: {
+        fail: {
+          run: () => {
+            throw new Error('fail');
           },
         },
-      ],
+      },
     });
-    expect(() => timeline.run({ command: 'fail' }, createView(timeline))).toThrow('fail');
+    expect(() => timeline.run<{ fail: undefined }>({ command: 'fail' }, createView(timeline))).toThrow('fail');
 
     timeline.transact(tx => tx.updateItem('a', { start: 10 }));
 
@@ -170,14 +174,10 @@ describe('the command of a Transaction', () => {
   });
 
   it('is the name of the outer Command when one Command runs another', () => {
-    const { timeline, last } = setup({
-      plugins: [
-        ...editorPreset(),
-        { name: 'app', commands: { moveTwenty: { run: ({ timeline: own }) => own.commands.move({ delta: 20 }) } } },
-      ],
-    });
+    const { timeline, last } = setup();
+    timeline.use(moveTwenty);
 
-    timeline.commands.moveTwenty();
+    timeline.run<AppCommands>({ command: 'moveTwenty' });
 
     expect(last()?.command).toBe('moveTwenty');
   });

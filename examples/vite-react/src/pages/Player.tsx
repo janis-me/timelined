@@ -1,5 +1,6 @@
 import {
   type AnyItem,
+  type CommandsOf,
   playbackPlugin,
   Timeline,
   useCreateTimeline,
@@ -21,7 +22,7 @@ const chapters: AnyItem[] = [
 
 /** A button inside the Item jumps to the start of the chapter, and works with the keyboard. */
 function Chapter({ item }: { item: AnyItem }): ReactNode {
-  const timeline = useTimeline();
+  const timeline = useTimeline<PlayerCommands>();
   return (
     <Timeline.Item className="chapter">
       <button type="button" onClick={() => timeline.commands.seek({ time: item.start })}>
@@ -50,7 +51,7 @@ function useFollowPlayhead(view: View): void {
 }
 
 function Controls({ view }: { view: View }): ReactNode {
-  const timeline = useTimeline();
+  const timeline = useTimeline<PlayerCommands>();
   const playing = usePlaying();
   const time = useTime();
   useFollowPlayhead(view);
@@ -69,6 +70,9 @@ function Controls({ view }: { view: View }): ReactNode {
 
 // Nothing edits a player: only playing, seeking and the keys for them.
 const plugins = [playbackPlugin()];
+
+/** The Commands of the Timeline of the page, for the components below its Provider. */
+type PlayerCommands = CommandsOf<typeof plugins>;
 
 /** A Timeline that nothing edits: chapters to jump to, and a playhead that the View follows. */
 export function Player(): ReactNode {

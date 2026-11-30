@@ -2,12 +2,16 @@ import { history } from '@timelined/history';
 import {
   type AnyItem,
   type AnyTrack,
+  type CommandsOf,
   type Constraint,
   durationConstraint,
+  type EditingCommands,
   editorPreset,
   frames,
+  type NoCommands,
   overwrite,
   type Plugin,
+  type SelectionCommands,
   Timeline,
   useCreateTimeline,
   useCreateView,
@@ -88,7 +92,7 @@ const tool: { current: Tool } = { current: 'select' };
  * Listed after the Plugins of `editorPreset`, so it gets a press before them. With the select tool it takes nothing,
  * and they select and drag as before.
  */
-const razor: Plugin = {
+const razor: Plugin<AnyItem, NoCommands, Pick<SelectionCommands, 'select'> & Pick<EditingCommands, 'split'>> = {
   name: 'razor',
   pointerHandlers: [
     {
@@ -96,8 +100,8 @@ const razor: Plugin = {
         if (tool.current !== 'razor' || (target.kind !== 'item' && target.kind !== 'itemEdge')) {
           return false;
         }
-        timeline.commands.select({ ids: [target.id] });
-        timeline.commands.split({ at: time });
+        timeline.commands.select?.({ ids: [target.id] });
+        timeline.commands.split?.({ at: time });
         return true;
       },
       drag: ({ target }) =>
@@ -108,10 +112,13 @@ const razor: Plugin = {
   ],
 };
 
-const plugins: Plugin[] = [...editorPreset(), undo, razor];
+const plugins = [...editorPreset(), undo, razor];
+
+/** The Commands of the Timeline of the page, for the components below its Provider. */
+type EditorCommands = CommandsOf<typeof plugins>;
 
 function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap: boolean) => void }): ReactNode {
-  const timeline = useTimeline();
+  const timeline = useTimeline<EditorCommands>();
   const { canUndo, canRedo } = useValue(undo.state);
   const [overwriting, setOverwriting] = useState(false);
   // A clip that is dropped on others cuts them, as the overwrite of an editor does.

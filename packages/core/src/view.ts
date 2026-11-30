@@ -1,5 +1,6 @@
 import { findBinding, type KeyPress } from './bindings';
 import { checkAboveZero, checkAtMost, checkFinite, checkNotNegative, checkPositive } from './check';
+import type { AnyCommands } from './commands';
 import { createReported } from './controlled';
 import type { ViewInput } from './input';
 import type { DragSession, PointerContext, PointerHandler } from './pointer';
@@ -436,7 +437,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       return true;
     }
     const focusBefore = timeline.state.focus.get();
-    const handled = timeline.run(binding, view);
+    const handled = timeline.run<AnyCommands>(binding, view);
     const focus = timeline.state.focus.get();
     if (focus && focus !== focusBefore) {
       reveal(focus.id);

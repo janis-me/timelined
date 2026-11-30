@@ -1,8 +1,8 @@
-import { createTimeline, editorPreset } from '@timelined/core';
+import { type AnyItem, createTimeline, type EditorPreset, editorPreset } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 function setup(selected: readonly string[]) {
-  return createTimeline({
+  return createTimeline<AnyItem, EditorPreset>({
     plugins: editorPreset(),
     defaultTracks: [{ id: 't1' }],
     defaultItems: [

@@ -1,23 +1,47 @@
 import type { Binding } from '../bindings';
 import { changed } from '../change';
-import type { BaselineCommands, CommandDef } from '../commands';
+import type { CommandDef } from '../commands';
 import { constrain, itemsTaking, writeChange } from '../edit-rules';
 import type { Plugin } from '../plugins';
 import { batch } from '../reactive';
 import type { AnyItem, GestureChange, GrabPart } from '../records';
 import type { PreviewRequest, TimelineInstance } from '../timeline';
 import type { View } from '../view';
+import type { EditingCommands } from './editing';
 import { grabMode } from './grab-mode';
 import { formatTime, isSelectable, keyStepFrom } from './shared';
 
+/** The Commands of the grab Plugin. */
+export interface GrabCommands {
+  /**
+   * Grabs the selected Items with keys: a part of them is shown as a Preview that claims the grab mode (`grabMode`).
+   * `part` is the whole Items without it. A grab of another part commits the change of the part before. When the Item
+   * with the Focus is not selected, it is selected first, as a drag selects the Item under the pointer. It grabs only
+   * what the Plugin with the move or the resize Command could change, so without one it does nothing.
+   */
+  grab: { part?: GrabPart };
+  /**
+   * Moves the grabbed part by a key step, as `nudge` does, from where it is in the Preview. Up and down move whole
+   * Items to another Track. Without a grab it does nothing.
+   */
+  grabStep: { direction: 'earlier' | 'later' | 'up' | 'down'; large?: boolean };
+  /** Commits the grabbed change and ends the grab. Without a grab it does nothing. */
+  drop: undefined;
+  /** Ends the grab without a change, and says so. Without a grab it does nothing, and a Preview of another Plugin stays. */
+  cancelGrab: undefined;
+}
+
+/** The Commands of the editing Plugin whose presence turns a grab of their kind on. */
+type GrabUses = Pick<EditingCommands, 'move' | 'resize'>;
+
 /** The grab mode. Alt+Enter, because Enter toggles the Selection, as in React Aria. */
-const grabBindings: readonly Binding[] = [
+const grabBindings: readonly Binding<GrabCommands>[] = [
   { key: 'Alt+Enter', command: 'grab', args: {} },
   { key: 'F2', command: 'grab', args: {} },
   { key: 'BracketLeft', command: 'grab', args: { part: 'start' }, when: grabMode },
   { key: 'BracketRight', command: 'grab', args: { part: 'end' }, when: grabMode },
   { key: 'Backslash', command: 'grab', args: { part: 'item' }, when: grabMode },
-  ...(['ArrowLeft', 'ArrowRight'] as const).flatMap((key, later): Binding[] => {
+  ...(['ArrowLeft', 'ArrowRight'] as const).flatMap((key, later): Binding<GrabCommands>[] => {
     const direction = later ? 'later' : 'earlier';
     return [
       { key, command: 'grabStep', args: { direction }, when: grabMode, repeat: true },
@@ -67,7 +91,7 @@ function timeOfGrab(change: GestureChange, shown: AnyItem): number {
 function stepped(
   timeline: TimelineInstance,
   grab: Grab,
-  { direction, large = false }: BaselineCommands['grabStep'],
+  { direction, large = false }: GrabCommands['grabStep'],
   view: View | null,
 ): GestureChange | null {
   const current = grab.change;
@@ -86,7 +110,7 @@ function stepped(
 }
 
 /** Moving and resizing with keys alone: grab a part, step it, and drop or cancel it, with the keys for it. */
-export function grabPlugin(): Plugin {
+export function grabPlugin(): Plugin<AnyItem, GrabCommands, GrabUses> {
   // Each grab by the write of its Preview, so it is the grab of a Timeline exactly while that Preview is shown, and one
   // Plugin object serves several Timelines.
   const grabs = new WeakMap<PreviewRequest['write'], Grab>();
@@ -157,7 +181,7 @@ export function grabPlugin(): Plugin {
   }
 
   /** Ends the grab without a change, and says so. A Preview that is not of this grab stays. */
-  const cancelGrab: CommandDef<undefined> = {
+  const cancelGrab: CommandDef<undefined, AnyItem, GrabCommands> = {
     run({ timeline }) {
       const current = active(timeline);
       if (!current) {

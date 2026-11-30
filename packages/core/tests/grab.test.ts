@@ -1,13 +1,6 @@
-import {
-  createTimeline,
-  createView,
-  editingPlugin,
-  editorPreset,
-  frames,
-  grabMode,
-  type TimelineOptions,
-} from '@timelined/core';
+import { createTimeline, createView, editingPlugin, editorPreset, frames, grabMode } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
+import type { PresetOptions } from './fixtures/options';
 import { showChange } from './fixtures/preview';
 
 const noMods = { shift: false, alt: false, mod: false, repeat: false };
@@ -16,9 +9,8 @@ const noMods = { shift: false, alt: false, mod: false, repeat: false };
  * Frames, so a step is one frame and a large step ten. Two Tracks; `a` is on the first from 100 to 200, selected and
  * with the Focus, `b` on the second from 500 to 600.
  */
-function setup(options: TimelineOptions = {}) {
+function setup({ plugins = editorPreset(), ...options }: PresetOptions = {}) {
   const timeline = createTimeline({
-    plugins: editorPreset(),
     timeModel: frames({ fps: 30 }),
     defaultTracks: [{ id: 't1' }, { id: 't2' }],
     defaultItems: [
@@ -27,6 +19,7 @@ function setup(options: TimelineOptions = {}) {
     ],
     defaultSelection: { kind: 'item', ids: ['a'] },
     ...options,
+    plugins,
   });
   timeline.commands.focus({ id: 'a' });
   const view = createView(timeline, { defaultViewport: { zoom: 1 } });

@@ -2,6 +2,7 @@ import {
   type AnyItem,
   createTimeline,
   createView,
+  type EditorPreset,
   editorPreset,
   TimelinedError,
   type Transaction,
@@ -13,7 +14,7 @@ const b = { id: 'b', start: 2000, duration: 1000 };
 const none = { added: {}, updated: {}, removed: {} };
 
 function timelineWithTwoItems() {
-  const timeline = createTimeline<AnyItem>({ plugins: editorPreset(), defaultItems: [a, b] });
+  const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), defaultItems: [a, b] });
   const transactions: Transaction[] = [];
   timeline.on('transaction', transaction => transactions.push(transaction));
   return { timeline, transactions };
@@ -47,7 +48,7 @@ describe('tx.queryRange', () => {
   });
 
   it('finds an Item that the Transaction moved onto the Track', () => {
-    const timeline = createTimeline<AnyItem>({
+    const timeline = createTimeline<AnyItem, EditorPreset>({
       plugins: editorPreset(),
       defaultTracks: [{ id: 't1' }, { id: 't2' }],
       defaultItems: [{ id: 'x', trackId: 't2', start: 0, duration: 10 }],
@@ -63,7 +64,7 @@ describe('tx.queryRange', () => {
   });
 
   it('finds the Items that a controlled owner has not passed back yet', () => {
-    const timeline = createTimeline<AnyItem>({
+    const timeline = createTimeline<AnyItem, EditorPreset>({
       plugins: editorPreset(),
       items: [a, b],
       onItemsChange: () => undefined,
@@ -93,7 +94,11 @@ describe('tx.queryRange', () => {
 
 describe('tx.splitItem', () => {
   it('cuts an Item as the split Command does', () => {
-    const timeline = createTimeline<AnyItem>({ plugins: editorPreset(), defaultItems: [a], createId: () => 'a-right' });
+    const timeline = createTimeline<AnyItem, EditorPreset>({
+      plugins: editorPreset(),
+      defaultItems: [a],
+      createId: () => 'a-right',
+    });
 
     timeline.transact(tx => tx.splitItem('a', 400));
 
@@ -101,7 +106,11 @@ describe('tx.splitItem', () => {
   });
 
   it('returns the id of the right part', () => {
-    const timeline = createTimeline<AnyItem>({ plugins: editorPreset(), defaultItems: [a], createId: () => 'a-right' });
+    const timeline = createTimeline<AnyItem, EditorPreset>({
+      plugins: editorPreset(),
+      defaultItems: [a],
+      createId: () => 'a-right',
+    });
     let right: string | null = null;
 
     timeline.transact(tx => {
@@ -112,7 +121,11 @@ describe('tx.splitItem', () => {
   });
 
   it('leaves the Item as it was when the id of the right part is taken', () => {
-    const timeline = createTimeline<AnyItem>({ plugins: editorPreset(), defaultItems: [a], createId: () => 'a' });
+    const timeline = createTimeline<AnyItem, EditorPreset>({
+      plugins: editorPreset(),
+      defaultItems: [a],
+      createId: () => 'a',
+    });
 
     timeline.transact(tx => {
       expect(() => tx.splitItem('a', 400)).toThrow();
@@ -181,7 +194,10 @@ describe('putItem', () => {
 
 describe('putTrack', () => {
   it('replaces the whole Track', () => {
-    const timeline = createTimeline({ plugins: editorPreset(), defaultTracks: [{ id: 't1', collapsed: true }] });
+    const timeline = createTimeline<AnyItem, EditorPreset>({
+      plugins: editorPreset(),
+      defaultTracks: [{ id: 't1', collapsed: true }],
+    });
 
     timeline.transact(tx => tx.putTrack({ id: 't1' }));
 
@@ -314,7 +330,7 @@ describe('a Transaction', () => {
   });
 
   it('is not emitted to a listener that unsubscribed', () => {
-    const timeline = createTimeline({ plugins: editorPreset(), defaultItems: [a] });
+    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), defaultItems: [a] });
     const listener = vi.fn();
     const unsubscribe = timeline.on('transaction', listener);
 
@@ -433,7 +449,7 @@ describe('an error inside a Transaction', () => {
 describe('an error in a listener of the transaction event', () => {
   it('goes to onError, and the other listeners still run', () => {
     const onError = vi.fn();
-    const timeline = createTimeline({ plugins: editorPreset(), defaultItems: [a], onError });
+    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), defaultItems: [a], onError });
     const error = new Error('listener failed');
     const second = vi.fn();
     timeline.on('transaction', () => {
@@ -450,7 +466,7 @@ describe('an error in a listener of the transaction event', () => {
 
 describe('a listener of the transaction event', () => {
   it('that runs a Transaction itself lets every listener get the first one before the second', () => {
-    const timeline = createTimeline<AnyItem>({ plugins: editorPreset(), defaultItems: [a, b] });
+    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), defaultItems: [a, b] });
     const seen: Transaction[] = [];
     timeline.on('transaction', () => {
       timeline.transact(tx => tx.removeItem('b'));
@@ -463,7 +479,7 @@ describe('a listener of the transaction event', () => {
   });
 
   it('that is added while an event is emitted does not get that event', () => {
-    const timeline = createTimeline<AnyItem>({ plugins: editorPreset(), defaultItems: [a] });
+    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), defaultItems: [a] });
     const late = vi.fn();
     timeline.on('transaction', () => {
       timeline.on('transaction', late);
@@ -477,7 +493,7 @@ describe('a listener of the transaction event', () => {
 
 describe('after a Transaction', () => {
   it('an Item that stays keeps its place in the Selection, whatever its id', () => {
-    const timeline = createTimeline<AnyItem>({
+    const timeline = createTimeline<AnyItem, EditorPreset>({
       plugins: editorPreset(),
       defaultItems: [a, { id: 'constructor', start: 0 }],
     });
@@ -509,7 +525,7 @@ describe('after a Transaction', () => {
   });
 
   it('the visible Items of a Track follow the change', () => {
-    const timeline = createTimeline({ plugins: editorPreset(), defaultItems: [a, b] });
+    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), defaultItems: [a, b] });
     const view = createView(timeline);
     view.setWidth(1000);
     const visible = view.visibleItems(undefined);
@@ -521,7 +537,7 @@ describe('after a Transaction', () => {
   });
 
   it('the visible Items of a Track keep their list when the same Items are in the same order', () => {
-    const timeline = createTimeline({ plugins: editorPreset(), defaultItems: [a, b] });
+    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), defaultItems: [a, b] });
     const view = createView(timeline);
     view.setWidth(1000);
     const visible = view.visibleItems(undefined);

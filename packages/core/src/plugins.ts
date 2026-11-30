@@ -1,5 +1,5 @@
 import type { Binding } from './bindings';
-import type { CommandDefs } from './commands';
+import type { AnyCommands, CommandDef, CommandDefs, NoCommands } from './commands';
 import type { Constraint } from './constraints';
 import { TimelinedError } from './errors';
 import type { ItemTypeDef, PartialItemOptions } from './item-options';
@@ -8,18 +8,31 @@ import type { AnyItem } from './records';
 import type { SnapSource } from './snapping';
 import type { BeforeCommitHook, TimelineInstance } from './timeline';
 
+/** The Commands that a Plugin may run: its own, and those it uses of other Plugins, which may be missing. */
+export type PluginCommands<TCommands extends object, TUses extends object> = TCommands & Partial<TUses>;
+
 /**
  * A part of the behavior of a Timeline, by name. Its fields take effect as soon as it is in the list of Plugins. Only
  * `setup` has a lifecycle: it runs on `timeline.mount()`, or at once when the Plugin is added to a mounted Timeline,
  * and the function it returns runs when the Plugin goes or the Timeline unmounts.
+ *
+ * `TCommands` are the Commands it brings, as an interface that its module exports, such as `SelectionCommands`.
+ * `TUses` are the Commands of other Plugins that its Bindings and its code run, named by their interfaces:
+ * `Pick<SelectionCommands, 'select'>`. Its code sees those as optional, because the app may leave their Plugin out or
+ * replace it, and a Binding of a Command that no Plugin brings is left to the page. The type of `timeline.commands`
+ * comes from the Plugins of the list.
  */
-export interface Plugin<TItem extends AnyItem = AnyItem> {
+export interface Plugin<
+  TItem extends AnyItem = AnyItem,
+  TCommands extends object = NoCommands,
+  TUses extends object = NoCommands,
+> {
   /** Names the Plugin. Two Plugins with the same name cannot be in one list. */
   name: string;
-  commands?: Partial<CommandDefs<TItem>>;
-  bindings?: readonly Binding[];
+  commands?: CommandDefs<TCommands, TItem, PluginCommands<TCommands, TUses>>;
+  bindings?: readonly Binding<TCommands & TUses>[];
   /** Take presses of a pointer. Those of a later Plugin get a press first. */
-  pointerHandlers?: readonly PointerHandler<TItem>[];
+  pointerHandlers?: readonly PointerHandler<TItem, PluginCommands<TCommands, TUses>>[];
   /** Merged with the others by `key`: a Constraint with the key of an earlier one replaces it in place. */
   constraints?: readonly Constraint<TItem>[];
   /** Merged with the others by `key`, as Constraints are. */
@@ -36,16 +49,109 @@ export interface Plugin<TItem extends AnyItem = AnyItem> {
    */
   beforeCommit?(...args: Parameters<BeforeCommitHook<TItem>>): void;
   // biome-ignore lint/suspicious/noConfusingVoidType: a setup that undoes nothing has no return statement.
-  setup?(timeline: TimelineInstance<TItem>): void | (() => void);
+  setup?(timeline: TimelineInstance<TItem, PluginCommands<TCommands, TUses>>): void | (() => void);
 }
+
+/** A Plugin with any Commands: what a list of Plugins holds. */
+// biome-ignore lint/suspicious/noExplicitAny: a Plugin's Commands reach its code in both directions, so no other type takes every Plugin.
+export type AnyPlugin<TItem extends AnyItem = AnyItem> = Plugin<TItem, any, any>;
+
+type UnionToIntersection<TUnion> = (TUnion extends unknown ? (union: TUnion) => void : never) extends (
+  intersection: infer TIntersection,
+) => void
+  ? TIntersection
+  : never;
+
+/** Whether a Plugin brings Commands of any name, as an `AnyPlugin` does, whose Commands are not known. */
+type IsAnyPlugin<TPlugin> = TPlugin extends { commands?: infer TDefs }
+  ? string extends keyof NonNullable<TDefs>
+    ? true
+    : false
+  : false;
+
+/**
+ * The Plugins of a list whose Commands are known, as a union. Mapped element by element, because the union of the
+ * elements themselves is only `AnyPlugin` once one is in the list.
+ */
+type Typed<TPlugins extends readonly unknown[]> = {
+  [TIndex in keyof TPlugins]: IsAnyPlugin<TPlugins[TIndex]> extends true ? never : TPlugins[TIndex];
+}[number];
+
+/** The Commands that one of the Plugins of a union brings. */
+type BroughtBy<TPlugin> = TPlugin extends Plugin<infer _TItem, infer TCommands, infer _TUses> ? TCommands : never;
+
+/**
+ * The Commands that a list of Plugins brings: the type of `timeline.commands` of a Timeline with that list. A Plugin
+ * typed as `AnyPlugin` adds none, as its Commands are not known: run them with their interface named. For a component
+ * that gets the Timeline from a context: `useTimeline<CommandsOf<typeof plugins>>()`.
+ */
+export type CommandsOf<TPlugins extends readonly unknown[]> = UnionToIntersection<BroughtBy<Typed<TPlugins>>> & {};
+
+/**
+ * The Commands that the Bindings of the options may name: those of the list, or any, when an `AnyPlugin` is in it,
+ * whose Commands are not known.
+ */
+export type BindableCommands<TPlugins extends readonly unknown[]> = true extends {
+  [TIndex in keyof TPlugins]: IsAnyPlugin<TPlugins[TIndex]>;
+}[number]
+  ? AnyCommands
+  : CommandsOf<TPlugins>;
+
+/**
+ * `TName` when a Plugin of a union brings it with arguments that neither fit into `TArgs` nor take them. It compares
+ * the whole argument of each Plugin, so an argument that is a union itself, such as a boolean, is no clash.
+ */
+type Disagrees<TPlugin, TName, TArgs> =
+  TPlugin extends Plugin<infer _TItem, infer TCommands, infer _TUses>
+    ? TName extends keyof TCommands
+      ? [TCommands[TName]] extends [TArgs]
+        ? never
+        : [TArgs] extends [TCommands[TName]]
+          ? never
+          : TName
+      : never
+    : never;
+
+/** The Commands that two Plugins of a union bring with other arguments. */
+type ClashingBrought<TPlugin, TAll = TPlugin> =
+  TPlugin extends Plugin<infer _TItem, infer TCommands, infer _TUses>
+    ? { [TName in keyof TCommands]: Disagrees<TAll, TName, TCommands[TName]> }[keyof TCommands]
+    : never;
+
+/**
+ * The Commands that a Plugin of a union uses with arguments that the Plugin that brings them does not take. Arguments
+ * go from the user to the one that brings the Command, so that one may take more, such as another optional field.
+ */
+type ClashingUses<TPlugin, TAll> =
+  TPlugin extends Plugin<infer _TItem, infer _TCommands, infer TUses>
+    ? {
+        [TName in keyof TUses & keyof TAll]: [TUses[TName]] extends [TAll[TName]] ? never : TName;
+      }[keyof TUses & keyof TAll]
+    : never;
+
+/**
+ * Nothing for a list of Plugins that agree on their Commands, and else a type that names the Command they disagree on,
+ * so a list in which two Plugins bring one Command with other arguments, or a Plugin uses a Command with other
+ * arguments than the one that brings it, does not compile.
+ */
+export type CheckPlugins<TPlugins extends readonly unknown[]> = CheckTyped<Typed<TPlugins>, CommandsOf<TPlugins>>;
+
+/** The check of the Plugins whose Commands are known: an `AnyPlugin` has nothing to check. */
+type CheckTyped<TPlugin, TAll> = [ClashingBrought<TPlugin>] extends [never]
+  ? [ClashingUses<TPlugin, TAll>] extends [never]
+    ? unknown
+    : {
+        plugins: `Error: a Plugin uses the Command "${ClashingUses<TPlugin, TAll> & string}" with other arguments than the Plugin that brings it.`;
+      }
+  : { plugins: `Error: two Plugins bring the Command "${ClashingBrought<TPlugin> & string}" with other arguments.` };
 
 /** Everything that the Plugins and the options of a Timeline configure, merged. */
 export interface TimelineConfig<TItem extends AnyItem = AnyItem> {
-  plugins: readonly Plugin<TItem>[];
-  commands: Partial<CommandDefs<TItem>>;
+  plugins: readonly AnyPlugin<TItem>[];
+  commands: Readonly<Record<string, CommandDef<unknown, TItem, AnyCommands>>>;
   bindings: readonly Binding[];
   /** In list order: the View asks them from the last. */
-  pointerHandlers: readonly PointerHandler<TItem>[];
+  pointerHandlers: readonly PointerHandler<TItem, AnyCommands>[];
   constraints: readonly Constraint<TItem>[];
   snapSources: readonly SnapSource<TItem>[];
   itemTypes: Readonly<Record<string, ItemTypeDef<TItem>>>;
@@ -60,8 +166,8 @@ const fromOption = <T>(given: ListOption<T>, defaults: readonly T[]): readonly T
   typeof given === 'function' ? given(defaults) : (given ?? defaults);
 
 /** The Plugins to use, in order: the same object once. Two Plugins with the same name are a mistake. */
-export function pluginList<TItem extends AnyItem>(plugins: readonly Plugin<TItem>[]): Plugin<TItem>[] {
-  const list: Plugin<TItem>[] = [];
+export function pluginList<TItem extends AnyItem>(plugins: readonly AnyPlugin<TItem>[]): AnyPlugin<TItem>[] {
+  const list: AnyPlugin<TItem>[] = [];
   for (const plugin of plugins) {
     const other = list.find(listed => listed.name === plugin.name);
     if (other === plugin) {
@@ -104,7 +210,7 @@ function definedOver<T extends object>(under: T, over: T | undefined): T {
 // The hook of each Plugin, bound once, so it is the same function in every config.
 const hooksOf = new WeakMap<object, BeforeCommitHook<never>>();
 
-function hookOf<TItem extends AnyItem>(plugin: Plugin<TItem>): BeforeCommitHook<TItem> | undefined {
+function hookOf<TItem extends AnyItem>(plugin: AnyPlugin<TItem>): BeforeCommitHook<TItem> | undefined {
   const { beforeCommit } = plugin;
   if (!beforeCommit) {
     return undefined;
@@ -135,7 +241,7 @@ export interface ConfigOptions<TItem extends AnyItem> {
  * it.
  */
 export function resolveConfig<TItem extends AnyItem>(
-  plugins: readonly Plugin<TItem>[],
+  plugins: readonly AnyPlugin<TItem>[],
   options: ConfigOptions<TItem>,
 ): TimelineConfig<TItem> {
   const itemTypes: Record<string, ItemTypeDef<TItem>> = {};

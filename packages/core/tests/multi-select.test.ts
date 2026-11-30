@@ -1,12 +1,6 @@
-import {
-  createTimeline,
-  createView,
-  editorPreset,
-  type SelectionRange,
-  selectionPlugin,
-  type TimelineOptions,
-} from '@timelined/core';
+import { createTimeline, createView, editorPreset, type SelectionRange, selectionPlugin } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
+import type { PresetOptions } from './fixtures/options';
 
 const noMods = { shift: false, alt: false, mod: false, repeat: false };
 
@@ -14,7 +8,7 @@ const noMods = { shift: false, alt: false, mod: false, repeat: false };
  * Three Tracks. On `t1`: `before` from 0 to 100, `a` from 100 to 200, `a2` from 200 to 300 and `late` from 600 to 700.
  * On `t2`: `b` from 150 to 250 and the Point `p` at 400. On `t3`: `c` from 250 to 450.
  */
-function setup(options: TimelineOptions = {}) {
+function setup({ plugins = editorPreset(), ...options }: PresetOptions = {}) {
   const timeline = createTimeline({
     defaultTracks: [{ id: 't1' }, { id: 't2' }, { id: 't3' }],
     defaultItems: [
@@ -26,8 +20,8 @@ function setup(options: TimelineOptions = {}) {
       { id: 'p', trackId: 't2', start: 400 },
       { id: 'c', trackId: 't3', start: 250, duration: 200 },
     ],
-    plugins: editorPreset(),
     ...options,
+    plugins,
   });
   const view = createView(timeline);
   const click = (id: string, mods: { shift?: boolean; mod?: boolean } = {}) =>

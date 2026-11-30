@@ -1,4 +1,3 @@
-import type { CommandCall } from '../commands';
 import type { AnyItem } from '../records';
 import type { TimelineInstance } from '../timeline';
 import type { View } from '../view';
@@ -27,11 +26,6 @@ export function keyStepFrom(
   }
   const steps = timeline.timeModel.steps;
   return from + (direction === 'later' ? 1 : -1) * ((large ? steps?.large : steps?.small) ?? 1);
-}
-
-/** Runs a Command if a Plugin of the Timeline has it, so a Plugin that is left out turns that part of an input off. */
-export function runIfThere(timeline: TimelineInstance, view: View, call: CommandCall): boolean {
-  return call.command in timeline.commands && timeline.run(call, view);
 }
 
 /** A time as screen readers get it: in the format of the TimeModel, cut to a whole unit. */

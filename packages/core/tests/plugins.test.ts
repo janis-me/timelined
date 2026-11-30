@@ -4,16 +4,15 @@ import {
   createView,
   type EditorPresetOptions,
   editorPreset,
+  type FocusCommands,
   type Plugin,
   type TimelineInstance,
 } from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
 
-declare module '@timelined/core' {
-  interface Commands {
-    /** A Command of a Plugin of this test. */
-    hello: undefined;
-  }
+/** The Command of the Plugins of these tests. */
+interface HelloCommands {
+  hello: undefined;
 }
 
 const duplicate = expect.objectContaining({ code: 'duplicate-plugin' });
@@ -21,7 +20,7 @@ const duplicate = expect.objectContaining({ code: 'duplicate-plugin' });
 /** A Plugin with a Command that counts its runs. */
 function counter(name = 'counter') {
   const runs = vi.fn();
-  const plugin: Plugin = { name, commands: { hello: { run: runs } } };
+  const plugin: Plugin<AnyItem, HelloCommands> = { name, commands: { hello: { run: runs } } };
   return { plugin, runs };
 }
 
@@ -39,11 +38,13 @@ describe('a Plugin', () => {
     const { plugin } = counter();
     const timeline = createTimeline();
     const remove = timeline.use(plugin);
-    timeline.commands.hello();
+    timeline.run<HelloCommands>({ command: 'hello' });
 
     remove();
 
-    expect(() => timeline.run({ command: 'hello' })).toThrow(expect.objectContaining({ code: 'unknown-command' }));
+    expect(() => timeline.run<HelloCommands>({ command: 'hello' })).toThrow(
+      expect.objectContaining({ code: 'unknown-command' }),
+    );
   });
 
   it('adds its Bindings after those of the Plugins before it', () => {
@@ -127,7 +128,7 @@ describe('the list of Plugins', () => {
     const timeline = createTimeline();
 
     timeline.setOptions({ plugins: [plugin] });
-    timeline.commands.hello();
+    timeline.run<HelloCommands>({ command: 'hello' });
 
     expect(runs).toHaveBeenCalledOnce();
   });
@@ -252,7 +253,7 @@ describe('the remover of use', () => {
     timeline.use(plugin);
 
     first();
-    timeline.commands.hello();
+    timeline.run<HelloCommands>({ command: 'hello' });
 
     expect(runs).toHaveBeenCalledOnce();
   });
@@ -358,13 +359,15 @@ describe('the Plugins of editorPreset', () => {
 
 describe('a View of a Timeline without one Plugin of editorPreset', () => {
   /** `a` from 0 to 1000, selected, on a Timeline without the Plugin `left`. */
-  function without(left: keyof EditorPresetOptions) {
+  function without<TLeft extends keyof EditorPresetOptions>(left: TLeft) {
     const timeline = createTimeline({
       defaultItems: [{ id: 'a', start: 0, duration: 1000 }],
       defaultSelection: { kind: 'item', ids: ['a'] },
-      plugins: editorPreset({ [left]: false }),
+      plugins: editorPreset({ [left]: false } as Record<TLeft, false>),
     });
-    timeline.commands.focus?.({ id: 'a' });
+    if ('focus' in timeline.commands) {
+      timeline.run<FocusCommands>({ command: 'focus', args: { id: 'a' } });
+    }
     return { timeline, view: createView(timeline) };
   }
 
@@ -412,15 +415,15 @@ describe('a View of a Timeline without one Plugin of editorPreset', () => {
 
 describe('the Plugins of editorPreset that are left on without the others', () => {
   /** `a` and `b` on one Track, `a` with the Focus, nothing selected, without the Plugin `left`. */
-  function without(left: keyof EditorPresetOptions) {
+  function without<TLeft extends keyof EditorPresetOptions>(left: TLeft) {
     const timeline = createTimeline({
       defaultItems: [
         { id: 'a', start: 0, duration: 100 },
         { id: 'b', start: 200, duration: 100 },
       ],
-      plugins: editorPreset({ [left]: false }),
+      plugins: editorPreset({ [left]: false } as Record<TLeft, false>),
     });
-    timeline.commands.focus({ id: 'a' });
+    timeline.run<FocusCommands>({ command: 'focus', args: { id: 'a' } });
     return timeline;
   }
 

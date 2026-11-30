@@ -1,4 +1,4 @@
-import { editorPreset, Timeline, type View } from '@timelined/react';
+import { editorPreset, type PlaybackCommands, Timeline, type View } from '@timelined/react';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
@@ -22,7 +22,7 @@ describe('the S key on an Item', () => {
         </Timeline.Root>
       </Timeline.Provider>,
     );
-    act(() => view?.timeline.commands.seek({ time: 400 }));
+    act(() => view?.timeline.run<PlaybackCommands>({ command: 'seek', args: { time: 400 } }));
     const left = itemElements(container)[0] as HTMLElement;
     await click(left, { x: 10, y: 5 });
 

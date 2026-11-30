@@ -1,8 +1,17 @@
-import { createTimeline, createView, editorPreset, type TimelineInstance, type View } from '@timelined/core';
+import {
+  type AnyItem,
+  type CommandsOf,
+  createTimeline,
+  createView,
+  type EditorPreset,
+  editorPreset,
+  type TimelineInstance,
+  type View,
+} from '@timelined/core';
 import { createViewDom, type ViewDom } from '@timelined/dom';
 
 export interface Fixture {
-  timeline: TimelineInstance;
+  timeline: TimelineInstance<AnyItem, CommandsOf<EditorPreset>>;
   view: View;
   dom: ViewDom;
   root: HTMLElement;

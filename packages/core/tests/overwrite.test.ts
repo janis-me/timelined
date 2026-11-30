@@ -2,7 +2,7 @@ import { type AnyItem, createTimeline, overwrite, type TimelineOptions } from '@
 import { describe, expect, it } from 'vitest';
 
 /** `long` from 0 to 1000 on `t1`, `short` from 2000 to 2100 on `t1`, and `other` from 0 to 1000 on `t2`. */
-function setup(options: TimelineOptions = {}) {
+function setup(options: Omit<TimelineOptions, 'plugins'> = {}) {
   const timeline = createTimeline<AnyItem>({
     defaultTracks: [{ id: 't1' }, { id: 't2' }],
     defaultItems: [

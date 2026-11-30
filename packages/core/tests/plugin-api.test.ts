@@ -1,28 +1,30 @@
 import {
+  type AnyItem,
   constrain,
   createTimeline,
   createView,
   editorPreset,
   itemsTaking,
   type Plugin,
+  type SelectionCommands,
   selectionPlugin,
   type TimelineInstance,
-  type TimelineOptions,
   writeChange,
 } from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
+import type { PresetOptions } from './fixtures/options';
 import { showChange } from './fixtures/preview';
 
 /** `a` and `b` on one Track, `a` selected. */
-function setup(options: TimelineOptions = {}) {
+function setup({ plugins = editorPreset(), ...options }: PresetOptions = {}) {
   return createTimeline({
     defaultItems: [
       { id: 'a', start: 0, duration: 100 },
       { id: 'b', start: 200, duration: 100 },
     ],
     defaultSelection: { kind: 'item', ids: ['a'] },
-    plugins: editorPreset(),
     ...options,
+    plugins,
   });
 }
 
@@ -141,7 +143,7 @@ describe('itemsTaking, constrain and writeChange', () => {
 describe('a Plugin in the place of a default one', () => {
   it('has the same power through the public API, so its click handler selects with its own select Command', () => {
     const selected: string[][] = [];
-    const selection: Plugin = {
+    const selection: Plugin<AnyItem, Pick<SelectionCommands, 'select'>> = {
       name: 'selection',
       commands: {
         select: {
@@ -159,7 +161,8 @@ describe('a Plugin in the place of a default one', () => {
         },
       ],
     };
-    const timeline = setup({
+    const timeline = createTimeline({
+      defaultItems: [{ id: 'b', start: 200, duration: 100 }],
       plugins: editorPreset({ selection }),
     });
     const view = createView(timeline, { defaultViewport: { zoom: 1 } });

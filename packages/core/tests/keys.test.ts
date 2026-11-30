@@ -1,24 +1,28 @@
 import {
   type Binding,
+  type CommandsOf,
   createTimeline,
   createView,
+  type EditorPreset,
   editorPreset,
+  type FocusCommands,
   type KeyMode,
   type KeyModeContext,
-  type TimelineOptions,
+  type PlaybackCommands,
 } from '@timelined/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PresetOptions } from './fixtures/options';
 
 const noMods = { shift: false, alt: false, mod: false, repeat: false };
 
-function setup(options: TimelineOptions = {}) {
+function setup({ plugins = editorPreset(), ...options }: PresetOptions = {}) {
   const timeline = createTimeline({
-    plugins: editorPreset(),
     defaultItems: [
       { id: 'a', start: 0, duration: 50 },
       { id: 'b', start: 500, duration: 50 },
     ],
     ...options,
+    plugins,
   });
   const view = createView(timeline, { defaultViewport: { zoom: 1 } });
   view.setWidth(100);
@@ -127,7 +131,7 @@ describe('the default Binding of the Space key', () => {
 });
 
 describe('the bindings option', () => {
-  const next: Binding = { key: 'j', command: 'focusNext', args: { direction: 'next' } };
+  const next: Binding<FocusCommands> = { key: 'j', command: 'focusNext', args: { direction: 'next' } };
 
   it('replaces the default Bindings when it is a list', () => {
     const { press } = setup({ bindings: [next] });
@@ -142,7 +146,7 @@ describe('the bindings option', () => {
   });
 
   it('lets a later Binding win over an earlier one with the same key', () => {
-    const play: Binding = { key: 'ArrowRight', command: 'play' };
+    const play: Binding<PlaybackCommands> = { key: 'ArrowRight', command: 'play' };
     const { timeline, press } = setup({ bindings: defaults => [...defaults, play] });
     timeline.commands.focus({ id: 'a' });
 
@@ -201,7 +205,7 @@ describe('a key that repeats because it is held', () => {
 
 describe('the bindings option as a function', () => {
   it('is called once for several key presses', () => {
-    const bindings = vi.fn((defaults: readonly Binding[]) => defaults);
+    const bindings = vi.fn((defaults: readonly Binding<CommandsOf<EditorPreset>>[]) => defaults);
     const { press } = setup({ bindings });
 
     press('ArrowRight');
@@ -355,7 +359,7 @@ describe('a Binding with a mode in when', () => {
 describe('an exclusive mode', () => {
   const app = { stepping: true };
   const stepping: KeyMode = { active: () => app.stepping, exclusive: true };
-  const stepBinding: Binding = { key: 's', command: 'play', when: stepping };
+  const stepBinding: Binding<PlaybackCommands> = { key: 's', command: 'play', when: stepping };
 
   it('keeps every Binding without its mode from applying while it is active', () => {
     app.stepping = true;

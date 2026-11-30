@@ -3,14 +3,53 @@ import { checkFinite, checkInteger } from '../check';
 import type { CommandDef } from '../commands';
 import { defaultConstraints } from '../constraints';
 import { constrain, itemsTaking, writeChange } from '../edit-rules';
-import type { Plugin } from '../plugins';
+import type { Plugin, PluginCommands } from '../plugins';
 import type { PointerHandler } from '../pointer';
 import { batch } from '../reactive';
 import type { AnyItem, GestureChange } from '../records';
 import { snapped } from '../snapping';
 import type { TimelineInstance } from '../timeline';
 import type { Transaction } from '../transaction';
-import { formatTime, keyStepFrom, runIfThere, selectedItems } from './shared';
+import type { FocusCommands } from './focus';
+import type { SelectionCommands } from './selection';
+import { formatTime, keyStepFrom, selectedItems } from './shared';
+
+/** The Commands of the editing Plugin. */
+export interface EditingCommands {
+  /** Removes the selected Items, in one Transaction. */
+  remove: undefined;
+  /**
+   * Moves the selected Items, in one Transaction: by `delta` in time, in the unit of the TimeModel, and by `trackDelta`
+   * Tracks, where a positive number is down. The Items move as a group, as far as the Constraints allow: by default it
+   * stops at the first and the last Track. A Preview of a moved Item ends, as with any Transaction on its Items.
+   */
+  move: { delta?: number; trackDelta?: number };
+  /**
+   * Moves one edge of each selected Item that has a duration by `delta`, in the unit of the TimeModel, in one
+   * Transaction. The other edge stays where it is. Points stay as they are. The Items change as a group, as far as the
+   * Constraints allow: by default each one stays at least 1 long. A Preview of a changed Item ends.
+   */
+  resize: { edge: 'start' | 'end'; delta: number };
+  /**
+   * Cuts each selected Item that `at` is inside into two at that time, in one Transaction, unless a Constraint rejects
+   * it: by default when a part would be shorter than 1. `at` is the current time without it. The left part keeps the id,
+   * so the Selection and the Focus stay on it. The right part is a copy with a new id from `createId`. Points and Items
+   * that `at` is on the edge of stay whole. A Preview of a cut Item ends.
+   */
+  split: { at?: number };
+  /**
+   * Moves the selected Items by one key step, in one Transaction, as far as the Constraints allow: the Item with the
+   * Focus, or else the first selected one, starts one step from where it started. With the View of a key the step goes
+   * to the next line of its grid or is its fixed step (`View.stepFrom`); without a View it is the fixed step of the
+   * TimeModel, or one time unit.
+   */
+  nudge: { direction: 'earlier' | 'later'; large?: boolean };
+  /** Ends the Preview without a change, of a drag or the app. A key bound to it is left to the page without one. */
+  cancel: undefined;
+}
+
+/** The Commands of other Plugins that a drag runs, when they are there. */
+type EditingUses = Pick<FocusCommands, 'focus'> & Pick<SelectionCommands, 'select'>;
 
 /** Makes a move or a resize of the selected Items at once, after the Constraints, as the commit of a drag would. */
 function commitChange(timeline: TimelineInstance, change: GestureChange): Transaction | null | false {
@@ -28,7 +67,7 @@ function commitChange(timeline: TimelineInstance, change: GestureChange): Transa
 const ids = (items: readonly AnyItem[]): string[] => items.map(item => item.id);
 
 /** Ends the Preview without a change: of a drag, or one of the app. */
-const cancel: CommandDef<undefined> = {
+const cancel: CommandDef<undefined, AnyItem, EditingCommands> = {
   run({ timeline }) {
     if (!timeline.state.preview.get()) {
       return false;
@@ -39,11 +78,15 @@ const cancel: CommandDef<undefined> = {
 };
 
 /** Alt and an arrow key move the selected Items: up and down to another Track, left and right by a key step. */
-const editingBindings: readonly Binding[] = [
+const editingBindings: readonly Binding<EditingCommands>[] = [
   ...(['ArrowUp', 'ArrowDown'] as const).map(
-    (key, down): Binding => ({ key: `Alt+${key}`, command: 'move', args: { trackDelta: down ? 1 : -1 } }),
+    (key, down): Binding<EditingCommands> => ({
+      key: `Alt+${key}`,
+      command: 'move',
+      args: { trackDelta: down ? 1 : -1 },
+    }),
   ),
-  ...(['ArrowLeft', 'ArrowRight'] as const).flatMap((key, later): Binding[] => {
+  ...(['ArrowLeft', 'ArrowRight'] as const).flatMap((key, later): Binding<EditingCommands>[] => {
     const direction = later ? 'later' : 'earlier';
     return [
       { key: `Alt+${key}`, command: 'nudge', args: { direction }, repeat: true },
@@ -62,7 +105,7 @@ const editingBindings: readonly Binding[] = [
  * a Point has nothing to resize. The drag snaps as the View says, to the snap sources of the Timeline. It is about the
  * Items it started with, and goes on only while the Preview is the one it set last.
  */
-const dragHandler: PointerHandler = {
+const dragHandler: PointerHandler<AnyItem, PluginCommands<EditingCommands, EditingUses>> = {
   drag({ target, time, trackIndex }, { timeline, view, snap }) {
     if (target.kind !== 'item' && target.kind !== 'itemEdge') {
       return null;
@@ -86,7 +129,9 @@ const dragHandler: PointerHandler = {
     // The write that this drag showed last, so it knows its Preview from one that replaced it.
     let shownWrite: unknown = null;
     batch(() => {
-      runIfThere(timeline, view, { command: 'focus', args: { id } });
+      if ('focus' in timeline.commands) {
+        timeline.run({ command: 'focus', args: { id } }, view);
+      }
       if (!timeline.state.selection.get().ids.includes(id)) {
         timeline.run({ command: 'select', args: { ids: [id] } }, view);
       }
@@ -157,7 +202,7 @@ const dragHandler: PointerHandler = {
 };
 
 /** Moving, resizing, splitting and removing the selected Items, with the keys and the Constraints for it. */
-export function editingPlugin(): Plugin {
+export function editingPlugin(): Plugin<AnyItem, EditingCommands, EditingUses> {
   return {
     name: 'editing',
     commands: {

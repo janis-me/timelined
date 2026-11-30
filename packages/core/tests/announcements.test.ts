@@ -1,14 +1,14 @@
-import { createTimeline, editorPreset, frames, type TimelineOptions } from '@timelined/core';
+import { createTimeline, editorPreset, frames } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
+import type { PresetOptions } from './fixtures/options';
 import { showChange } from './fixtures/preview';
 
 /**
  * Frames at 30 per second. Two Tracks; `a` ("Interview") is on the first from 30 to 60, selected and with the Focus,
  * `b` on the second.
  */
-function setup(options: TimelineOptions = {}) {
+function setup({ plugins = editorPreset(), ...options }: PresetOptions = {}) {
   const timeline = createTimeline({
-    plugins: editorPreset(),
     timeModel: frames({ fps: 30 }),
     defaultTracks: [{ id: 't1' }, { id: 't2' }],
     defaultItems: [
@@ -17,6 +17,7 @@ function setup(options: TimelineOptions = {}) {
     ],
     defaultSelection: { kind: 'item', ids: ['a'] },
     ...options,
+    plugins,
   });
   timeline.commands.focus({ id: 'a' });
   const messages: string[] = [];

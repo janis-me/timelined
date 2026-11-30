@@ -1,4 +1,4 @@
-import type { CommandCall } from './commands';
+import type { AnyCommands, CommandCall } from './commands';
 import type { TimelineInstance } from './timeline';
 import type { View } from './view';
 
@@ -37,9 +37,12 @@ export interface KeyMode {
  * Shift only matches when the Binding names it, except for a symbol such as `?`, which some layouts need Shift for.
  *
  * A Binding with a mode in `when` applies only while that mode is active. One without applies while no exclusive mode
- * is active.
+ * is active. A Binding of a Command that no Plugin brings is left to the page.
+ *
+ * `TCommands` are the Commands that it may name: a Plugin types its Bindings by its own Commands and those it uses,
+ * `Binding<SelectionCommands & Pick<FocusCommands, 'focusNext'>>`.
  */
-export type Binding = CommandCall & {
+export type Binding<TCommands extends object = AnyCommands> = CommandCall<TCommands> & {
   key: string;
   /** The mode it applies in. */
   when?: KeyMode | undefined;

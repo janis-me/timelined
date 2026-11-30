@@ -4,19 +4,32 @@ export { applyDiffToArray, invertDiff } from './apply-diff';
 export type { Binding, KeyMode, KeyModeContext, KeyPress } from './bindings';
 export type { Clock } from './clock';
 export { createClock } from './clock';
-export type { CommandCall, CommandContext, CommandDef, CommandDefs, CommandFunctions, Commands } from './commands';
+export type {
+  AnyCommands,
+  CommandCall,
+  CommandContext,
+  CommandDef,
+  CommandDefs,
+  CommandFunctions,
+  NoCommands,
+} from './commands';
 export type { Constraint, ConstraintContext, Proposal } from './constraints';
 export { boundsConstraint, defaultConstraints, durationConstraint, tracksConstraint } from './constraints';
 export { constrain, itemsTaking, writeChange } from './edit-rules';
 export type { TimelinedErrorCode } from './errors';
 export { TimelinedError } from './errors';
-export { editingPlugin } from './features/editing';
-export { focusPlugin } from './features/focus';
-export { grabPlugin } from './features/grab';
+export { type EditingCommands, editingPlugin } from './features/editing';
+export { type FocusCommands, focusPlugin } from './features/focus';
+export { type GrabCommands, grabPlugin } from './features/grab';
 export { grabMode } from './features/grab-mode';
-export { playbackPlugin } from './features/playback';
-export { type EditorPresetOptions, editorPreset } from './features/preset';
-export { defaultSelectionRange, type SelectionRange, selectionPlugin } from './features/selection';
+export { type PlaybackCommands, playbackPlugin } from './features/playback';
+export { type EditorPreset, type EditorPresetOptions, editorPreset } from './features/preset';
+export {
+  defaultSelectionRange,
+  type SelectionCommands,
+  type SelectionRange,
+  selectionPlugin,
+} from './features/selection';
 export { snappingPlugin } from './features/snapping';
 export type { CreateIdContext } from './ids';
 export type { Target, ViewInput } from './input';
@@ -25,7 +38,16 @@ export { defaultItemOptions } from './item-options';
 export type { OrderKey } from './order';
 export { orderBetween, orderKey } from './order';
 export { overwrite } from './overwrite';
-export type { ListOption, Plugin, TimelineConfig } from './plugins';
+export type {
+  AnyPlugin,
+  BindableCommands,
+  CheckPlugins,
+  CommandsOf,
+  ListOption,
+  Plugin,
+  PluginCommands,
+  TimelineConfig,
+} from './plugins';
 export type {
   DragSession,
   PointerClick,

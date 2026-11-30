@@ -2,7 +2,7 @@ import { defaultMessages, type Messages } from './announcements';
 import type { Binding, KeyMode } from './bindings';
 import { checkAtMost, checkFinite, checkItem } from './check';
 import { type Clock, createClock, followClock } from './clock';
-import type { CommandCall, CommandDef, CommandFunctions } from './commands';
+import type { AnyCommands, CommandCall, CommandDef, CommandFunctions, NoCommands } from './commands';
 import type { Constraint } from './constraints';
 import { createReported } from './controlled';
 import { createEmitter } from './emitter';
@@ -16,7 +16,16 @@ import {
   resolveItemOptions,
 } from './item-options';
 import { byOrder, checkTrackOrder, type OrderKey, orderAfter, orderBetween } from './order';
-import { configKeys, type Plugin, pluginList, resolveConfig, type TimelineConfig } from './plugins';
+import {
+  type AnyPlugin,
+  type BindableCommands,
+  type CheckPlugins,
+  type CommandsOf,
+  configKeys,
+  pluginList,
+  resolveConfig,
+  type TimelineConfig,
+} from './plugins';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
 import type { AnyItem, AnyTrack, Focus, Selection, VisibleTrack } from './records';
@@ -45,7 +54,8 @@ import type { View } from './view';
  *
  * `undefined` means the same as a missing option.
  */
-export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
+/** `TCommands` are the Commands that the `bindings` may name. */
+export interface TimelineOptions<TItem extends AnyItem = AnyItem, TCommands extends object = AnyCommands> {
   /** An Item that did not change should stay the same object from one array to the next: only the others are looked at again. */
   items?: readonly TItem[] | undefined;
   defaultItems?: readonly TItem[] | undefined;
@@ -58,7 +68,10 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
    * The keys and their Commands. A list replaces the Bindings of the Plugins. A function gets them and returns the list
    * to use, which is the way to add to them. When two Bindings have the same key, the later one runs.
    */
-  bindings?: readonly Binding[] | ((defaults: readonly Binding[]) => readonly Binding[]) | undefined;
+  bindings?:
+    | readonly Binding<TCommands>[]
+    | ((defaults: readonly Binding<TCommands>[]) => readonly Binding<TCommands>[])
+    | undefined;
   /**
    * The rules for every move of a group of Items. A list replaces the Constraints of the Plugins. A function gets them
    * and returns the list to use, which is the way to add to them or to replace one by its key. They run in order.
@@ -85,7 +98,7 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
    * plays, and nothing can be selected or edited. `editorPreset()` gives the usual list. Make the Plugins once and pass
    * the same objects again: a new Plugin object is a new Plugin, whose setup runs again and whose state starts over.
    */
-  plugins?: readonly Plugin<TItem>[] | undefined;
+  plugins?: readonly AnyPlugin<TItem>[] | undefined;
   /**
    * Gives the id of a new Item that a Command makes, such as the right part of a split, and of every Transaction. A
    * random UUID without it. `context.source` is there only for an Item, so check `context.kind` first.
@@ -170,7 +183,11 @@ interface PreviewResult<TItem extends AnyItem> {
 /** An error of the write of a request, which goes to the caller of `setPreview`, unlike an error of a hook. */
 class WriteFailed extends Error {}
 
-export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
+/**
+ * A Timeline. `TCommands` are its Commands, which `createTimeline` takes from the Plugins of its list. Code that gets a
+ * Timeline without them, such as a View or a component below a context, names the Commands it runs: `run<Contract>`.
+ */
+export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands extends object = NoCommands> {
   readonly state: {
     readonly items: Readable<ReadonlyMap<string, TItem>>;
     readonly tracks: Readable<ReadonlyMap<string, AnyTrack>>;
@@ -195,22 +212,24 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
     readonly config: Readable<TimelineConfig>;
   };
   /** Adds a Plugin after the others. Returns the function that removes it. */
-  use(plugin: Plugin<TItem>): () => void;
+  use(plugin: AnyPlugin<TItem>): () => void;
   /**
    * Runs the `setup` of every Plugin, and of every Plugin added later, until the function it returns is called. It can
    * run again after that. Several owners can mount one Timeline: the setups are undone when the last one unmounts.
    */
   mount(): () => void;
   /**
-   * Every Command of the config as a function: `timeline.commands.select({ ids })`. A Command that no Plugin in the list
-   * brings is `undefined` here, though its type says it is there: check with `'select' in timeline.commands`.
+   * Every Command of the Plugins as a function: `timeline.commands.select({ ids })`, typed by the list that the Timeline
+   * was made with. A Command that `use` adds is here too, but not in the type: run it with `run`.
    */
-  readonly commands: CommandFunctions;
+  readonly commands: CommandFunctions<TCommands>;
   /**
-   * Runs a Command that is given as data, for example from a list of them. Returns whether it did something.
-   * `view` is the View that the Command gets in its context: the one that the input came through.
+   * Runs a Command that is given as data, for example from a list of them. Returns whether it did something, and
+   * throws for a Command that no Plugin brings. `view` is the View that the Command gets in its context: the one that
+   * the input came through. A Command outside the type of the Timeline is run with its interface named:
+   * `timeline.run<RazorCommands>({ command: 'cut', args: {} })`.
    */
-  run(call: CommandCall, view?: View | null): boolean;
+  run<TContract extends object = TCommands>(call: CommandCall<NoInfer<TContract>>, view?: View | null): boolean;
   readonly timeModel: TimeModel;
   /** The Clock that the Timeline plays with, which the playback Commands move. */
   readonly clock: Clock;
@@ -416,10 +435,30 @@ function byId<TRecord extends { id: string }>(records: readonly TRecord[]): Read
   return new Map(records.map(record => [record.id, record]));
 }
 
+/** A Timeline without Plugins: it renders, pans, zooms and plays, and nothing can be selected or edited. */
 export function createTimeline<TItem extends AnyItem = AnyItem>(
-  initialOptions: TimelineOptions<TItem> = {},
-): TimelineInstance<TItem> {
-  let options = initialOptions;
+  options?: TimelineOptions<TItem> & { plugins?: undefined },
+): TimelineInstance<TItem>;
+/**
+ * A Timeline with the Plugins of `plugins`, whose Commands are the type of `timeline.commands`. A list in which two
+ * Plugins bring one Command with other arguments, or a Plugin uses a Command with other arguments than the Plugin that
+ * brings it, does not compile. The Item type comes from the Items; given as a type argument, the Commands are typed
+ * loosely, by name.
+ */
+export function createTimeline<
+  TItem extends AnyItem = AnyItem,
+  const TPlugins extends readonly AnyPlugin<TItem>[] = readonly AnyPlugin<TItem>[],
+>(
+  options: Omit<TimelineOptions<TItem, BindableCommands<TPlugins>>, 'plugins'> & {
+    plugins?: TPlugins | undefined;
+  } & CheckPlugins<TPlugins>,
+): TimelineInstance<TItem, CommandsOf<TPlugins>>;
+export function createTimeline<TItem extends AnyItem = AnyItem>(
+  initialOptions: object = {},
+  // biome-ignore lint/suspicious/noExplicitAny: the overloads type the result, and this signature takes both of them.
+): TimelineInstance<TItem, any> {
+  // The cast: the overloads take the options, typed by the Plugins of their list.
+  let options = initialOptions as TimelineOptions<TItem>;
   (options.items ?? options.defaultItems ?? []).forEach(checkItem);
   const items = atom(byId(options.items ?? options.defaultItems ?? []));
   (options.tracks ?? options.defaultTracks ?? []).forEach(checkTrackOrder);
@@ -794,9 +833,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const reportedTracks = createReported<ReadonlyMap<string, AnyTrack>>(() => batch(refreshPreview));
 
   // Each call of `use`, so its remover removes its own entry, also when the same Plugin was added twice.
-  const addedEntries: { plugin: Plugin<TItem> }[] = [];
+  const addedEntries: { plugin: AnyPlugin<TItem> }[] = [];
   // What the config is made from. `added` are the Plugins of `use`.
-  const configInputs = atom<{ options: TimelineOptions<TItem>; added: readonly Plugin<TItem>[] }>({
+  const configInputs = atom<{ options: TimelineOptions<TItem>; added: readonly AnyPlugin<TItem>[] }>({
     options,
     added: [],
   });
@@ -818,7 +857,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   });
 
   /** Changes what the config is made from, after a check of the list of Plugins, so a mistake changes nothing. */
-  function setConfigInputs(next: { options: TimelineOptions<TItem>; added: readonly Plugin<TItem>[] }): void {
+  function setConfigInputs(next: { options: TimelineOptions<TItem>; added: readonly AnyPlugin<TItem>[] }): void {
     pluginList([...(next.options.plugins ?? []), ...next.added]);
     batch(() => {
       configInputs.set(next);
@@ -829,7 +868,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   // The Plugins whose setup ran, with what undoes it, while the Timeline is mounted. By object: a new Plugin object
   // is set up again, so make Plugins once, outside of a render. Each owner, such as a component, mounts the Timeline
   // once, and the setups are undone when the last one unmounts.
-  let mounted: Map<Plugin<TItem>, (() => void) | undefined> | null = null;
+  let mounted: Map<AnyPlugin<TItem>, (() => void) | undefined> | null = null;
   let mounts = 0;
 
   /** Runs the setup of the Plugins that came, and undoes it for the ones that went. */
@@ -861,7 +900,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
-  const timeline: TimelineInstance<TItem> = {
+  const timeline: TimelineInstance<TItem, AnyCommands> = {
     // Each listener runs outside the Command that runs.
     state: {
       items: isolated(items),
@@ -1011,8 +1050,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     timeModel,
     now,
     run(call, view = null) {
-      // The cast: the registry holds a definition per name, and the call pairs a name with the argument of that name.
-      const def = config.get().commands[call.command] as CommandDef<unknown, TItem> | undefined;
+      const def: CommandDef<unknown, TItem, AnyCommands> | undefined = config.get().commands[call.command];
       if (!def) {
         throw new TimelinedError('unknown-command', `The Command "${call.command}" is not registered.`);
       }
@@ -1025,11 +1063,11 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         activeCall = outer;
       }
     },
-    // The cast: a function for each Command that the config has, by name, which runs it.
-    commands: new Proxy({} as Record<string, (args?: unknown) => boolean>, {
+    // A function for each Command that the config has, by name, which runs it.
+    commands: new Proxy({} as CommandFunctions<AnyCommands>, {
       get: (_, command) =>
         typeof command === 'string' && Object.hasOwn(config.get().commands, command)
-          ? (args?: unknown) => timeline.run({ command, args } as CommandCall)
+          ? (args?: unknown) => timeline.run({ command, args })
           : undefined,
       has: (_, command) => typeof command === 'string' && Object.hasOwn(config.get().commands, command),
       ownKeys: () => Object.keys(config.get().commands),
@@ -1038,10 +1076,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
           ? {
               configurable: true,
               enumerable: true,
-              value: (args?: unknown) => timeline.run({ command, args } as CommandCall),
+              value: (args?: unknown) => timeline.run({ command, args }),
             }
           : undefined,
-    }) as unknown as CommandFunctions,
+    }),
     use(plugin) {
       const entry = { plugin };
       setConfigInputs({ ...configInputs.get(), added: [...configInputs.get().added, plugin] });

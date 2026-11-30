@@ -5,10 +5,10 @@ import {
   durationConstraint,
   editorPreset,
   grabMode,
-  type TimelineOptions,
   type Transaction,
 } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
+import type { PresetOptions } from './fixtures/options';
 import { showChange } from './fixtures/preview';
 
 const invalid = expect.objectContaining({ code: 'invalid-argument' });
@@ -20,7 +20,7 @@ const noMods = { shift: false, alt: false, mod: false, repeat: false };
  */
 /** The right part of `a` is `a-right`, unless `options` says otherwise. */
 function setup(
-  options: TimelineOptions = {
+  options: PresetOptions = {
     createId: context => (context.kind === 'item' ? `${context.source.id}-right` : 'transaction'),
   },
 ) {

@@ -1,3 +1,4 @@
+import type { NoCommands } from './commands';
 import type { Target } from './input';
 import type { AnyItem } from './records';
 import type { Snap } from './snapping';
@@ -47,9 +48,9 @@ export interface DragSession {
   cancel(): void;
 }
 
-/** What a handler gets besides the event. */
-export interface PointerContext<TItem extends AnyItem = AnyItem> {
-  timeline: TimelineInstance<TItem>;
+/** What a handler gets besides the event. `TCommands` are the Commands that it may run through the Timeline. */
+export interface PointerContext<TItem extends AnyItem = AnyItem, TCommands extends object = NoCommands> {
+  timeline: TimelineInstance<TItem, TCommands>;
   view: View;
   /**
    * How a drag snaps in this View. `reach` is how far in time an edge snaps, or `null` when a move with this state of
@@ -67,7 +68,7 @@ export interface PointerContext<TItem extends AnyItem = AnyItem> {
  * it wins: `click` by returning true, `drag` by returning a session. A drag starts once the pointer moved far enough
  * from where it went down, and a press that started no drag is a click.
  */
-export interface PointerHandler<TItem extends AnyItem = AnyItem> {
-  click?(event: PointerClick, context: PointerContext<TItem>): boolean;
-  drag?(start: PointerDown, context: PointerContext<TItem>): DragSession | null;
+export interface PointerHandler<TItem extends AnyItem = AnyItem, TCommands extends object = NoCommands> {
+  click?(event: PointerClick, context: PointerContext<TItem, TCommands>): boolean;
+  drag?(start: PointerDown, context: PointerContext<TItem, TCommands>): DragSession | null;
 }
