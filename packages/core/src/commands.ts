@@ -60,7 +60,9 @@ export interface BaselineCommands {
   grabStep: { direction: 'earlier' | 'later' | 'up' | 'down'; large?: boolean };
   /** Commits the grabbed change and ends the grab. Without a grab it does nothing. */
   drop: undefined;
-  /** Ends the Preview without a change, of a drag, a grab or the app. A key bound to it is left to the page without one. */
+  /** Ends the grab without a change, and says so. Without a grab it does nothing, and a Preview of another Plugin stays. */
+  cancelGrab: undefined;
+  /** Ends the Preview without a change, of a drag or the app. A key bound to it is left to the page without one. */
   cancel: undefined;
   /** Moves the Focus to an Item. The Selection stays as it is. */
   focus: { id: string };

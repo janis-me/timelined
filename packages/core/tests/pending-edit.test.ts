@@ -50,6 +50,15 @@ describe('setPreview', () => {
     expect([shown?.ids, shown?.write === write, shown?.meta]).toEqual([['a'], true, { command: 'move' }]);
   });
 
+  it('keeps the Key mode it claims in the Preview', () => {
+    const { timeline } = setup();
+    const mode = { active: () => false, exclusive: true };
+
+    timeline.setPreview({ ids: ['a'], write: moveA(50), mode });
+
+    expect(timeline.state.preview.get()?.mode).toBe(mode);
+  });
+
   it('ends the Preview with null', () => {
     const { timeline } = setup();
     timeline.setPreview({ ids: ['a'], write: moveA(50) });

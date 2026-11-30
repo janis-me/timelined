@@ -454,10 +454,10 @@ describe('the default Plugins that are left on without the others', () => {
     expect(timeline.commands.grab({})).toBe(false);
   });
 
-  it('cancel a Gesture without editing, from the grab Plugin', () => {
+  it('leave cancel to editing: the grab Plugin cancels only its own grab', () => {
     const timeline = without('editing');
 
-    expect('cancel' in timeline.commands).toBe(true);
+    expect(['cancel' in timeline.commands, 'cancelGrab' in timeline.commands]).toEqual([false, true]);
   });
 });
 

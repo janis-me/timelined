@@ -7,7 +7,7 @@ import { batch } from '../reactive';
 import type { AnyItem, GestureChange, GrabPart } from '../records';
 import type { TimelineInstance } from '../timeline';
 import type { View } from '../view';
-import { grabMode, grabWrites } from './grab-mode';
+import { grabMode } from './grab-mode';
 import { formatTime, isSelectable, keyStepFrom } from './shared';
 
 /** The grab mode. Alt+Enter, because Enter toggles the Selection, as in React Aria. */
@@ -27,7 +27,7 @@ const grabBindings: readonly Binding[] = [
   { key: 'ArrowUp', command: 'grabStep', args: { direction: 'up' }, when: grabMode },
   { key: 'ArrowDown', command: 'grabStep', args: { direction: 'down' }, when: grabMode },
   { key: 'Enter', command: 'drop', when: grabMode },
-  { key: 'Escape', command: 'cancel', when: grabMode },
+  { key: 'Escape', command: 'cancelGrab', when: grabMode },
 ];
 
 /** A grab in progress: the part that keys hold, the change it shows, and the Items it is about. */
@@ -103,11 +103,11 @@ export function grabPlugin(): Plugin {
       next.items.map(item => item.id),
       next.change,
     );
-    grabWrites.add(write);
     timeline.setPreview({
       ids: next.items.map(item => item.id),
       write,
       meta: { source: 'user', command: next.change.kind },
+      mode: grabMode,
     });
     // After setPreview, which throws for a write that throws and keeps the Preview before.
     grab = next;
@@ -143,17 +143,17 @@ export function grabPlugin(): Plugin {
     }
   }
 
-  /** Ends the Preview without a change: the grab's, said as a cancel, or any other. Escape ends either. */
-  const cancel: CommandDef<undefined> = {
+  /** Ends the grab without a change, and says so. A Preview that is not of this grab stays. */
+  const cancelGrab: CommandDef<undefined> = {
     run({ timeline }) {
       const current = active(timeline);
-      const item = current ? grabbedItem(timeline, current, false) : undefined;
-      if (!timeline.state.preview.get()) {
+      if (!current) {
         return false;
       }
+      const item = grabbedItem(timeline, current, false);
       timeline.setPreview(null);
       grab = null;
-      if (current && item) {
+      if (item) {
         const at = timeOfGrab(current.change, item);
         timeline.announce('cancel', { time: at, formatted: formatTime(timeline, at) });
       }
@@ -252,7 +252,7 @@ export function grabPlugin(): Plugin {
           return true;
         },
       },
-      cancel,
+      cancelGrab,
     },
     bindings: grabBindings,
   };

@@ -122,6 +122,14 @@ describe('the grab Command', () => {
 
     expect([grabbed, spanOf('a'), grabbing(), shownA()?.start]).toEqual([false, ['t1', 100, undefined], true, 101]);
   });
+
+  it('claims the grab mode with its Preview', () => {
+    const { timeline } = setup();
+
+    timeline.commands.grab({});
+
+    expect(timeline.state.preview.get()?.mode).toBe(grabMode);
+  });
 });
 
 describe('the grab mode', () => {
@@ -143,12 +151,20 @@ describe('the grab mode', () => {
     expect(grabbing()).toBe(false);
   });
 
-  it('is off for a Preview that the grab Plugin did not make', () => {
+  it('is off for a Preview that does not claim it', () => {
     const { timeline, grabbing } = setup();
 
     showChange(timeline, { kind: 'move', delta: 10, trackDelta: 0 });
 
     expect(grabbing()).toBe(false);
+  });
+
+  it('is on for a Preview of another Plugin that claims it, so a grab Plugin of the app can replace ours', () => {
+    const { timeline, grabbing } = setup();
+
+    timeline.setPreview({ ids: ['a'], write: tx => tx.updateItem('a', { start: 150 }), mode: grabMode });
+
+    expect(grabbing()).toBe(true);
   });
 });
 
@@ -233,6 +249,25 @@ describe('the drop Command', () => {
   });
 });
 
+describe('the cancelGrab Command', () => {
+  it('ends the grab without a change', () => {
+    const { timeline, view, spanOf, grabbing } = setup();
+    timeline.commands.grab({});
+    timeline.run({ command: 'grabStep', args: { direction: 'down' } }, view);
+
+    timeline.commands.cancelGrab();
+
+    expect([spanOf('a'), grabbing(), timeline.state.preview.get()]).toEqual([['t1', 100, 100], false, null]);
+  });
+
+  it('does nothing and leaves the key to the page without a grab, and a Preview of another Plugin stays', () => {
+    const { timeline } = setup();
+    showChange(timeline, { kind: 'move', delta: 10, trackDelta: 0 });
+
+    expect([timeline.commands.cancelGrab(), timeline.state.preview.get()?.items.get('a')?.start]).toEqual([false, 110]);
+  });
+});
+
 describe('the default Bindings of the grab mode', () => {
   it.for([
     ['Alt+Enter', 'Enter', { alt: true }],
@@ -278,6 +313,23 @@ describe('the default Bindings of the grab mode', () => {
     press('Escape');
 
     expect([spanOf('a'), grabbing()]).toEqual([['t1', 100, 100], false]);
+  });
+
+  it('cancel with Escape and say so, also when the editing Plugin comes after the grab Plugin', () => {
+    const { timeline, press } = setup({
+      messages: { cancel: () => 'cancelled' },
+      plugins: defaults => [
+        ...defaults.filter(plugin => plugin.name !== 'editing'),
+        ...defaults.filter(plugin => plugin.name === 'editing'),
+      ],
+    });
+    press('Enter', { alt: true });
+    const messages: string[] = [];
+    timeline.on('announce', ({ message }) => messages.push(message));
+
+    press('Escape');
+
+    expect(messages).toEqual(['cancelled']);
   });
 
   it('give the arrow keys no other job while grabbed: the Focus stays', () => {

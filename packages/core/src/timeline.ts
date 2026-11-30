@@ -1,5 +1,5 @@
 import { defaultMessages, type Messages } from './announcements';
-import type { Binding } from './bindings';
+import type { Binding, KeyMode } from './bindings';
 import { checkAtMost, checkFinite, checkItem } from './check';
 import { type Clock, createClock, followClock } from './clock';
 import type { CommandCall, CommandDef, CommandFunctions } from './commands';
@@ -151,6 +151,12 @@ export interface PreviewRequest<TItem extends AnyItem = AnyItem> {
   write(tx: TransactionWriter<TItem>): void;
   /** For the Transaction of the commit, and for the hooks of the Preview. */
   readonly meta?: TransactionMeta | undefined;
+  /**
+   * The Key mode of the interaction of keys that shows it, such as `grabMode` for a grab. A mode whose `active` reads it
+   * is on exactly while this Preview is shown, whichever Plugin made it, and ends with it. The DOM package ends a
+   * Preview with a mode when the user turns to something else, as a press of a pointer or Tab. A drag has none.
+   */
+  readonly mode?: KeyMode | undefined;
 }
 
 /**

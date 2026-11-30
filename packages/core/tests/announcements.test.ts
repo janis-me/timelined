@@ -34,7 +34,7 @@ describe('the times in announcements', () => {
     timeline.on('announce', ({ message }) => messages.push(message));
     timeline.commands.grab({});
 
-    timeline.commands.cancel();
+    timeline.commands.cancelGrab();
 
     expect(messages.at(-1)).toMatch(/at 0:00\.130\.$/);
   });
@@ -118,7 +118,7 @@ describe('the announcements of a grab', () => {
     const { timeline, messages } = setup();
     timeline.commands.grab({});
 
-    timeline.commands.cancel();
+    timeline.commands.cancelGrab();
 
     expect(messages.at(-1)).toBe('Cancelled, back at 0:00:01:00.');
   });

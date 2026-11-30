@@ -1,4 +1,4 @@
-import type { CommandCall, CommandDef } from '../commands';
+import type { CommandCall } from '../commands';
 import type { AnyItem } from '../records';
 import type { TimelineInstance } from '../timeline';
 import type { View } from '../view';
@@ -36,14 +36,3 @@ export function runIfThere(timeline: TimelineInstance, view: View, call: Command
 
 /** A time as screen readers get it: in the format of the TimeModel, cut to a whole unit. */
 export const formatTime = (timeline: TimelineInstance, at: number): string => timeline.timeModel.format(Math.trunc(at));
-
-/** Ends the Preview without a change. The editing and the grab Plugins both have it, so Escape ends either. */
-export const cancel: CommandDef<undefined> = {
-  run({ timeline }) {
-    if (!timeline.state.preview.get()) {
-      return false;
-    }
-    timeline.setPreview(null);
-    return true;
-  },
-};

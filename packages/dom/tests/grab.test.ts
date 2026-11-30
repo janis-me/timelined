@@ -72,8 +72,21 @@ describe('a grab', () => {
   });
 });
 
-describe('a Preview that is not a grab', () => {
-  it('is not cancelled by Tab, which only ends a grab', () => {
+describe('a Preview that claims a Key mode', () => {
+  it('is ended by Tab also when no grab Plugin made it, as any interaction of the keys', () => {
+    const { timeline, a } = mountRegistered();
+    a.focus();
+    const mode = { active: () => true, exclusive: true };
+    timeline.setPreview({ ids: ['a'], write: tx => tx.updateItem('a', { start: 10 }), mode });
+
+    keydown(a, 'Tab');
+
+    expect(timeline.state.preview.get()).toBeNull();
+  });
+});
+
+describe('a Preview without a Key mode', () => {
+  it('is not ended by Tab, which ends only an interaction of the keys', () => {
     const { timeline, a } = mountRegistered();
     a.focus();
     timeline.commands.select({ ids: ['a'] });

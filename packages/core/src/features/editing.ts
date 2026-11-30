@@ -1,5 +1,6 @@
 import type { Binding } from '../bindings';
 import { checkFinite, checkInteger } from '../check';
+import type { CommandDef } from '../commands';
 import { defaultConstraints } from '../constraints';
 import { constrain, itemsTaking, writeChange } from '../edit-rules';
 import type { Plugin } from '../plugins';
@@ -9,7 +10,7 @@ import type { AnyItem, GestureChange } from '../records';
 import { snapped } from '../snapping';
 import type { TimelineInstance } from '../timeline';
 import type { Transaction } from '../transaction';
-import { cancel, formatTime, keyStepFrom, runIfThere, selectedItems } from './shared';
+import { formatTime, keyStepFrom, runIfThere, selectedItems } from './shared';
 
 /** Makes a move or a resize of the selected Items at once, after the Constraints, as the commit of a drag would. */
 function commitChange(timeline: TimelineInstance, change: GestureChange): Transaction | null | false {
@@ -25,6 +26,17 @@ function commitChange(timeline: TimelineInstance, change: GestureChange): Transa
 }
 
 const ids = (items: readonly AnyItem[]): string[] => items.map(item => item.id);
+
+/** Ends the Preview without a change: of a drag, or one of the app. */
+const cancel: CommandDef<undefined> = {
+  run({ timeline }) {
+    if (!timeline.state.preview.get()) {
+      return false;
+    }
+    timeline.setPreview(null);
+    return true;
+  },
+};
 
 /** Alt and an arrow key move the selected Items: up and down to another Track, left and right by a key step. */
 const editingBindings: readonly Binding[] = [
