@@ -3,6 +3,7 @@ import {
   createTimeline,
   createView,
   durationConstraint,
+  editorPreset,
   grabMode,
   type TimelineOptions,
   type Transaction,
@@ -24,6 +25,7 @@ function setup(
   },
 ) {
   const timeline = createTimeline({
+    plugins: editorPreset(),
     defaultTracks: [{ id: 't1' }, { id: 't2' }, { id: 't3' }],
     defaultItems: [
       { id: 'a', trackId: 't1', start: 100, duration: 100, label: 'Intro', type: 'clip' },

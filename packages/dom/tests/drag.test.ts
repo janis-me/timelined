@@ -1,4 +1,4 @@
-import { createTimeline, createView } from '@timelined/core';
+import { createTimeline, createView, editorPreset } from '@timelined/core';
 import { createViewDom } from '@timelined/dom';
 import { describe, expect, it, vi } from 'vitest';
 import { mountRegistered } from './fixtures/mount';
@@ -184,6 +184,7 @@ describe('a press on the empty part of a lane', () => {
 describe('a drag across lanes', () => {
   function mountTwoLanes() {
     const timeline = createTimeline({
+      plugins: editorPreset(),
       defaultTracks: [{ id: 't1' }, { id: 't2' }],
       defaultItems: [{ id: 'a', trackId: 't1', start: 0, duration: 1000 }],
     });

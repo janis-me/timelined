@@ -7,8 +7,6 @@ import type { Constraint } from './constraints';
 import { createReported } from './controlled';
 import { createEmitter } from './emitter';
 import { TimelinedError } from './errors';
-import { defaultPlugins as builtInPlugins } from './features/defaults';
-import { defaultSelectionRange } from './features/selection';
 import { type CreateIdContext, randomId } from './ids';
 import {
   type ItemOptions,
@@ -18,7 +16,7 @@ import {
   resolveItemOptions,
 } from './item-options';
 import { byOrder, checkTrackOrder, type OrderKey, orderAfter, orderBetween } from './order';
-import { configKeys, type ListOption, type Plugin, pluginList, resolveConfig, type TimelineConfig } from './plugins';
+import { configKeys, type Plugin, pluginList, resolveConfig, type TimelineConfig } from './plugins';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
 import type { AnyItem, AnyTrack, Focus, Selection, VisibleTrack } from './records';
@@ -83,17 +81,11 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem> {
   /** What the Items of each type share, by the name in `item.type`. An Item without a type has the type "default". */
   itemTypes?: Readonly<Record<string, ItemTypeDef<TItem>>> | undefined;
   /**
-   * The Items of a range of the Selection, from a Shift-click or Shift and an arrow key, from the anchor to another Item.
-   * Without it: the Items that overlap the time from the one to the other, on the Tracks between them, or only the two
-   * when one of them is on a Track that is not displayed.
+   * The Plugins of the Timeline, in order. A Timeline adds none by itself: without Plugins it renders, pans, zooms and
+   * plays, and nothing can be selected or edited. `editorPreset()` gives the usual list. Make the Plugins once and pass
+   * the same objects again: a new Plugin object is a new Plugin, whose setup runs again and whose state starts over.
    */
-  selectionRange?(context: { from: TItem; to: TItem; timeline: TimelineInstance<TItem> }): readonly string[];
-  /**
-   * The Plugins of the Timeline. A list replaces the default Plugins. A function gets them and returns the list to use,
-   * which is the way to add to them or to leave one out. A Plugin with the name of a default takes its place. Make a
-   * Plugin once and pass it in, also from the function: a new Plugin object is a new Plugin, whose setup runs again.
-   */
-  plugins?: ListOption<Plugin<TItem>>;
+  plugins?: readonly Plugin<TItem>[] | undefined;
   /**
    * Gives the id of a new Item that a Command makes, such as the right part of a split, and of every Transaction. A
    * random UUID without it. `context.source` is there only for an Item, so check `context.kind` first.
@@ -197,7 +189,7 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem> {
     readonly time: Readable<number>;
     readonly playing: Readable<boolean>;
     /**
-     * What the default Plugins, the Plugins and the options configure, merged. It changes with any of them. Typed with
+     * What the Plugins and the options configure, merged. It changes with any of them. Typed with
      * the loose Item type, so a Timeline of a narrower one still is a `TimelineInstance`.
      */
     readonly config: Readable<TimelineConfig>;
@@ -802,16 +794,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const reportedTracks = createReported<ReadonlyMap<string, AnyTrack>>(() => batch(refreshPreview));
 
   // Each call of `use`, so its remover removes its own entry, also when the same Plugin was added twice.
-  // Made once, so a default keeps its object, and with the range of the option as it is when a range is selected.
-  // The casts: the defaults read only the fields of the loose Item type.
-  const defaultPlugins = builtInPlugins({
-    selectionRange: context =>
-      options.selectionRange
-        ? options.selectionRange(
-            context as unknown as Parameters<NonNullable<TimelineOptions<TItem>['selectionRange']>>[0],
-          )
-        : defaultSelectionRange(context),
-  }) as unknown as readonly Plugin<TItem>[];
   const addedEntries: { plugin: Plugin<TItem> }[] = [];
   // What the config is made from. `added` are the Plugins of `use`.
   const configInputs = atom<{ options: TimelineOptions<TItem>; added: readonly Plugin<TItem>[] }>({
@@ -819,11 +801,11 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     added: [],
   });
   // The last config, kept while its Plugins and its options are the same objects, as when a component passes a new
-  // `plugins` function with the same Plugins in every render.
+  // list with the same Plugins in every render.
   let lastConfig: { config: TimelineConfig<TItem>; options: TimelineOptions<TItem> } | null = null;
   const config = computed(() => {
     const { options: current, added } = configInputs.get();
-    const plugins = pluginList(defaultPlugins, current.plugins, added);
+    const plugins = pluginList([...(current.plugins ?? []), ...added]);
     const same =
       lastConfig !== null &&
       plugins.length === lastConfig.config.plugins.length &&
@@ -837,7 +819,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
 
   /** Changes what the config is made from, after a check of the list of Plugins, so a mistake changes nothing. */
   function setConfigInputs(next: { options: TimelineOptions<TItem>; added: readonly Plugin<TItem>[] }): void {
-    pluginList(defaultPlugins, next.options.plugins, next.added);
+    pluginList([...(next.options.plugins ?? []), ...next.added]);
     batch(() => {
       configInputs.set(next);
       refreshPreview();
@@ -987,7 +969,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       const nextInputs = { ...configInputs.get(), options: merged };
       // Before anything changes, so a mistake in the list of Plugins changes nothing.
       if (changesConfig) {
-        pluginList(defaultPlugins, nextInputs.options.plugins, nextInputs.added);
+        pluginList([...(nextInputs.options.plugins ?? []), ...nextInputs.added]);
       }
       options = merged;
       // Passing records, changed or not, is the answer of the owner to what it was told.

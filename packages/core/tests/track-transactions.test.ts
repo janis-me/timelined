@@ -1,4 +1,4 @@
-import { type AnyItem, createTimeline, orderBetween, TimelinedError } from '@timelined/core';
+import { type AnyItem, createTimeline, editorPreset, orderBetween, TimelinedError } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 const none = { added: {}, updated: {}, removed: {} };
@@ -15,6 +15,7 @@ const beat = { id: 'beat', start: 0, duration: 1000, trackId: 'drums' };
 
 function timelineWithTracks() {
   return createTimeline<AnyItem>({
+    plugins: editorPreset(),
     defaultTracks: [video, audio, music, drums],
     defaultItems: [clip, song, beat],
   });
@@ -99,7 +100,7 @@ describe('a Transaction that removes a Track', () => {
   });
 
   it('keeps the Items as they are when the Track had none', () => {
-    const timeline = createTimeline<AnyItem>({ defaultTracks: [video], defaultItems: [song] });
+    const timeline = createTimeline<AnyItem>({ plugins: editorPreset(), defaultTracks: [video], defaultItems: [song] });
     const items = timeline.state.items.get();
 
     timeline.transact(tx => tx.removeTrack('video'));

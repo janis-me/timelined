@@ -1,8 +1,9 @@
-import { createTimeline, type Selection } from '@timelined/core';
+import { createTimeline, editorPreset, type Selection } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 function timelineWithTwoItems() {
   return createTimeline({
+    plugins: editorPreset(),
     defaultItems: [
       { id: 'a', start: 0, duration: 1000 },
       { id: 'b', start: 2000, duration: 1000 },

@@ -1,9 +1,9 @@
-import { createTimeline } from '@timelined/core';
+import { createTimeline, editorPreset } from '@timelined/core';
 import { followTime } from '@timelined/dom';
 import { describe, expect, it, vi } from 'vitest';
 
 function mountTime() {
-  const timeline = createTimeline();
+  const timeline = createTimeline({ plugins: editorPreset() });
   const element = document.createElement('span');
   document.body.replaceChildren(element);
   return { timeline, element, stop: followTime(timeline, element) };
@@ -49,7 +49,7 @@ describe('an element that follows the time', () => {
       seek: nothing,
       subscribe: () => nothing,
     };
-    const timeline = createTimeline({ clock });
+    const timeline = createTimeline({ plugins: editorPreset(), clock });
     const element = document.createElement('span');
     followTime(timeline, element);
 

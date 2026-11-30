@@ -1,6 +1,7 @@
 import {
   type AnyItem,
   type AnyTrack,
+  editorPreset,
   Timeline,
   type TimelineInstance,
   type TransactionWriter,
@@ -66,11 +67,14 @@ export function Editor({
   selected?: boolean;
   write?: (tx: TransactionWriter) => void;
 }): ReactNode {
+  // Made once: a new list in each render would be new Plugins, whose setups run again.
+  const [plugins] = useState(() => editorPreset());
   return (
     <Timeline.Provider
       defaultItems={items}
       defaultTracks={tracks ?? []}
       defaultSelection={{ kind: 'item', ids: selected ? ['a'] : [] }}
+      plugins={plugins}
     >
       <SelectedIds />
       {write ? <ChangeButton write={write} /> : null}
@@ -220,7 +224,8 @@ export function RootWithSwappedView(): ReactNode {
 
 /** A Root of 400 px at 0.1 px per ms, with a Ruler, a Playhead and buttons that use the Commands. */
 export function Player({ style, keyTarget }: { style?: CSSProperties; keyTarget?: Document }): ReactNode {
-  const timeline = useCreateTimeline();
+  const [plugins] = useState(() => editorPreset());
+  const timeline = useCreateTimeline({ plugins });
   return (
     <Timeline.Provider timeline={timeline}>
       <button type="button" onClick={() => timeline.commands.seek({ time: 1500 })}>
@@ -307,7 +312,8 @@ export function Clips({
   snapGuide?: boolean;
   timeline?: TimelineInstance;
 }): ReactNode {
-  const provided = timeline ? { timeline } : { defaultItems: items };
+  const [plugins] = useState(() => editorPreset());
+  const provided = timeline ? { timeline } : { defaultItems: items, plugins };
   return (
     <Timeline.Provider {...provided}>
       <Timeline.Root style={{ width: 400 }} itemComponents={{ default: ClipWithHandles }}>

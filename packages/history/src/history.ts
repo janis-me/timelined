@@ -92,7 +92,7 @@ function changes(diff: Pick<Transaction<AnyItem>, 'items' | 'tracks'>): boolean 
  *
  * ```ts
  * const undo = history();
- * const timeline = createTimeline({ plugins: defaults => [...defaults, undo] });
+ * const timeline = createTimeline({ plugins: [...editorPreset(), undo] });
  * ```
  */
 export function history<TItem extends AnyItem = AnyItem>(options: HistoryOptions = {}): HistoryPlugin<TItem> {

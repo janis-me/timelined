@@ -1,4 +1,4 @@
-import { createTimeline, createView } from '@timelined/core';
+import { createTimeline, createView, editorPreset } from '@timelined/core';
 import { createViewDom } from '@timelined/dom';
 import { describe, expect, it } from 'vitest';
 import { mount, mountRegistered } from './fixtures/mount';
@@ -85,7 +85,7 @@ describe('the element of an Item when the Viewport changes', () => {
 
 describe('the element of a Point', () => {
   it('gets its position and no width', () => {
-    const view = createView(createTimeline({ defaultItems: [{ id: 'marker', start: 3000 }] }));
+    const view = createView(createTimeline({ plugins: editorPreset(), defaultItems: [{ id: 'marker', start: 3000 }] }));
     const dom = createViewDom(view);
     const root = document.createElement('div');
     const marker = document.createElement('div');

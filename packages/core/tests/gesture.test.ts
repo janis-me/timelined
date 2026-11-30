@@ -1,10 +1,11 @@
-import { createTimeline, createView, itemsTaking, type Transaction } from '@timelined/core';
+import { createTimeline, createView, editorPreset, itemsTaking, type Transaction } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 import { showChange } from './fixtures/preview';
 
 /** Three Tracks at 1 px per time unit, with `a` and `b` on the first and `c` on the second. `a` is selected. */
 function setup() {
   const timeline = createTimeline({
+    plugins: editorPreset(),
     defaultTracks: [{ id: 't1' }, { id: 't2' }, { id: 't3' }],
     defaultItems: [
       { id: 'a', trackId: 't1', start: 100, duration: 100 },

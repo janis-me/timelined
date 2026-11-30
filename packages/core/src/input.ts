@@ -15,10 +15,11 @@ export type Target =
  * the pointer, or `null` when it is over none. `mod` is the Command key on Apple devices and Ctrl elsewhere.
  * A click and the start of a drag go to the pointer handlers of the Plugins, the last Plugin first, and the View maps
  * nothing itself. `click` returns whether a handler took it, and `dragStart` whether a drag started: the moves and the
- * end are for that drag. The default Plugins: a click or a drag on the Ruler moves the Clock (playback); a click on an
- * Item selects it alone, with `mod` toggles it and with `shift` selects the range from the anchor, and a click on empty
- * space clears the Selection unless `shift` or `mod` is held (selection); a drag on an Item moves the selected Items and
- * one on an edge resizes them, both snapping when the View snaps, with `mod` turning that around (editing).
+ * end are for that drag. The Plugins of `editorPreset`: a click or a drag on the Ruler moves the Clock (playback); a
+ * click on an Item selects it alone, with `mod` toggles it and with `shift` selects the range from the anchor, and a
+ * click on empty space clears the Selection unless `shift` or `mod` is held (selection); a drag on an Item moves the
+ * selected Items and one on an edge resizes them, both snapping when the View snaps, with `mod` turning that around
+ * (editing).
  * The `delta` of a zoom is in px of a wheel, and a negative value zooms in. Its `x` is in px from the left edge of the Viewport.
  */
 export type ViewInput =

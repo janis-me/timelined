@@ -1,4 +1,11 @@
-import { createTimeline, createView, frames, type TimelineOptions, type ViewOptions } from '@timelined/core';
+import {
+  createTimeline,
+  createView,
+  editorPreset,
+  frames,
+  type TimelineOptions,
+  type ViewOptions,
+} from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 const invalid = expect.objectContaining({ code: 'invalid-argument' });
@@ -7,6 +14,7 @@ const noMods = { shift: false, alt: false, mod: false, repeat: false };
 /** Milliseconds at 0.1 px per ms. `a` is selected and has the Focus, `b` is not selected. */
 function setup(options: TimelineOptions = {}, viewOptions: ViewOptions = {}) {
   const timeline = createTimeline({
+    plugins: editorPreset(),
     defaultItems: [
       { id: 'a', start: 130, duration: 100 },
       { id: 'b', start: 1000, duration: 100 },

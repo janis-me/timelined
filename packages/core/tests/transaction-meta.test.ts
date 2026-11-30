@@ -1,4 +1,4 @@
-import { createTimeline, createView, type TimelineOptions, type Transaction } from '@timelined/core';
+import { createTimeline, createView, editorPreset, type TimelineOptions, type Transaction } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 declare module '@timelined/core' {
@@ -15,6 +15,7 @@ const noMods = { shift: false, alt: false, mod: false, repeat: false };
 /** `a` from 0 to 100 is selected and has the Focus. */
 function setup(options: TimelineOptions = {}) {
   const timeline = createTimeline({
+    plugins: editorPreset(),
     defaultItems: [{ id: 'a', start: 0, duration: 100 }],
     defaultSelection: { kind: 'item', ids: ['a'] },
     ...options,
@@ -86,8 +87,8 @@ describe('the source of a Transaction', () => {
 
   it('is that of the outer Command, which a View ran, for a Command it runs', () => {
     const { timeline, last } = setup({
-      plugins: defaults => [
-        ...defaults,
+      plugins: [
+        ...editorPreset(),
         { name: 'app', commands: { moveTwenty: { run: ({ timeline: own }) => own.commands.move({ delta: 20 }) } } },
       ],
     });
@@ -99,8 +100,8 @@ describe('the source of a Transaction', () => {
 
   it('is "api" again after a Command that threw', () => {
     const { timeline, last } = setup({
-      plugins: defaults => [
-        ...defaults,
+      plugins: [
+        ...editorPreset(),
         {
           name: 'app',
           commands: {
@@ -170,8 +171,8 @@ describe('the command of a Transaction', () => {
 
   it('is the name of the outer Command when one Command runs another', () => {
     const { timeline, last } = setup({
-      plugins: defaults => [
-        ...defaults,
+      plugins: [
+        ...editorPreset(),
         { name: 'app', commands: { moveTwenty: { run: ({ timeline: own }) => own.commands.move({ delta: 20 }) } } },
       ],
     });

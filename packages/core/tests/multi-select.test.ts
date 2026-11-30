@@ -1,4 +1,11 @@
-import { createTimeline, createView, type TimelineOptions } from '@timelined/core';
+import {
+  createTimeline,
+  createView,
+  editorPreset,
+  type SelectionRange,
+  selectionPlugin,
+  type TimelineOptions,
+} from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 const noMods = { shift: false, alt: false, mod: false, repeat: false };
@@ -19,6 +26,7 @@ function setup(options: TimelineOptions = {}) {
       { id: 'p', trackId: 't2', start: 400 },
       { id: 'c', trackId: 't3', start: 250, duration: 200 },
     ],
+    plugins: editorPreset(),
     ...options,
   });
   const view = createView(timeline);
@@ -269,8 +277,10 @@ describe('the selectRange Command', () => {
     expect(timeline.commands.selectRange({})).toBe(false);
   });
 
-  it('takes its range from the selectionRange option', () => {
-    const { click, selected } = setup({ selectionRange: ({ from, to }) => [from.id, to.id] });
+  it('takes its range from the range option of selectionPlugin', () => {
+    const { click, selected } = setup({
+      plugins: editorPreset({ selection: selectionPlugin({ range: ({ from, to }) => [from.id, to.id] }) }),
+    });
     click('a');
 
     click('c', { shift: true });
@@ -278,14 +288,13 @@ describe('the selectRange Command', () => {
     expect(selected()).toEqual(['a', 'c']);
   });
 
-  it('gives the selectionRange option the two Items', () => {
+  it('gives the range function the two Items', () => {
     const pairs: string[][] = [];
-    const { click } = setup({
-      selectionRange: ({ from, to }) => {
-        pairs.push([from.id, to.id]);
-        return [];
-      },
-    });
+    const range: SelectionRange = ({ from, to }) => {
+      pairs.push([from.id, to.id]);
+      return [];
+    };
+    const { click } = setup({ plugins: editorPreset({ selection: selectionPlugin({ range }) }) });
     click('a');
 
     click('c', { shift: true });

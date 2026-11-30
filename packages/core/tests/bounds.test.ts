@@ -1,9 +1,10 @@
-import { boundsConstraint, type Constraint, createTimeline, type TimelineOptions } from '@timelined/core';
+import { boundsConstraint, type Constraint, createTimeline, editorPreset, type TimelineOptions } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 /** `a` from 100 to 200, selected. */
 function setup(options: TimelineOptions = {}) {
   return createTimeline({
+    plugins: editorPreset(),
     defaultItems: [{ id: 'a', start: 100, duration: 100 }],
     defaultSelection: { kind: 'item', ids: ['a'] },
     ...options,

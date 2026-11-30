@@ -14,7 +14,7 @@ import type { BeforeCommitHook, TimelineInstance } from './timeline';
  * and the function it returns runs when the Plugin goes or the Timeline unmounts.
  */
 export interface Plugin<TItem extends AnyItem = AnyItem> {
-  /** Names the Plugin. Two Plugins with the same name cannot be in one list, except to replace a default. */
+  /** Names the Plugin. Two Plugins with the same name cannot be in one list. */
   name: string;
   commands?: Partial<CommandDefs<TItem>>;
   bindings?: readonly Binding[];
@@ -39,7 +39,7 @@ export interface Plugin<TItem extends AnyItem = AnyItem> {
   setup?(timeline: TimelineInstance<TItem>): void | (() => void);
 }
 
-/** Everything that the defaults, the Plugins and the options of a Timeline configure, merged. */
+/** Everything that the Plugins and the options of a Timeline configure, merged. */
 export interface TimelineConfig<TItem extends AnyItem = AnyItem> {
   plugins: readonly Plugin<TItem>[];
   commands: Partial<CommandDefs<TItem>>;
@@ -53,36 +53,24 @@ export interface TimelineConfig<TItem extends AnyItem = AnyItem> {
   hooks: readonly BeforeCommitHook<TItem>[];
 }
 
-/** A list that replaces the defaults, or a function that gets them and returns the list to use. */
+/** A list that replaces what the Plugins give, or a function that gets it and returns the list to use. */
 export type ListOption<T> = readonly T[] | ((defaults: readonly T[]) => readonly T[]) | undefined;
 
 const fromOption = <T>(given: ListOption<T>, defaults: readonly T[]): readonly T[] =>
   typeof given === 'function' ? given(defaults) : (given ?? defaults);
 
-/**
- * The Plugins to use: the same object once, and a Plugin with the name of a default in the place of that default.
- * Two other Plugins with the same name are a mistake.
- */
-export function pluginList<TItem extends AnyItem>(
-  defaults: readonly Plugin<TItem>[],
-  given: ListOption<Plugin<TItem>>,
-  added: readonly Plugin<TItem>[],
-): Plugin<TItem>[] {
+/** The Plugins to use, in order: the same object once. Two Plugins with the same name are a mistake. */
+export function pluginList<TItem extends AnyItem>(plugins: readonly Plugin<TItem>[]): Plugin<TItem>[] {
   const list: Plugin<TItem>[] = [];
-  const defaultSet = new Set(defaults);
-  for (const plugin of [...fromOption(given, defaults), ...added]) {
-    const index = list.findIndex(listed => listed.name === plugin.name);
-    const other = list[index];
+  for (const plugin of plugins) {
+    const other = list.find(listed => listed.name === plugin.name);
     if (other === plugin) {
       continue;
     }
-    if (!other) {
-      list.push(plugin);
-    } else if (defaultSet.has(other) && !defaultSet.has(plugin)) {
-      list[index] = plugin;
-    } else {
+    if (other) {
       throw new TimelinedError('duplicate-plugin', `Two Plugins are named "${plugin.name}".`);
     }
+    list.push(plugin);
   }
   return list;
 }

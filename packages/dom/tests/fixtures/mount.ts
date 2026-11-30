@@ -1,4 +1,4 @@
-import { createTimeline, createView, type TimelineInstance, type View } from '@timelined/core';
+import { createTimeline, createView, editorPreset, type TimelineInstance, type View } from '@timelined/core';
 import { createViewDom, type ViewDom } from '@timelined/dom';
 
 export interface Fixture {
@@ -29,6 +29,7 @@ export function mount(): Fixture {
       { id: 'a', start: 0, duration: 1000 },
       { id: 'b', start: 2000, duration: 1000 },
     ],
+    plugins: editorPreset(),
   });
   const view = createView(timeline);
   const dom = createViewDom(view);

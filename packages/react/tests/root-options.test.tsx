@@ -1,4 +1,4 @@
-import { Timeline, type View } from '@timelined/react';
+import { editorPreset, Timeline, type View } from '@timelined/react';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { ExposeView, WithState } from './fixtures/components';
@@ -10,6 +10,7 @@ type RootOptions = { snap?: boolean; snapPx?: number };
 async function renderRoot(initial: RootOptions) {
   let view: View | undefined;
   let setProps: (props: RootOptions) => void = () => undefined;
+  const plugins = editorPreset();
   const container = await render(
     <WithState initial={initial} onSet={set => (setProps = set)}>
       {props => (
@@ -19,6 +20,7 @@ async function renderRoot(initial: RootOptions) {
             { id: 'b', start: 500, duration: 100 },
           ]}
           defaultSelection={{ kind: 'item', ids: ['a'] }}
+          plugins={plugins}
         >
           <Timeline.Root style={{ width: 1000 }} defaultViewport={{ zoom: 1 }} {...props}>
             <ExposeView onView={found => (view = found)} />

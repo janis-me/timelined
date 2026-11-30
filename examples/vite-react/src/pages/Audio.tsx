@@ -2,6 +2,7 @@ import {
   type AnyItem,
   type AnyTrack,
   type Constraint,
+  editorPreset,
   type ItemPatch,
   type Plugin,
   Timeline,
@@ -162,7 +163,7 @@ const keepSoundInPlace: Plugin<Region> = {
   },
 };
 
-const plugins = (defaults: readonly Plugin<Region>[]): Plugin<Region>[] => [...defaults, keepSoundInPlace];
+const plugins: Plugin<Region>[] = [...editorPreset(), keepSoundInPlace];
 
 function Transport(): ReactNode {
   const timeline = useTimeline();

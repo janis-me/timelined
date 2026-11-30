@@ -2,6 +2,7 @@ import {
   createTimeline,
   createView,
   durationConstraint,
+  editorPreset,
   type TimelineOptions,
   type Transaction,
 } from '@timelined/core';
@@ -13,6 +14,7 @@ const invalid = expect.objectContaining({ code: 'invalid-argument' });
 /** `a` and `b` are 100 long, `c` 300, and `point` is a Point. `a` and `b` are selected. */
 function setup(constraints?: TimelineOptions['constraints']) {
   const timeline = createTimeline({
+    plugins: editorPreset(),
     defaultTracks: [{ id: 't1' }],
     defaultItems: [
       { id: 'a', trackId: 't1', start: 100, duration: 100 },
@@ -229,7 +231,7 @@ describe('a Preview of a resize whose Item changes', () => {
 
   it('goes on when an owner of controlled Items passes new objects with the same values', () => {
     const items = [{ id: 'a', start: 100, duration: 100 }];
-    const timeline = createTimeline({ items, defaultSelection: { kind: 'item', ids: ['a'] } });
+    const timeline = createTimeline({ plugins: editorPreset(), items, defaultSelection: { kind: 'item', ids: ['a'] } });
     showChange(timeline, { kind: 'resize', edge: 'end', delta: 10 });
 
     timeline.setOptions({ items: items.map(item => ({ ...item })) });
@@ -239,7 +241,7 @@ describe('a Preview of a resize whose Item changes', () => {
 
   it('goes on, with the new value, when an owner of controlled Items changes another field of one of its Items', () => {
     const items = [{ id: 'a', start: 100, duration: 100 }];
-    const timeline = createTimeline({ items, defaultSelection: { kind: 'item', ids: ['a'] } });
+    const timeline = createTimeline({ plugins: editorPreset(), items, defaultSelection: { kind: 'item', ids: ['a'] } });
     showChange(timeline, { kind: 'resize', edge: 'end', delta: 10 });
 
     timeline.setOptions({ items: items.map(item => ({ ...item, label: 'renamed' })) });
@@ -254,7 +256,7 @@ describe('a Preview of a resize whose Item changes', () => {
 
   it('ends when an owner of controlled Items passes a new place for one of its Items', () => {
     const items = [{ id: 'a', start: 100, duration: 100 }];
-    const timeline = createTimeline({ items, defaultSelection: { kind: 'item', ids: ['a'] } });
+    const timeline = createTimeline({ plugins: editorPreset(), items, defaultSelection: { kind: 'item', ids: ['a'] } });
     showChange(timeline, { kind: 'resize', edge: 'end', delta: 10 });
 
     timeline.setOptions({ items: items.map(item => ({ ...item, start: 120 })) });

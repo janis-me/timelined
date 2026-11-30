@@ -2,6 +2,7 @@ import {
   type Binding,
   createTimeline,
   createView,
+  editorPreset,
   type KeyMode,
   type KeyModeContext,
   type TimelineOptions,
@@ -12,6 +13,7 @@ const noMods = { shift: false, alt: false, mod: false, repeat: false };
 
 function setup(options: TimelineOptions = {}) {
   const timeline = createTimeline({
+    plugins: editorPreset(),
     defaultItems: [
       { id: 'a', start: 0, duration: 50 },
       { id: 'b', start: 500, duration: 50 },
@@ -405,7 +407,7 @@ describe('the modes of the Bindings', () => {
     const tool: KeyMode = { active: () => true, exclusive: true };
     // Without the playback Plugin, so no Plugin has the play Command.
     const { timeline, press } = setup({
-      plugins: defaults => defaults.filter(plugin => plugin.name !== 'playback'),
+      plugins: editorPreset({ playback: false }),
       bindings: defaults => [...defaults, { key: 'z', command: 'play', when: tool }],
     });
     timeline.commands.focus({ id: 'a' });

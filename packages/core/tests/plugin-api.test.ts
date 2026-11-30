@@ -2,7 +2,7 @@ import {
   constrain,
   createTimeline,
   createView,
-  defaultPlugins,
+  editorPreset,
   itemsTaking,
   type Plugin,
   selectionPlugin,
@@ -20,6 +20,7 @@ function setup(options: TimelineOptions = {}) {
       { id: 'b', start: 200, duration: 100 },
     ],
     defaultSelection: { kind: 'item', ids: ['a'] },
+    plugins: editorPreset(),
     ...options,
   });
 }
@@ -158,7 +159,7 @@ describe('a Plugin in the place of a default one', () => {
       ],
     };
     const timeline = setup({
-      plugins: defaults => defaults.map(plugin => (plugin.name === 'selection' ? selection : plugin)),
+      plugins: editorPreset({ selection }),
     });
     const view = createView(timeline, { defaultViewport: { zoom: 1 } });
     view.setWidth(1000);
@@ -169,18 +170,49 @@ describe('a Plugin in the place of a default one', () => {
   });
 });
 
-describe('the default Plugins', () => {
-  it('are made by a function, so a list of them with one left out works as the defaults do', () => {
-    const timeline = setup({ plugins: defaultPlugins().filter(plugin => plugin.name !== 'playback') });
+describe('editorPreset', () => {
+  it('gives selection, focus, editing, grab, playback and snapping, in this order', () => {
+    expect(editorPreset().map(plugin => plugin.name)).toEqual([
+      'selection',
+      'focus',
+      'editing',
+      'grab',
+      'playback',
+      'snapping',
+    ]);
+  });
+
+  it('leaves out a Plugin whose slot is false, with its Commands', () => {
+    const timeline = setup({ plugins: editorPreset({ playback: false }) });
 
     expect([timeline.state.config.get().plugins.map(plugin => plugin.name), 'play' in timeline.commands]).toEqual([
       ['selection', 'focus', 'editing', 'grab', 'snapping'],
       false,
     ]);
   });
+
+  it('puts a Plugin given for a slot in the place of the one of the library', () => {
+    const own: Plugin = { name: 'own' };
+
+    expect(editorPreset({ focus: own }).map(plugin => plugin.name)).toEqual([
+      'selection',
+      'own',
+      'editing',
+      'grab',
+      'playback',
+      'snapping',
+    ]);
+  });
+
+  it('makes new Plugin objects on each call', () => {
+    const [first] = editorPreset();
+    const [second] = editorPreset();
+
+    expect(first === second).toBe(false);
+  });
 });
 
-describe('the default Plugins on two Timelines', () => {
+describe('the Plugins of editorPreset on two Timelines', () => {
   it('keep the anchor of a range apart for each Timeline', () => {
     const first = setup();
     const second = setup();
@@ -197,10 +229,7 @@ describe('focusNext with a select Command of the app', () => {
   it('selects the next Item with that Command', () => {
     const select = vi.fn();
     const timeline = setup({
-      plugins: defaults => [
-        ...defaults.filter(plugin => plugin.name !== 'selection'),
-        { name: 'app', commands: { select: { run: select } } },
-      ],
+      plugins: [...editorPreset({ selection: false }), { name: 'app', commands: { select: { run: select } } }],
     });
     timeline.commands.focus({ id: 'a' });
 
@@ -214,7 +243,7 @@ describe('selectionPlugin', () => {
   it('selects the range that its range function gives', () => {
     const selection = selectionPlugin({ range: ({ from, to }) => [`${from.id}-${to.id}`, to.id] });
     const timeline = setup({
-      plugins: defaults => defaults.map(plugin => (plugin.name === 'selection' ? selection : plugin)),
+      plugins: editorPreset({ selection }),
     });
     timeline.commands.select({ ids: ['a'] });
 

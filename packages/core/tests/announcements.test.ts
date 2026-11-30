@@ -1,4 +1,4 @@
-import { createTimeline, frames, type TimelineOptions } from '@timelined/core';
+import { createTimeline, editorPreset, frames, type TimelineOptions } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 import { showChange } from './fixtures/preview';
 
@@ -8,6 +8,7 @@ import { showChange } from './fixtures/preview';
  */
 function setup(options: TimelineOptions = {}) {
   const timeline = createTimeline({
+    plugins: editorPreset(),
     timeModel: frames({ fps: 30 }),
     defaultTracks: [{ id: 't1' }, { id: 't2' }],
     defaultItems: [
@@ -26,6 +27,7 @@ function setup(options: TimelineOptions = {}) {
 describe('the times in announcements', () => {
   it('are whole times of the TimeModel, also for an Item at a time with a fraction', () => {
     const timeline = createTimeline({
+      plugins: editorPreset(),
       defaultItems: [{ id: 'a', start: 130.25, duration: 100 }],
       defaultSelection: { kind: 'item', ids: ['a'] },
     });

@@ -4,6 +4,7 @@ import {
   createTimeline,
   createView,
   defaultConstraints,
+  editorPreset,
   type Proposal,
   type TimelineOptions,
   tracksConstraint,
@@ -27,6 +28,7 @@ const rejectAll: Constraint = { key: 'reject', apply: () => null };
 /** Three Tracks, with `a` and `b` on the first and `c` on the second. `a` and `b` are selected. */
 function setup(constraints?: TimelineOptions['constraints']) {
   const timeline = createTimeline({
+    plugins: editorPreset(),
     defaultTracks: [{ id: 't1' }, { id: 't2' }, { id: 't3' }],
     defaultItems: [
       { id: 'a', trackId: 't1', start: 100, duration: 100 },
@@ -230,6 +232,7 @@ describe('a drag', () => {
 describe('a move without the tracks Constraint', () => {
   it('still stops at the last Track, as the Items of a group cannot leave the Tracks', () => {
     const timeline = createTimeline({
+      plugins: editorPreset(),
       defaultTracks: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
       defaultItems: [{ id: 'x', trackId: 'a', start: 0, duration: 10 }],
       defaultSelection: { kind: 'item', ids: ['x'] },

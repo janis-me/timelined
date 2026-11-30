@@ -1,4 +1,12 @@
-import { createTimeline, createView, frames, grabMode, type TimelineOptions } from '@timelined/core';
+import {
+  createTimeline,
+  createView,
+  editingPlugin,
+  editorPreset,
+  frames,
+  grabMode,
+  type TimelineOptions,
+} from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 import { showChange } from './fixtures/preview';
 
@@ -10,6 +18,7 @@ const noMods = { shift: false, alt: false, mod: false, repeat: false };
  */
 function setup(options: TimelineOptions = {}) {
   const timeline = createTimeline({
+    plugins: editorPreset(),
     timeModel: frames({ fps: 30 }),
     defaultTracks: [{ id: 't1' }, { id: 't2' }],
     defaultItems: [
@@ -69,7 +78,7 @@ describe('the grab Command', () => {
   });
 
   it('does nothing and leaves the key to the page without a Selection and a Focus', () => {
-    const timeline = createTimeline({ defaultItems: [{ id: 'a', start: 0, duration: 10 }] });
+    const timeline = createTimeline({ plugins: editorPreset(), defaultItems: [{ id: 'a', start: 0, duration: 10 }] });
 
     expect([timeline.commands.grab({}), timeline.state.preview.get()]).toEqual([false, null]);
   });
@@ -209,6 +218,7 @@ describe('the grabStep Command', () => {
 
   it('steps from the grid of the View to its next line, from where the edge is in the Preview', () => {
     const timeline = createTimeline({
+      plugins: editorPreset(),
       defaultItems: [{ id: 'a', start: 130, duration: 1000 }],
       defaultSelection: { kind: 'item', ids: ['a'] },
     });
@@ -318,10 +328,7 @@ describe('the default Bindings of the grab mode', () => {
   it('cancel with Escape and say so, also when the editing Plugin comes after the grab Plugin', () => {
     const { timeline, press } = setup({
       messages: { cancel: () => 'cancelled' },
-      plugins: defaults => [
-        ...defaults.filter(plugin => plugin.name !== 'editing'),
-        ...defaults.filter(plugin => plugin.name === 'editing'),
-      ],
+      plugins: [...editorPreset({ editing: false }), editingPlugin()],
     });
     press('Enter', { alt: true });
     const messages: string[] = [];

@@ -1,4 +1,4 @@
-import { type CommandCall, createTimeline, createView } from '@timelined/core';
+import { type CommandCall, createTimeline, createView, editorPreset } from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
 
 declare module '@timelined/core' {
@@ -15,8 +15,8 @@ function timelineWithTwoItems() {
       { id: 'a', start: 0, duration: 1000 },
       { id: 'b', start: 2000, duration: 1000 },
     ],
-    plugins: defaults => [
-      ...defaults,
+    plugins: [
+      ...editorPreset(),
       {
         name: 'app',
         commands: {
@@ -71,7 +71,7 @@ describe('a Command of the app', () => {
   it('gets no View when it is called from code', () => {
     const run = vi.fn();
     const timeline = createTimeline({
-      plugins: defaults => [...defaults, { name: 'app', commands: { selectFirst: { run } } }],
+      plugins: [...editorPreset(), { name: 'app', commands: { selectFirst: { run } } }],
     });
 
     timeline.commands.selectFirst({ count: 1 });
@@ -82,7 +82,7 @@ describe('a Command of the app', () => {
   it('gets the View that it is run with', () => {
     const run = vi.fn();
     const timeline = createTimeline({
-      plugins: defaults => [...defaults, { name: 'app', commands: { selectFirst: { run } } }],
+      plugins: [...editorPreset(), { name: 'app', commands: { selectFirst: { run } } }],
     });
     const view = createView(timeline);
 
@@ -95,7 +95,7 @@ describe('a Command of the app', () => {
     const timeline = createTimeline({
       defaultSelection: { kind: 'item', ids: ['a'] },
       defaultItems: [{ id: 'a', start: 0 }],
-      plugins: defaults => [...defaults, { name: 'app', commands: { clearSelection: { run: () => false } } }],
+      plugins: [...editorPreset(), { name: 'app', commands: { clearSelection: { run: () => false } } }],
     });
 
     timeline.commands.clearSelection();
@@ -120,7 +120,7 @@ describe('a Command that a key runs', () => {
   it('gets the View that the key came through', () => {
     const run = vi.fn();
     const timeline = createTimeline({
-      plugins: defaults => [...defaults, { name: 'app', commands: { selectFirst: { run } } }],
+      plugins: [...editorPreset(), { name: 'app', commands: { selectFirst: { run } } }],
       bindings: [{ key: 'f', command: 'selectFirst', args: { count: 1 } }],
     });
     const view = createView(timeline);
@@ -132,7 +132,7 @@ describe('a Command that a key runs', () => {
 
   it('leaves the key to the page when it returns false', () => {
     const timeline = createTimeline({
-      plugins: defaults => [...defaults, { name: 'app', commands: { selectFirst: { run: () => false } } }],
+      plugins: [...editorPreset(), { name: 'app', commands: { selectFirst: { run: () => false } } }],
       bindings: [{ key: 'f', command: 'selectFirst', args: { count: 1 } }],
     });
 

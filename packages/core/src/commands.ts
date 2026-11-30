@@ -16,7 +16,7 @@ export interface BaselineCommands {
   /**
    * Selects the range from the anchor to an Item, the Item with the Focus without `to`, in place of the range that went
    * from the same anchor before. The anchor is the Item that a plain click, a plain arrow key or `toggleSelection` last
-   * selected. Without one, it selects the Item alone. The range comes from the `selectionRange` option.
+   * selected. Without one, it selects the Item alone. The range comes from the `range` option of `selectionPlugin`.
    */
   selectRange: { to?: string };
   /** Removes the selected Items, in one Transaction. */

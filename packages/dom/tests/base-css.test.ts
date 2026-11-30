@@ -1,5 +1,5 @@
 import '@timelined/dom/base.css';
-import { createTimeline, createView } from '@timelined/core';
+import { createTimeline, createView, editorPreset } from '@timelined/core';
 import { createViewDom } from '@timelined/dom';
 import { describe, expect, it } from 'vitest';
 
@@ -11,7 +11,7 @@ function part(name: string): HTMLElement {
 
 describe('with base.css', () => {
   it('a Point is centered on its time', () => {
-    const view = createView(createTimeline({ defaultItems: [{ id: 'marker', start: 2000 }] }));
+    const view = createView(createTimeline({ plugins: editorPreset(), defaultItems: [{ id: 'marker', start: 2000 }] }));
     const dom = createViewDom(view);
     const root = part('root');
     const lane = part('track-lane');
@@ -48,7 +48,9 @@ describe('with base.css', () => {
   });
 
   it('an Item is on screen where its geometry says, measured from the left edge of its lane', () => {
-    const view = createView(createTimeline({ defaultItems: [{ id: 'a', start: 2000, duration: 1000 }] }));
+    const view = createView(
+      createTimeline({ plugins: editorPreset(), defaultItems: [{ id: 'a', start: 2000, duration: 1000 }] }),
+    );
     const dom = createViewDom(view);
     const root = part('root');
     const lane = part('track-lane');
@@ -116,7 +118,7 @@ describe('with base.css', () => {
   });
 
   it('a Playhead that is far after the visible times does not make the page wider', () => {
-    const timeline = createTimeline();
+    const timeline = createTimeline({ plugins: editorPreset() });
     const view = createView(timeline);
     const dom = createViewDom(view);
     const root = part('root');

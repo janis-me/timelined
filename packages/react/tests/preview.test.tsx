@@ -1,4 +1,4 @@
-import { overwrite, Timeline, type View } from '@timelined/react';
+import { editorPreset, overwrite, Timeline, type View } from '@timelined/react';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { ExposeView } from './fixtures/components';
@@ -16,7 +16,7 @@ describe('a lane during a Preview', () => {
           { id: 'short', start: 900, duration: 50 },
         ]}
         defaultSelection={{ kind: 'item', ids: ['cutter'] }}
-        plugins={defaults => [...defaults, overwrite()]}
+        plugins={[...editorPreset(), overwrite()]}
       >
         <Timeline.Root style={{ width: 1000 }} defaultViewport={{ zoom: 1 }}>
           <Timeline.Tracks>

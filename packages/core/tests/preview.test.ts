@@ -3,6 +3,7 @@ import {
   type BeforeCommitContext,
   createTimeline,
   createView,
+  editorPreset,
   overwrite,
   type Plugin,
   type Transaction,
@@ -24,10 +25,7 @@ function setup(policy: Plugin | ((tx: TransactionWriter, context: BeforeCommitCo
     ],
     defaultSelection: { kind: 'item', ids: ['a'] },
     createId: () => `new${++ids}`,
-    plugins: defaults => [
-      ...defaults,
-      typeof policy === 'function' ? { name: 'policy', beforeCommit: policy } : policy,
-    ],
+    plugins: [...editorPreset(), typeof policy === 'function' ? { name: 'policy', beforeCommit: policy } : policy],
     onError,
   });
   const transactions: Transaction[] = [];
@@ -208,7 +206,7 @@ describe('the Preview of a move', () => {
       ],
       onItemsChange: next => reported.push(next),
       defaultSelection: { kind: 'item', ids: ['a'] },
-      plugins: defaults => [...defaults, { name: 'policy', beforeCommit: follow }],
+      plugins: [...editorPreset(), { name: 'policy', beforeCommit: follow }],
     });
     timeline.transact(tx => tx.updateItem('b', { duration: 50 }));
 
@@ -279,7 +277,7 @@ describe('the Preview of a move', () => {
         { id: 'a', start: 0, duration: 100 },
         { id: 'b', start: 200, duration: 100 },
       ],
-      plugins: defaults => [...defaults, { name: 'policy', beforeCommit: follow }],
+      plugins: [...editorPreset(), { name: 'policy', beforeCommit: follow }],
     });
 
     expect(shown).toEqual([250]);

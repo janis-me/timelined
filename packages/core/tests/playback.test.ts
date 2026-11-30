@@ -1,4 +1,4 @@
-import { type Clock, createClock, createTimeline, frames } from '@timelined/core';
+import { type Clock, createClock, createTimeline, editorPreset, frames } from '@timelined/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 beforeEach(() => {
@@ -12,7 +12,7 @@ afterEach(() => {
 
 describe('now', () => {
   it('is the time of the Clock in the unit of the TimeModel, which is milliseconds without one', () => {
-    const timeline = createTimeline();
+    const timeline = createTimeline({ plugins: editorPreset() });
     timeline.commands.play();
 
     vi.advanceTimersByTime(1500);
@@ -21,7 +21,7 @@ describe('now', () => {
   });
 
   it('is in frames with the frames TimeModel', () => {
-    const timeline = createTimeline({ timeModel: frames({ fps: 30 }) });
+    const timeline = createTimeline({ plugins: editorPreset(), timeModel: frames({ fps: 30 }) });
     timeline.commands.play();
 
     vi.advanceTimersByTime(1500);
@@ -39,13 +39,13 @@ describe('now', () => {
       subscribe: () => () => undefined,
     };
 
-    expect(createTimeline({ clock }).now()).toBe(3000);
+    expect(createTimeline({ plugins: editorPreset(), clock }).now()).toBe(3000);
   });
 });
 
 describe('the seek Command', () => {
   it('moves the Clock to the time', () => {
-    const timeline = createTimeline();
+    const timeline = createTimeline({ plugins: editorPreset() });
 
     timeline.commands.seek({ time: 2000 });
 
@@ -53,7 +53,7 @@ describe('the seek Command', () => {
   });
 
   it('takes the time in the unit of the TimeModel', () => {
-    const timeline = createTimeline({ timeModel: frames({ fps: 30 }) });
+    const timeline = createTimeline({ plugins: editorPreset(), timeModel: frames({ fps: 30 }) });
 
     timeline.commands.seek({ time: 45 });
 
@@ -61,7 +61,7 @@ describe('the seek Command', () => {
   });
 
   it('updates the time of the state', () => {
-    const timeline = createTimeline();
+    const timeline = createTimeline({ plugins: editorPreset() });
 
     timeline.commands.seek({ time: 2000 });
 
@@ -69,7 +69,7 @@ describe('the seek Command', () => {
   });
 
   it('throws for a time that is not a number', () => {
-    const timeline = createTimeline();
+    const timeline = createTimeline({ plugins: editorPreset() });
 
     expect(() => timeline.commands.seek({ time: Number.NaN })).toThrow(
       expect.objectContaining({ code: 'invalid-argument' }),
@@ -79,7 +79,7 @@ describe('the seek Command', () => {
 
 describe('now after a seek', () => {
   it('is the time of the seek, also when the seconds of that time have no exact number', () => {
-    const timeline = createTimeline();
+    const timeline = createTimeline({ plugins: editorPreset() });
 
     timeline.commands.seek({ time: 1001 });
 
@@ -87,7 +87,7 @@ describe('now after a seek', () => {
   });
 
   it('is the frame of the seek with the frames TimeModel', () => {
-    const timeline = createTimeline({ timeModel: frames({ fps: 30 }) });
+    const timeline = createTimeline({ plugins: editorPreset(), timeModel: frames({ fps: 30 }) });
 
     timeline.commands.seek({ time: 31 });
 
@@ -95,7 +95,7 @@ describe('now after a seek', () => {
   });
 
   it('is before 0 for a seek to a time before 0', () => {
-    const timeline = createTimeline();
+    const timeline = createTimeline({ plugins: editorPreset() });
 
     timeline.commands.seek({ time: -500 });
 
@@ -105,7 +105,7 @@ describe('now after a seek', () => {
 
 describe('the play and pause Commands', () => {
   it('start the Clock, which the state shows as playing', () => {
-    const timeline = createTimeline();
+    const timeline = createTimeline({ plugins: editorPreset() });
 
     timeline.commands.play();
 
@@ -113,7 +113,7 @@ describe('the play and pause Commands', () => {
   });
 
   it('stop the Clock again', () => {
-    const timeline = createTimeline();
+    const timeline = createTimeline({ plugins: editorPreset() });
     timeline.commands.play();
 
     timeline.commands.pause();
@@ -124,7 +124,7 @@ describe('the play and pause Commands', () => {
 
 describe('the togglePlay Command', () => {
   it('starts a Clock that is not playing', () => {
-    const timeline = createTimeline();
+    const timeline = createTimeline({ plugins: editorPreset() });
 
     timeline.commands.togglePlay();
 
@@ -132,7 +132,7 @@ describe('the togglePlay Command', () => {
   });
 
   it('stops a Clock that is playing', () => {
-    const timeline = createTimeline();
+    const timeline = createTimeline({ plugins: editorPreset() });
     timeline.commands.play();
 
     timeline.commands.togglePlay();
@@ -143,11 +143,11 @@ describe('the togglePlay Command', () => {
 
 describe('the time of the state', () => {
   it('is 0 at first', () => {
-    expect(createTimeline().state.time.get()).toBe(0);
+    expect(createTimeline({ plugins: editorPreset() }).state.time.get()).toBe(0);
   });
 
   it('follows the Clock ten times a second while it is playing', () => {
-    const timeline = createTimeline();
+    const timeline = createTimeline({ plugins: editorPreset() });
     timeline.commands.play();
 
     vi.advanceTimersByTime(250);
@@ -156,7 +156,7 @@ describe('the time of the state', () => {
   });
 
   it('is the time of the pause after a pause', () => {
-    const timeline = createTimeline();
+    const timeline = createTimeline({ plugins: editorPreset() });
     timeline.commands.play();
     vi.advanceTimersByTime(250);
 
@@ -166,7 +166,7 @@ describe('the time of the state', () => {
   });
 
   it('no longer changes after a pause', () => {
-    const timeline = createTimeline();
+    const timeline = createTimeline({ plugins: editorPreset() });
     timeline.commands.play();
     vi.advanceTimersByTime(250);
     timeline.commands.pause();
@@ -179,7 +179,7 @@ describe('the time of the state', () => {
 
 describe('a pause', () => {
   it('leaves no timer running', () => {
-    const timeline = createTimeline();
+    const timeline = createTimeline({ plugins: editorPreset() });
     timeline.commands.play();
 
     timeline.commands.pause();
@@ -192,7 +192,7 @@ describe('a Timeline with a Clock that is already playing', () => {
   it('follows it with the time of its state', () => {
     const clock = createClock();
     clock.play();
-    const timeline = createTimeline({ clock });
+    const timeline = createTimeline({ plugins: editorPreset(), clock });
 
     vi.advanceTimersByTime(250);
 
@@ -203,7 +203,7 @@ describe('a Timeline with a Clock that is already playing', () => {
 describe('a Clock that the app starts itself', () => {
   it('shows as playing in the state of its Timeline', () => {
     const clock = createClock();
-    const timeline = createTimeline({ clock });
+    const timeline = createTimeline({ plugins: editorPreset(), clock });
 
     clock.play();
 

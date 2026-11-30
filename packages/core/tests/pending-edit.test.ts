@@ -2,6 +2,7 @@ import {
   type AnyItem,
   constrain,
   createTimeline,
+  editorPreset,
   itemsTaking,
   type Transaction,
   type TransactionWriter,
@@ -190,8 +191,8 @@ describe('a Preview whose hook throws', () => {
     const onError = vi.fn();
     const timeline = createTimeline({
       defaultItems: [{ id: 'a', start: 0, duration: 100 }],
-      plugins: defaults => [
-        ...defaults,
+      plugins: [
+        ...editorPreset(),
         {
           name: 'fails-late',
           beforeCommit: (_, { edit }) => {

@@ -4,6 +4,7 @@ import {
   createTimeline,
   createView,
   defaultItemOptions,
+  editorPreset,
   type TimelineOptions,
 } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
@@ -14,6 +15,7 @@ const unknownItem = expect.objectContaining({ code: 'unknown-item' });
 /** `inner` is a Track inside `outer`. `a` is on `inner`, `b` on `outer`, both 100 long and selected. */
 function setup(options: TimelineOptions = {}, overrides: { a?: Partial<AnyItem>; tracks?: AnyTrack[] } = {}) {
   const timeline = createTimeline({
+    plugins: editorPreset(),
     defaultTracks: overrides.tracks ?? [{ id: 'outer' }, { id: 'inner', parentId: 'outer' }],
     defaultItems: [
       { id: 'a', trackId: 'inner', start: 100, duration: 100, type: 'clip', ...overrides.a },

@@ -4,6 +4,7 @@ import {
   type AnyTrack,
   type Constraint,
   durationConstraint,
+  editorPreset,
   frames,
   overwrite,
   type Plugin,
@@ -83,8 +84,9 @@ const tool: { current: Tool } = { current: 'select' };
 
 /**
  * The razor tool of the app, as a Plugin of its own: a click on a clip cuts it at the frame under the pointer, through
- * the split Command and so through the Constraints, which round it to a frame, and a drag on a clip does nothing. Listed after the defaults, so it
- * gets a press before them. With the select tool it takes nothing, and the defaults select and drag as before.
+ * the split Command and so through the Constraints, which round it to a frame, and a drag on a clip does nothing.
+ * Listed after the Plugins of `editorPreset`, so it gets a press before them. With the select tool it takes nothing,
+ * and they select and drag as before.
  */
 const razor: Plugin = {
   name: 'razor',
@@ -106,7 +108,7 @@ const razor: Plugin = {
   ],
 };
 
-const plugins = (defaults: readonly Plugin[]): Plugin[] => [...defaults, undo, razor];
+const plugins: Plugin[] = [...editorPreset(), undo, razor];
 
 function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap: boolean) => void }): ReactNode {
   const timeline = useTimeline();

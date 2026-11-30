@@ -1,4 +1,4 @@
-import { createTimeline, createView } from '@timelined/core';
+import { createTimeline, createView, editorPreset } from '@timelined/core';
 import { createViewDom } from '@timelined/dom';
 import { describe, expect, it } from 'vitest';
 import { mount, mountRegistered } from './fixtures/mount';
@@ -221,7 +221,7 @@ describe('with an element around the root as the key target', () => {
 
 describe('two Timelines with the document as the key target', () => {
   function mountOne() {
-    const timeline = createTimeline({ defaultItems: [{ id: 'a', start: 0, duration: 1000 }] });
+    const timeline = createTimeline({ plugins: editorPreset(), defaultItems: [{ id: 'a', start: 0, duration: 1000 }] });
     const dom = createViewDom(createView(timeline));
     const root = append(document.body, 'div');
     const lane = append(root, 'div');
@@ -268,7 +268,7 @@ describe('two Timelines with the document as the key target', () => {
 
 describe('two Timelines with different key targets', () => {
   function mountOne(target: 'shell' | 'document' | null) {
-    const timeline = createTimeline({ defaultItems: [{ id: 'a', start: 0, duration: 1000 }] });
+    const timeline = createTimeline({ plugins: editorPreset(), defaultItems: [{ id: 'a', start: 0, duration: 1000 }] });
     const dom = createViewDom(createView(timeline));
     const shell = append(document.body, 'div');
     const sidebar = append(shell, 'div');

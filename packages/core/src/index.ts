@@ -10,12 +10,12 @@ export { boundsConstraint, defaultConstraints, durationConstraint, tracksConstra
 export { constrain, itemsTaking, writeChange } from './edit-rules';
 export type { TimelinedErrorCode } from './errors';
 export { TimelinedError } from './errors';
-export { defaultPlugins } from './features/defaults';
 export { editingPlugin } from './features/editing';
 export { focusPlugin } from './features/focus';
 export { grabPlugin } from './features/grab';
 export { grabMode } from './features/grab-mode';
 export { playbackPlugin } from './features/playback';
+export { type EditorPresetOptions, editorPreset } from './features/preset';
 export { defaultSelectionRange, type SelectionRange, selectionPlugin } from './features/selection';
 export { snappingPlugin } from './features/snapping';
 export type { CreateIdContext } from './ids';

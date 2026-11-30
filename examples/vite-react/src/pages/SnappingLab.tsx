@@ -1,6 +1,7 @@
 import {
   type AnyItem,
   type AnyTrack,
+  editorPreset,
   gridSnap,
   itemsSnap,
   playheadSnap,
@@ -13,6 +14,9 @@ import {
 } from '@timelined/react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { TryThis } from '../TryThis';
+
+// Made once, outside of a render: new Plugin objects would set up again and start over.
+const plugins = editorPreset();
 
 const tracks: AnyTrack[] = [{ id: 'markers' }, { id: 'a' }, { id: 'b' }];
 
@@ -117,7 +121,7 @@ export function SnappingLab(): ReactNode {
     ],
     [sources],
   );
-  const timeline = useCreateTimeline({ defaultItems: items, defaultTracks: tracks, snapSources });
+  const timeline = useCreateTimeline({ defaultItems: items, defaultTracks: tracks, snapSources, plugins });
   const view = useCreateView(timeline, { defaultViewport: { zoom: 0.12 }, snapPx });
 
   return (

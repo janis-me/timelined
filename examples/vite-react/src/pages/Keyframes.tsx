@@ -1,6 +1,7 @@
 import {
   type AnyItem,
   type AnyTrack,
+  editorPreset,
   frames,
   Timeline,
   type TimelineInstance,
@@ -12,6 +13,9 @@ import {
 } from '@timelined/react';
 import type { ReactNode } from 'react';
 import { TryThis } from '../TryThis';
+
+// Made once, outside of a render: new Plugin objects would set up again and start over.
+const plugins = editorPreset();
 
 const FPS = 30;
 
@@ -140,6 +144,7 @@ export function Keyframes(): ReactNode {
     defaultItems: keyframes,
     defaultTracks: tracks,
     itemOptions,
+    plugins,
   });
   return (
     <main>

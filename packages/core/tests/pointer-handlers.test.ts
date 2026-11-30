@@ -1,6 +1,7 @@
 import {
   createTimeline,
   createView,
+  editorPreset,
   type Plugin,
   type PointerClick,
   type PointerDown,
@@ -9,11 +10,11 @@ import {
 } from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
 
-/** One Item `a` from 100 to 200, a View of zoom 1 that shows the times 0 to 1000, and the Plugins after the defaults. */
+/** One Item `a` from 100 to 200, a View of zoom 1 that shows the times 0 to 1000, and the Plugins after editorPreset. */
 function setup(...plugins: Plugin[]) {
   const timeline = createTimeline({
     defaultItems: [{ id: 'a', start: 100, duration: 100 }],
-    plugins: defaults => [...defaults, ...plugins],
+    plugins: [...editorPreset(), ...plugins],
   });
   const view = createView(timeline, { defaultViewport: { zoom: 1 } });
   view.setWidth(1000);

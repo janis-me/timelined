@@ -1,6 +1,9 @@
-import { type AnyItem, type AnyTrack, Timeline, useCreateTimeline, useItems } from '@timelined/react';
+import { type AnyItem, type AnyTrack, editorPreset, Timeline, useCreateTimeline, useItems } from '@timelined/react';
 import { type ReactNode, useState } from 'react';
 import { TryThis } from '../TryThis';
+
+// Made once, outside of a render: new Plugin objects would set up again and start over.
+const plugins = editorPreset();
 
 /** A person of the team, one per Track. */
 const people: Record<string, { name: string; role: string }> = {
@@ -83,7 +86,7 @@ const themes = [
 /** The same Timeline in two looks: everything that differs is in the components above and in app.css. */
 export function Styling(): ReactNode {
   const [theme, setTheme] = useState<(typeof themes)[number]['id']>('cards');
-  const timeline = useCreateTimeline<Task>({ defaultItems: tasks, defaultTracks: tracks });
+  const timeline = useCreateTimeline<Task>({ defaultItems: tasks, defaultTracks: tracks, plugins });
   return (
     <main>
       <h1>Styling</h1>

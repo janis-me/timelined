@@ -1,4 +1,4 @@
-import { createTimeline, createView, type Transaction } from '@timelined/core';
+import { createTimeline, createView, editorPreset, type Transaction } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 const invalid = expect.objectContaining({ code: 'invalid-argument' });
@@ -6,6 +6,7 @@ const invalid = expect.objectContaining({ code: 'invalid-argument' });
 /** Three Tracks, with `a` and `b` on the first and `c` on the second. */
 function setup() {
   const timeline = createTimeline({
+    plugins: editorPreset(),
     defaultTracks: [{ id: 't1' }, { id: 't2' }, { id: 't3' }],
     defaultItems: [
       { id: 'a', trackId: 't1', start: 0, duration: 100 },
@@ -147,6 +148,7 @@ describe('the move Command', () => {
 
   it('skips the Tracks that a collapsed Track hides', () => {
     const timeline = createTimeline({
+      plugins: editorPreset(),
       defaultTracks: [{ id: 'group', collapsed: true }, { id: 'inside', parentId: 'group' }, { id: 'after' }],
       defaultItems: [{ id: 'a', trackId: 'group', start: 0 }],
       defaultSelection: { kind: 'item', ids: ['a'] },
@@ -159,6 +161,7 @@ describe('the move Command', () => {
 
   it('keeps the Tracks when a selected Item is on a Track that is not visible', () => {
     const timeline = createTimeline({
+      plugins: editorPreset(),
       defaultTracks: [{ id: 'group', collapsed: true }, { id: 'inside', parentId: 'group' }, { id: 'after' }],
       defaultItems: [
         { id: 'a', trackId: 'group', start: 0 },
@@ -175,6 +178,7 @@ describe('the move Command', () => {
 
   it('keeps an Item without a Track without one in a Timeline without Tracks', () => {
     const timeline = createTimeline({
+      plugins: editorPreset(),
       defaultItems: [{ id: 'a', start: 0 }],
       defaultSelection: { kind: 'item', ids: ['a'] },
     });
