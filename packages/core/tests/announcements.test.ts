@@ -125,6 +125,44 @@ describe('the announcements of a grab', () => {
     expect(messages.at(-1)).toBe('Cancelled, back at 0:00:01:00.');
   });
 
+  it('say that the grab was cancelled when its Preview ends otherwise, as the DOM package ends it on Tab', () => {
+    const { timeline, messages } = setup();
+    timeline.mount();
+    timeline.commands.grab({});
+    timeline.commands.grabStep({ direction: 'later' });
+
+    timeline.setPreview(null);
+
+    expect(messages.at(-1)).toBe('Cancelled, back at 0:00:01:00.');
+  });
+
+  it('say no cancel when code commits the Preview of the grab', () => {
+    const { timeline, messages } = setup();
+    timeline.mount();
+    timeline.commands.grab({});
+    timeline.commands.grabStep({ direction: 'later' });
+    const before = messages.length;
+
+    timeline.commitPreview();
+
+    expect(messages.slice(before)).toEqual([]);
+  });
+
+  it('say a drop, a cancel and a step of a mounted Timeline once', () => {
+    const { timeline, messages } = setup({
+      messages: { step: () => 'step', drop: () => 'drop', cancel: () => 'cancel' },
+    });
+    timeline.mount();
+    timeline.commands.grab({});
+
+    timeline.commands.grabStep({ direction: 'later' });
+    timeline.commands.drop();
+    timeline.commands.grab({});
+    timeline.commands.cancelGrab();
+
+    expect(messages.filter(message => message !== messages[0])).toEqual(['step', 'drop', 'cancel']);
+  });
+
   it('say nothing when a Preview that is not a grab is cancelled', () => {
     const { timeline, messages } = setup();
     showChange(timeline, { kind: 'move', delta: 5, trackDelta: 0 });

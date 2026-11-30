@@ -92,6 +92,8 @@ export function grabPlugin(): Plugin {
   const grabs = new WeakMap<PreviewRequest['write'], Grab>();
   // The Timelines whose last step stopped at a limit, so the limit is said once and not on every press.
   const atLimit = new WeakSet<TimelineInstance>();
+  // The grabs whose end a Command of this Plugin said already.
+  const said = new WeakSet<Grab>();
 
   /** The grab of the Preview, or `null` when a drag or the app put another one in its place, or ended it. */
   const active = (timeline: TimelineInstance): Grab | null => {
@@ -105,14 +107,24 @@ export function grabPlugin(): Plugin {
       next.items.map(item => item.id),
       next.change,
     );
+    // Before setPreview, so a listener of the Preview finds the grab. A write that throws leaves an entry that nothing
+    // reads.
+    grabs.set(write, next);
     timeline.setPreview({
       ids: next.items.map(item => item.id),
       write,
       meta: { source: 'user', command: next.change.kind },
       mode: grabMode,
     });
-    // After setPreview, which throws for a write that throws and keeps the Preview before.
-    grabs.set(write, next);
+  }
+
+  /** Says that a grab was cancelled, with the time of its part where the Items are now. */
+  function sayCancelled(timeline: TimelineInstance, ended: Grab): void {
+    const item = grabbedItem(timeline, ended, false);
+    if (item) {
+      const at = timeOfGrab(ended.change, item);
+      timeline.announce('cancel', { time: at, formatted: formatTime(timeline, at) });
+    }
   }
 
   /** Says what the grab is now: its start, or the part that was picked, or its step. */
@@ -151,12 +163,9 @@ export function grabPlugin(): Plugin {
       if (!current) {
         return false;
       }
-      const item = grabbedItem(timeline, current, false);
+      said.add(current);
       timeline.setPreview(null);
-      if (item) {
-        const at = timeOfGrab(current.change, item);
-        timeline.announce('cancel', { time: at, formatted: formatTime(timeline, at) });
-      }
+      sayCancelled(timeline, current);
       return true;
     },
   };
@@ -238,13 +247,12 @@ export function grabPlugin(): Plugin {
           if (!current) {
             return false;
           }
-          const item = grabbedItem(timeline, current, false);
           const changes =
             current.change.delta !== 0 || (current.change.kind === 'move' && current.change.trackDelta !== 0);
+          said.add(current);
           // A change that a beforeCommit hook stopped is said as a cancel: the Items are where they were.
-          if (!timeline.commitPreview() && changes && item) {
-            const at = timeOfGrab(current.change, item);
-            timeline.announce('cancel', { time: at, formatted: formatTime(timeline, at) });
+          if (!timeline.commitPreview() && changes) {
+            sayCancelled(timeline, current);
           } else {
             timeline.announce('drop', { items: current.items });
           }
@@ -254,5 +262,27 @@ export function grabPlugin(): Plugin {
       cancelGrab,
     },
     bindings: grabBindings,
+    // A grab whose Preview ends otherwise, as the DOM package ends it when the user turns to something else, or as a
+    // Transaction ends it, is said as a cancel too. A commit is not a cancel: its Transaction comes before the listeners
+    // of the Preview run, while the grab that they saw last is no longer shown.
+    setup(timeline) {
+      let shown = active(timeline);
+      const stopCommits = timeline.on('transaction', () => {
+        if (shown && !active(timeline)) {
+          said.add(shown);
+        }
+      });
+      const stopPreview = timeline.state.preview.subscribe(() => {
+        const before = shown;
+        shown = active(timeline);
+        if (before && !shown && !said.has(before)) {
+          sayCancelled(timeline, before);
+        }
+      });
+      return () => {
+        stopCommits();
+        stopPreview();
+      };
+    },
   };
 }
