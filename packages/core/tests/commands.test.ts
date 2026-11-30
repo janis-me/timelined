@@ -1,4 +1,4 @@
-import { type CommandCall, createTimeline, createView, defaultBindings } from '@timelined/core';
+import { type CommandCall, createTimeline, createView } from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
 
 declare module '@timelined/core' {
@@ -141,8 +141,15 @@ describe('a Command that a key runs', () => {
 });
 
 describe('the Bindings of the config', () => {
-  it('gives the default Bindings without the option', () => {
-    expect(createTimeline().state.config.get().bindings).toEqual(defaultBindings);
+  it('gives the Bindings of the Plugins in list order without the option', () => {
+    const timeline = createTimeline({
+      plugins: [
+        { name: 'one', bindings: [{ key: 'x', command: 'remove' }] },
+        { name: 'two', bindings: [{ key: 'y', command: 'play' }] },
+      ],
+    });
+
+    expect(timeline.state.config.get().bindings.map(binding => binding.key)).toEqual(['x', 'y']);
   });
 
   it('gives what the function of the option made of the defaults', () => {

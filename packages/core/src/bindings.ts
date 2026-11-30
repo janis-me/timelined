@@ -1,5 +1,4 @@
 import type { CommandCall } from './commands';
-import { grabMode } from './features/grab-mode';
 import type { TimelineInstance } from './timeline';
 import type { View } from './view';
 
@@ -61,79 +60,6 @@ export interface KeyPress {
   /** Whether the press comes from a key that is held down. Only a Binding with `repeat` runs again for it. */
   repeat: boolean;
 }
-
-const arrows = { ArrowLeft: 'previous', ArrowRight: 'next', ArrowUp: 'up', ArrowDown: 'down' } as const;
-
-/** An arrow key moves the Focus and selects the Item there. With Mod it moves the Focus alone. */
-export const focusBindings: readonly Binding[] = Object.entries(arrows).flatMap(([key, direction]): Binding[] => [
-  { key, command: 'focusNext', args: { direction }, repeat: true },
-  { key: `Mod+${key}`, command: 'focusNext', args: { direction, select: false }, repeat: true },
-]);
-
-/** Shift and an arrow key extend the Selection from the anchor. Enter toggles, Shift+Enter selects to the Focus. */
-export const selectionBindings: readonly Binding[] = [
-  ...Object.entries(arrows).map(
-    ([key, direction]): Binding => ({
-      key: `Shift+${key}`,
-      command: 'focusNext',
-      args: { direction, extend: true },
-      repeat: true,
-    }),
-  ),
-  { key: 'Enter', command: 'toggleSelection' },
-  { key: 'Shift+Enter', command: 'selectRange', args: {} },
-  { key: 'Mod+a', command: 'selectAll' },
-];
-
-/** Alt and an arrow key move the selected Items: up and down to another Track, left and right by a key step. */
-export const editingBindings: readonly Binding[] = [
-  ...(['ArrowUp', 'ArrowDown'] as const).map(
-    (key, down): Binding => ({ key: `Alt+${key}`, command: 'move', args: { trackDelta: down ? 1 : -1 } }),
-  ),
-  ...(['ArrowLeft', 'ArrowRight'] as const).flatMap((key, later): Binding[] => {
-    const direction = later ? 'later' : 'earlier';
-    return [
-      { key: `Alt+${key}`, command: 'nudge', args: { direction }, repeat: true },
-      { key: `Shift+Alt+${key}`, command: 'nudge', args: { direction, large: true }, repeat: true },
-    ];
-  }),
-  { key: 'Delete', command: 'remove' },
-  { key: 'Backspace', command: 'remove' },
-  { key: 's', command: 'split', args: {} },
-  { key: 'Escape', command: 'cancel' },
-];
-
-/** The grab mode. Alt+Enter, because Enter toggles the Selection, as in React Aria. */
-export const grabBindings: readonly Binding[] = [
-  { key: 'Alt+Enter', command: 'grab', args: {} },
-  { key: 'F2', command: 'grab', args: {} },
-  { key: 'BracketLeft', command: 'grab', args: { part: 'start' }, when: grabMode },
-  { key: 'BracketRight', command: 'grab', args: { part: 'end' }, when: grabMode },
-  { key: 'Backslash', command: 'grab', args: { part: 'item' }, when: grabMode },
-  ...(['ArrowLeft', 'ArrowRight'] as const).flatMap((key, later): Binding[] => {
-    const direction = later ? 'later' : 'earlier';
-    return [
-      { key, command: 'grabStep', args: { direction }, when: grabMode, repeat: true },
-      { key: `Shift+${key}`, command: 'grabStep', args: { direction, large: true }, when: grabMode, repeat: true },
-    ];
-  }),
-  { key: 'ArrowUp', command: 'grabStep', args: { direction: 'up' }, when: grabMode },
-  { key: 'ArrowDown', command: 'grabStep', args: { direction: 'down' }, when: grabMode },
-  { key: 'Enter', command: 'drop', when: grabMode },
-  { key: 'Escape', command: 'cancel', when: grabMode },
-];
-
-/** Space plays or pauses. */
-export const playbackBindings: readonly Binding[] = [{ key: 'Space', command: 'togglePlay' }];
-
-/** The Bindings of the default Plugins, in their order. */
-export const defaultBindings: readonly Binding[] = [
-  ...selectionBindings,
-  ...focusBindings,
-  ...editingBindings,
-  ...grabBindings,
-  ...playbackBindings,
-];
 
 /** The character of each place on a US keyboard that gives one. */
 const US_CHARACTERS: Readonly<Record<string, string>> = {

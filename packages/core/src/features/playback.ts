@@ -1,7 +1,10 @@
-import { playbackBindings } from '../bindings';
+import type { Binding } from '../bindings';
 import { checkFinite } from '../check';
 import type { Plugin } from '../plugins';
 import type { PointerHandler } from '../pointer';
+
+/** Space plays or pauses. */
+const playbackBindings: readonly Binding[] = [{ key: 'Space', command: 'togglePlay' }];
 
 /** A click on the Ruler moves the Clock there, and a drag on it moves the Clock with the pointer. */
 const rulerPointer: PointerHandler = {

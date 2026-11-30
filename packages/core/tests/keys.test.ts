@@ -2,7 +2,6 @@ import {
   type Binding,
   createTimeline,
   createView,
-  defaultBindings,
   type KeyMode,
   type KeyModeContext,
   type TimelineOptions,
@@ -142,7 +141,7 @@ describe('the bindings option', () => {
 
   it('lets a later Binding win over an earlier one with the same key', () => {
     const play: Binding = { key: 'ArrowRight', command: 'play' };
-    const { timeline, press } = setup({ bindings: [...defaultBindings, play] });
+    const { timeline, press } = setup({ bindings: defaults => [...defaults, play] });
     timeline.commands.focus({ id: 'a' });
 
     press('ArrowRight');

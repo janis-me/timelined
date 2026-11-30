@@ -1,4 +1,4 @@
-import { editingBindings } from '../bindings';
+import type { Binding } from '../bindings';
 import { checkFinite, checkInteger } from '../check';
 import { defaultConstraints } from '../constraints';
 import { constrain, itemsTaking, writeChange } from '../edit-rules';
@@ -25,6 +25,24 @@ function commitChange(timeline: TimelineInstance, change: GestureChange): Transa
 }
 
 const ids = (items: readonly AnyItem[]): string[] => items.map(item => item.id);
+
+/** Alt and an arrow key move the selected Items: up and down to another Track, left and right by a key step. */
+const editingBindings: readonly Binding[] = [
+  ...(['ArrowUp', 'ArrowDown'] as const).map(
+    (key, down): Binding => ({ key: `Alt+${key}`, command: 'move', args: { trackDelta: down ? 1 : -1 } }),
+  ),
+  ...(['ArrowLeft', 'ArrowRight'] as const).flatMap((key, later): Binding[] => {
+    const direction = later ? 'later' : 'earlier';
+    return [
+      { key: `Alt+${key}`, command: 'nudge', args: { direction }, repeat: true },
+      { key: `Shift+Alt+${key}`, command: 'nudge', args: { direction, large: true }, repeat: true },
+    ];
+  }),
+  { key: 'Delete', command: 'remove' },
+  { key: 'Backspace', command: 'remove' },
+  { key: 's', command: 'split', args: {} },
+  { key: 'Escape', command: 'cancel' },
+];
 
 /**
  * A drag on an Item moves the selected Items, and one on an edge resizes them at that edge: a Gesture, shown with

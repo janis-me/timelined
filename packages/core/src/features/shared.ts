@@ -3,6 +3,9 @@ import type { AnyItem } from '../records';
 import type { TimelineInstance } from '../timeline';
 import type { View } from '../view';
 
+/** The arrow keys and the direction of the Focus each one moves it in. */
+export const arrows = { ArrowLeft: 'previous', ArrowRight: 'next', ArrowUp: 'up', ArrowDown: 'down' } as const;
+
 /** Whether an id may be selected: an Item whose options allow it, or an id that is not an Item yet. */
 export const isSelectable = (timeline: TimelineInstance, id: string): boolean =>
   timeline.getItem(id) === undefined || timeline.getItemOptions(id).selectable;

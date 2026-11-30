@@ -1,4 +1,4 @@
-import { grabBindings } from '../bindings';
+import type { Binding } from '../bindings';
 import { changed } from '../change';
 import type { BaselineCommands, CommandDef } from '../commands';
 import { constrain, itemsTaking, writeChange } from '../edit-rules';
@@ -7,8 +7,28 @@ import { batch } from '../reactive';
 import type { AnyItem, GestureChange, GrabPart } from '../records';
 import type { TimelineInstance } from '../timeline';
 import type { View } from '../view';
-import { grabWrites } from './grab-mode';
+import { grabMode, grabWrites } from './grab-mode';
 import { formatTime, isSelectable, keyStepFrom } from './shared';
+
+/** The grab mode. Alt+Enter, because Enter toggles the Selection, as in React Aria. */
+const grabBindings: readonly Binding[] = [
+  { key: 'Alt+Enter', command: 'grab', args: {} },
+  { key: 'F2', command: 'grab', args: {} },
+  { key: 'BracketLeft', command: 'grab', args: { part: 'start' }, when: grabMode },
+  { key: 'BracketRight', command: 'grab', args: { part: 'end' }, when: grabMode },
+  { key: 'Backslash', command: 'grab', args: { part: 'item' }, when: grabMode },
+  ...(['ArrowLeft', 'ArrowRight'] as const).flatMap((key, later): Binding[] => {
+    const direction = later ? 'later' : 'earlier';
+    return [
+      { key, command: 'grabStep', args: { direction }, when: grabMode, repeat: true },
+      { key: `Shift+${key}`, command: 'grabStep', args: { direction, large: true }, when: grabMode, repeat: true },
+    ];
+  }),
+  { key: 'ArrowUp', command: 'grabStep', args: { direction: 'up' }, when: grabMode },
+  { key: 'ArrowDown', command: 'grabStep', args: { direction: 'down' }, when: grabMode },
+  { key: 'Enter', command: 'drop', when: grabMode },
+  { key: 'Escape', command: 'cancel', when: grabMode },
+];
 
 /** A grab in progress: the part that keys hold, the change it shows, and the Items it is about. */
 interface Grab {

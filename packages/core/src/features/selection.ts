@@ -1,10 +1,25 @@
-import { selectionBindings } from '../bindings';
+import type { Binding } from '../bindings';
 import type { Plugin } from '../plugins';
 import type { PointerHandler } from '../pointer';
 import { batch } from '../reactive';
 import type { AnyItem } from '../records';
 import type { TimelineInstance } from '../timeline';
-import { isSelectable, runIfThere } from './shared';
+import { arrows, isSelectable, runIfThere } from './shared';
+
+/** Shift and an arrow key extend the Selection from the anchor. Enter toggles, Shift+Enter selects to the Focus. */
+const selectionBindings: readonly Binding[] = [
+  ...Object.entries(arrows).map(
+    ([key, direction]): Binding => ({
+      key: `Shift+${key}`,
+      command: 'focusNext',
+      args: { direction, extend: true },
+      repeat: true,
+    }),
+  ),
+  { key: 'Enter', command: 'toggleSelection' },
+  { key: 'Shift+Enter', command: 'selectRange', args: {} },
+  { key: 'Mod+a', command: 'selectAll' },
+];
 
 /**
  * A click on an Item selects it alone, with Mod it toggles it, and with Shift it selects the range from the anchor to

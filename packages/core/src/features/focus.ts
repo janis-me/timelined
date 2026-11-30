@@ -1,7 +1,14 @@
-import { focusBindings } from '../bindings';
+import type { Binding } from '../bindings';
 import { neighbourOf } from '../focus';
 import type { Plugin } from '../plugins';
 import { batch } from '../reactive';
+import { arrows } from './shared';
+
+/** An arrow key moves the Focus and selects the Item there. With Mod it moves the Focus alone. */
+const focusBindings: readonly Binding[] = Object.entries(arrows).flatMap(([key, direction]): Binding[] => [
+  { key, command: 'focusNext', args: { direction }, repeat: true },
+  { key: `Mod+${key}`, command: 'focusNext', args: { direction, select: false }, repeat: true },
+]);
 
 /** Moving the Focus between Items, with the keys for it. */
 export function focusPlugin(): Plugin {
