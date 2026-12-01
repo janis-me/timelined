@@ -11,6 +11,8 @@ import {
 } from '@timelined/core';
 import { composeDiffs } from './compose';
 
+// A merge, because a Plugin adds a typed field to the meta of every Transaction: with this package installed,
+// `meta: { history: 'ignore' }` is checked, and a wrong value is a type error.
 declare module '@timelined/core' {
   interface TransactionData {
     /** `'ignore'` keeps the Transaction out of the history. */
@@ -18,33 +20,42 @@ declare module '@timelined/core' {
   }
 }
 
-/** The Commands of the history Plugin. */
+/** The Commands of the history Plugin. Neither takes arguments. */
 export interface HistoryCommands {
-  /** Undoes the last step. */
+  /** Undoes the last step, as `undo()` of the Plugin does. Returns `false` when it undid nothing. */
   undo: undefined;
-  /** Redoes the last step that was undone. */
+  /** Redoes the last step that was undone, as `redo()` of the Plugin does. Returns `false` when it redid nothing. */
   redo: undefined;
 }
 
+/** The options of `history()`. */
 export interface HistoryOptions {
-  /** The most steps that can be undone. 100 without it. */
+  /** The most steps that can be undone. The oldest step goes when a new one would pass it. 100 without it. */
   limit?: number | undefined;
   /**
    * Changes of the user by the same Command to the same records, each within this many milliseconds of the one before,
    * are one step, such as the nudges of a held key. 500 without it, as in CodeMirror and ProseMirror.
    */
   groupWithin?: number | undefined;
-  /** Whether Mod+Z undoes, and Shift+Mod+Z and Mod+Y redo. True without it. */
+  /**
+   * Whether the Plugin brings the Bindings Mod+Z for undo, and Shift+Mod+Z and Mod+Y for redo. True without it.
+   * `false` leaves the Plugin without Bindings: the Commands and the methods of the Plugin still work, and an app can
+   * bind the Commands to keys of its own.
+   */
   bindings?: boolean | undefined;
 }
 
+/** What the history can do now, for the state of undo and redo buttons. */
 export interface HistoryState {
+  /** Whether there is a step to undo. */
   canUndo: boolean;
+  /** Whether there is a step to redo. An undo makes one, and a new change that is recorded drops them all. */
   canRedo: boolean;
 }
 
 /** The history Plugin, with its state and its actions, which also work outside of a key or a Command. */
 export interface HistoryPlugin<TItem extends AnyItem = AnyItem> extends Plugin<TItem, HistoryCommands> {
+  /** What the history can do now. A listener runs when `canUndo` or `canRedo` changes. */
   readonly state: Readable<HistoryState>;
   /** Returns whether a step was undone. False before the Timeline is mounted. */
   undo(): boolean;
@@ -60,6 +71,7 @@ interface Step<TItem extends AnyItem> {
   tracks: RecordsDiff<AnyTrack>;
   command: string | undefined;
   source: Transaction['source'];
+  /** When its last change was recorded, in milliseconds. */
   at: number;
   /** The ids of the records that its first change touched. */
   ids: ReadonlySet<string>;
@@ -67,23 +79,21 @@ interface Step<TItem extends AnyItem> {
   selection: Transaction['selection'];
 }
 
-/** The ids of every Item and Track that a Transaction changed, with a prefix, as an Item and a Track can share one. */
-function touchedIds(transaction: Transaction<AnyItem>): Set<string> {
+/** The diffs of a Transaction, or of one that is still running. */
+type Diffs = Pick<Transaction, 'items' | 'tracks'>;
+
+/** The ids of every Item and Track that the diffs touch, with a prefix, as an Item and a Track can share one. */
+function touchedIds(diffs: Diffs): Set<string> {
   const ids = (prefix: string, diff: RecordsDiff<unknown>) =>
     [...Object.keys(diff.added), ...Object.keys(diff.updated), ...Object.keys(diff.removed)].map(id => prefix + id);
-  return new Set([...ids('item:', transaction.items), ...ids('track:', transaction.tracks)]);
+  return new Set([...ids('item:', diffs.items), ...ids('track:', diffs.tracks)]);
 }
 
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
   a.size === b.size && [...a].every(id => b.has(id));
 
-/** Whether a diff changes a record. */
-function changes(diff: Pick<Transaction<AnyItem>, 'items' | 'tracks'>): boolean {
-  return [diff.items, diff.tracks].some(
-    ({ added, updated, removed }) =>
-      Object.keys(added).length + Object.keys(updated).length + Object.keys(removed).length > 0,
-  );
-}
+/** Whether the diffs change a record. */
+const changes = (diffs: Diffs): boolean => touchedIds(diffs).size > 0;
 
 /**
  * Undo and redo. It records every committed Transaction, except those of another copy of the document (source
@@ -91,6 +101,7 @@ function changes(diff: Pick<Transaction<AnyItem>, 'items' | 'tracks'>): boolean 
  * with `timeline.apply`, so it keeps a change made since to other fields, and goes through the owner of controlled
  * Items. An undo restores the Selection from before the step, and a redo the one from after it. Make it once, and
  * pass the same object to the Timeline. It keeps the history of one Timeline: set up on another one, it starts empty.
+ * `TItem` is the Item type of that Timeline.
  *
  * ```ts
  * const undo = history();
@@ -109,6 +120,7 @@ export function history<TItem extends AnyItem = AnyItem>(options: HistoryOptions
   let open: Step<TItem> | null = null;
   let state: HistoryState = { canUndo: false, canRedo: false };
 
+  /** Tells the listeners of the state when `canUndo` or `canRedo` changed. */
   function changed(): void {
     const next = { canUndo: done.length > 0, canRedo: undone.length > 0 };
     if (next.canUndo !== state.canUndo || next.canRedo !== state.canRedo) {
@@ -166,7 +178,7 @@ export function history<TItem extends AnyItem = AnyItem>(options: HistoryOptions
    * nothing any more, such as one of an Item that is gone, is dropped, and the one before it is tried. A step stays
    * where it is when the change throws, so it can be tried again.
    */
-  function replay(from: Step<TItem>[], to: Step<TItem>[], invert: boolean, command: 'undo' | 'redo'): boolean {
+  function replay(from: Step<TItem>[], to: Step<TItem>[], command: 'undo' | 'redo'): boolean {
     if (!timeline) {
       return false;
     }
@@ -175,10 +187,13 @@ export function history<TItem extends AnyItem = AnyItem>(options: HistoryOptions
       throw new TimelinedError('in-transaction', `${command} cannot run inside a Transaction.`);
     }
     open = null;
-    for (let step = from.at(-1); step; step = from.at(-1)) {
+    const invert = command === 'undo';
+    let step = from.at(-1);
+    while (step) {
       const items = invert ? invertDiff(step.items) : step.items;
       const tracks = invert ? invertDiff(step.tracks) : step.tracks;
       const selection = invert ? step.selection.before : step.selection.after;
+      // A const, as the callback of `transact` does not see that `timeline` is not null.
       const own = timeline;
       // The records and the Selection of the step in one Transaction: the `apply` inside joins it.
       const applied = own.transact(
@@ -200,6 +215,7 @@ export function history<TItem extends AnyItem = AnyItem>(options: HistoryOptions
         changed();
         return true;
       }
+      step = from.at(-1);
     }
     changed();
     return false;
@@ -241,8 +257,8 @@ export function history<TItem extends AnyItem = AnyItem>(options: HistoryOptions
         };
       },
     },
-    undo: () => replay(done, undone, true, 'undo'),
-    redo: () => replay(undone, done, false, 'redo'),
+    undo: () => replay(done, undone, 'undo'),
+    redo: () => replay(undone, done, 'redo'),
     clear() {
       done.length = 0;
       undone.length = 0;
