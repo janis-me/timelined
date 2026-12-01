@@ -16,6 +16,21 @@ export interface AnyItem {
   options?: PartialItemOptions;
 }
 
+/** The time where an Item ends: its start plus its duration, or its start for a Point. */
+export function endOf(item: AnyItem): number {
+  return item.start + (item.duration ?? 0);
+}
+
+/** Whether an Item is on a Track and touches the time from `start` to `end`, both included. */
+export function touches(item: AnyItem, trackId: string | undefined, start: number, end: number): boolean {
+  return item.trackId === trackId && item.start <= end && endOf(item) >= start;
+}
+
+/** Sorts Items by start, and Items with the same start by id, so the order does not depend on the order of records. */
+export function byTime(a: AnyItem, b: AnyItem): number {
+  return a.start - b.start || Number(a.id > b.id) - Number(a.id < b.id);
+}
+
 /** The loose base type of a Track. Tracks form a tree through `parentId`. */
 export interface AnyTrack {
   id: string;

@@ -5,7 +5,7 @@ import { createReported } from './controlled';
 import type { ViewInput } from './input';
 import type { DragSession, PointerContext, PointerHandler } from './pointer';
 import { atom, computed, type Readable } from './reactive';
-import type { AnyItem } from './records';
+import { type AnyItem, byTime } from './records';
 import type { Snap } from './snapping';
 import type { Tick } from './time-model';
 import type { TimelineInstance } from './timeline';
@@ -479,7 +479,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
             }
             if (listed !== found) {
               // The order of the range index: by start, and by id for the same start.
-              listed.sort((a, b) => a.start - b.start || Number(a.id > b.id) - Number(a.id < b.id));
+              listed.sort(byTime);
             }
             return listed.map(item => item.id);
           },

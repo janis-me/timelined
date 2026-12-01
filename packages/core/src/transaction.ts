@@ -1,13 +1,22 @@
 import { checkItem } from './check';
 import { TimelinedError } from './errors';
 import { checkTrackOrder, type OrderKey, orderAfter } from './order';
-import type { AnyItem, AnyTrack, Selection } from './records';
+import { type AnyItem, type AnyTrack, byTime, type Selection, touches } from './records';
 
 /** The changes to one kind of record. A record that ends up as it started is in none of the three. */
 export interface RecordsDiff<TRecord> {
   added: Record<string, TRecord>;
   updated: Record<string, [from: TRecord, to: TRecord]>;
   removed: Record<string, TRecord>;
+}
+
+/** Whether a diff has no entry. */
+export function isEmptyDiff(diff: RecordsDiff<unknown>): boolean {
+  return (
+    Object.keys(diff.added).length === 0 &&
+    Object.keys(diff.updated).length === 0 &&
+    Object.keys(diff.removed).length === 0
+  );
 }
 
 /**
@@ -228,8 +237,7 @@ function createRecords<TRecord extends { id: string }>(base: ReadonlyMap<string,
     /** The next records: `base` itself when the diff is empty. A record that is put back keeps its place. */
     result(): { records: ReadonlyMap<string, TRecord>; diff: RecordsDiff<TRecord>; changed: boolean } {
       const diff = this.diff();
-      const changed =
-        Object.keys(diff.added).length + Object.keys(diff.updated).length + Object.keys(diff.removed).length > 0;
+      const changed = !isEmptyDiff(diff);
       if (!changed) {
         return { records: base, diff, changed };
       }
@@ -349,25 +357,23 @@ export function createDraft<TItem extends AnyItem>(
       getItem: id => items.get(id),
       getTrack: id => tracks.get(id),
       queryRange(trackId, start, end) {
-        const overlaps = (item: TItem) =>
-          item.trackId === trackId && item.start <= end && item.start + (item.duration ?? 0) >= start;
         const found = new Map<string, TItem>();
         // The records as they were, with the ones the Transaction changed as they are now, and the ones it added.
         for (const record of context.queryBase(trackId, start, end)) {
           const now = items.get(record.id);
-          if (now && overlaps(now)) {
+          if (now && touches(now, trackId, start, end)) {
             found.set(now.id, now);
           }
         }
         for (const id of items.touched()) {
           const now = items.get(id);
-          if (now && overlaps(now)) {
+          if (now && touches(now, trackId, start, end)) {
             found.set(id, now);
           } else {
             found.delete(id);
           }
         }
-        return [...found.values()].sort((a, b) => a.start - b.start || Number(a.id > b.id) - Number(a.id < b.id));
+        return [...found.values()].sort(byTime);
       },
       splitItem(id, at) {
         const item = items.get(id);

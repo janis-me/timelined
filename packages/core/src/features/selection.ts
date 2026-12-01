@@ -2,7 +2,7 @@ import type { Binding } from '../bindings';
 import type { Plugin, PluginCommands } from '../plugins';
 import type { PointerHandler } from '../pointer';
 import { batch } from '../reactive';
-import type { AnyItem } from '../records';
+import { type AnyItem, endOf } from '../records';
 import type { TimelineInstance } from '../timeline';
 import type { FocusCommands } from './focus';
 import { arrows, isSelectable } from './shared';
@@ -119,7 +119,7 @@ export const defaultSelectionRange: SelectionRange = ({ from, to, timeline }) =>
     return [from.id, to.id];
   }
   const start = Math.min(from.start, to.start);
-  const end = Math.max(from.start + (from.duration ?? 0), to.start + (to.duration ?? 0));
+  const end = Math.max(endOf(from), endOf(to));
   const inside = (item: AnyItem) =>
     item.duration === undefined
       ? item.start >= start && item.start <= end

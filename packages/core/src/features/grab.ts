@@ -4,7 +4,7 @@ import type { CommandDef } from '../commands';
 import { constrain, itemsTaking, writeChange } from '../edit-rules';
 import type { Plugin } from '../plugins';
 import { batch } from '../reactive';
-import type { AnyItem, GestureChange, GrabPart } from '../records';
+import { type AnyItem, endOf, type GestureChange, type GrabPart } from '../records';
 import type { PreviewRequest, TimelineInstance } from '../timeline';
 import type { View } from '../view';
 import type { EditingCommands } from './editing';
@@ -84,7 +84,7 @@ function grabbedItem(timeline: TimelineInstance, grab: Grab, inPreview: boolean)
 
 /** The time of the grabbed part of an Item: its end for a resize of the end, else its start. */
 function timeOfGrab(change: GestureChange, shown: AnyItem): number {
-  return change.kind === 'resize' && change.edge === 'end' ? shown.start + (shown.duration ?? 0) : shown.start;
+  return change.kind === 'resize' && change.edge === 'end' ? endOf(shown) : shown.start;
 }
 
 /** The change of a grab after one key step, or `null` when the step cannot apply, such as up for an edge. */

@@ -1,10 +1,8 @@
 import type { ItemOptions } from './item-options';
 import type { Plugin } from './plugins';
-import type { AnyItem } from './records';
+import { type AnyItem, endOf } from './records';
 import type { BeforeCommitContext } from './timeline';
 import type { TransactionWriter } from './transaction';
-
-const endOf = (item: AnyItem): number => item.start + (item.duration ?? 0);
 
 /** Cuts the part of an Item from `start` to `end` out of it, as far as its options allow. */
 function cut<TItem extends AnyItem>(

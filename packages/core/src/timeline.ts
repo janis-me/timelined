@@ -28,13 +28,14 @@ import {
 } from './plugins';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
-import type { AnyItem, AnyTrack, Focus, Selection, VisibleTrack } from './records';
+import { type AnyItem, type AnyTrack, endOf, type Focus, type Selection, touches, type VisibleTrack } from './records';
 import type { SnapSource } from './snapping';
 import { milliseconds, type TimeModel } from './time-model';
 import {
   createDraft,
   type Draft,
   type DraftContext,
+  isEmptyDiff,
   type RecordsDiff,
   type Transaction,
   type TransactionMeta,
@@ -682,7 +683,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     at: number,
     id = options.createId ? options.createId({ kind: 'item', source: item }) : randomId(),
   ): [Partial<Omit<TItem, 'id'>>, TItem] {
-    const end = item.start + (item.duration ?? 0);
+    const end = endOf(item);
     const [left, right] = itemTypeOf(item, config.get().itemTypes)?.onSplit?.(item, at) ?? [{}, {}];
     return [
       { ...left, duration: at - item.start } as Partial<Omit<TItem, 'id'>>,
@@ -756,9 +757,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         queryBase: (trackId, start, end) =>
           baseItems === items.get()
             ? rangeIndex.query(trackId, start, end)
-            : [...baseItems.values()].filter(
-                item => item.trackId === trackId && item.start <= end && item.start + (item.duration ?? 0) >= start,
-              ),
+            : [...baseItems.values()].filter(item => touches(item, trackId, start, end)),
         splitParts: parts,
       });
       draft = current;
@@ -798,10 +797,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
           throw new WriteFailed('The write of a Preview threw.', { cause: error });
         }
         const written = draftOfPreview.writer.diff();
-        const changes = [written.items, written.tracks].some(
-          diff =>
-            Object.keys(diff.added).length + Object.keys(diff.updated).length + Object.keys(diff.removed).length > 0,
-        );
+        const changes = !(isEmptyDiff(written.items) && isEmptyDiff(written.tracks));
         if (withHooks && changes) {
           runHooks(draftOfPreview, aboutOf(request.meta ?? {}), true);
         }

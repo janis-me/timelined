@@ -1,6 +1,6 @@
 import { checkAboveZero, checkAtMost, checkFinite, checkInteger, checkLimit, checkNotNegative } from './check';
 import { TimelinedError } from './errors';
-import type { AnyItem, GestureChange, SplitChange, VisibleTrack } from './records';
+import { type AnyItem, endOf, type GestureChange, type SplitChange, type VisibleTrack } from './records';
 import type { TimelineInstance } from './timeline';
 
 /** A change for a group of Items, before it is made: the Items and what would happen to all of them. */
@@ -150,7 +150,7 @@ export function boundsConstraint({
       let first = Number.POSITIVE_INFINITY;
       let last = Number.NEGATIVE_INFINITY;
       for (const item of proposal.items) {
-        const itemEnd = item.start + (item.duration ?? 0);
+        const itemEnd = endOf(item);
         first = Math.min(first, movesStart ? item.start : itemEnd);
         last = Math.max(last, movesEnd ? itemEnd : item.start);
       }

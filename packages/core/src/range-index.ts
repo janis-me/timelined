@@ -1,4 +1,4 @@
-import type { AnyItem } from './records';
+import { type AnyItem, byTime, endOf } from './records';
 import type { RecordsDiff } from './transaction';
 
 /** Finds the Items of a Track that overlap a range of times, without looking at every Item. */
@@ -30,14 +30,6 @@ const MAX_CHANGES_TO_FOLLOW = 256;
 
 /** A Track with fewer Items has no limit: looking through all of them is fast. */
 const MIN_SIZE_FOR_LIMIT = 16;
-
-function endOf(item: AnyItem): number {
-  return item.start + (item.duration ?? 0);
-}
-
-function byTime(a: AnyItem, b: AnyItem): number {
-  return a.start - b.start || Number(a.id > b.id) - Number(a.id < b.id);
-}
 
 /** The index of the first Item for which `isBefore` is false. It has to be true for a run at the start and false after it. */
 function firstNot<TItem>(items: readonly TItem[], isBefore: (item: TItem) => boolean): number {
