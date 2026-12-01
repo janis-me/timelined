@@ -42,7 +42,7 @@ const rulerPointer: PointerHandler<AnyItem, PlaybackCommands> = {
   },
 };
 
-/** Playing, pausing and seeking the Clock, with the keys for it. */
+/** Playing, pausing and seeking the Clock, with the key for it and by click or drag on the Ruler. */
 export function playbackPlugin(): Plugin<AnyItem, PlaybackCommands> {
   return {
     name: 'playback',

@@ -137,8 +137,8 @@ export const defaultSelectionRange: SelectionRange = ({ from, to, timeline }) =>
 };
 
 /**
- * Selecting Items: one, every one, a toggle and a range, with the keys for them. `range` gives the Items of a range,
- * `defaultSelectionRange` without it. Each Timeline gets its own anchor, also from one Plugin object.
+ * Selecting Items: one, every one, a toggle and a range, by click and with the keys for them. `range` gives the Items of
+ * a range, `defaultSelectionRange` without it. Each Timeline gets its own anchor, also from one Plugin object.
  */
 export function selectionPlugin({
   range = defaultSelectionRange,

@@ -92,7 +92,10 @@ const cancel: CommandDef<undefined, AnyItem, EditingCommands> = {
   },
 };
 
-/** Alt and an arrow key move the selected Items: up and down to another Track, left and right by a key step. */
+/**
+ * Alt and an arrow key move the selected Items: up and down to another Track, left and right by a key step, a large
+ * one with Shift. Delete and Backspace remove them, S splits them at the current time, Escape cancels a Preview.
+ */
 const editingBindings: readonly Binding<EditingCommands>[] = [
   ...(['ArrowUp', 'ArrowDown'] as const).map(
     (key, down): Binding<EditingCommands> => ({
@@ -216,7 +219,10 @@ const dragHandler: PointerHandler<AnyItem, PluginCommands<EditingCommands, Editi
   },
 };
 
-/** Moving, resizing, splitting and removing the selected Items, with the keys and the Constraints for it. */
+/**
+ * Moving, resizing, splitting and removing the selected Items, by drag and with the keys for it, as far as the
+ * Constraints allow: `defaultConstraints`, which the Constraints of the Timeline can replace.
+ */
 export function editingPlugin(): Plugin<AnyItem, EditingCommands, EditingUses> {
   return {
     name: 'editing',
