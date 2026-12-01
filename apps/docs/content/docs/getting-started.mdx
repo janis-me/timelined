@@ -1,0 +1,65 @@
+---
+title: Getting started
+description: A first Timeline in React, with Tracks, Items and a Playhead.
+---
+
+## Install
+
+React 19 is a peer dependency.
+
+```package-install
+@timelined/react
+```
+
+## Render a Timeline
+
+`Timeline.Provider` creates the Timeline from its options. `Timeline.Root` renders it, with the Parts inside it. `editorPreset()` is the list of Plugins of an editor: select, move, trim, snap and play. An Item component with `Timeline.ResizeHandle` at each edge makes the edges draggable.
+
+<include>../../src/demos/first-timeline.tsx</include>
+
+<div className="not-prose">
+  <FirstTimeline />
+</div>
+
+## Style it
+
+Import `base.css` once. It places the parts and sets the cursors. It sets no sizes, so a Track and the Ruler have no height yet.
+
+```tsx
+import '@timelined/react/base.css';
+```
+
+The rest is your CSS. Every part has a `data-timelined` attribute, and state such as `data-selected` or `data-dragging`.
+
+```css
+.timeline [data-timelined='ruler'] {
+  height: 28px;
+}
+
+.timeline [data-timelined='track'] {
+  height: 48px;
+}
+
+.timeline [data-timelined='item'] {
+  inset-block: 4px;
+  border-radius: 6px;
+  background: #e4e4e7;
+}
+
+.timeline [data-timelined='item'][data-selected] {
+  background: #2563eb;
+  color: white;
+}
+
+.timeline [data-timelined='playhead'] {
+  width: 2px;
+  background: #ef4444;
+}
+```
+
+## Next steps
+
+<Cards>
+  <Card title="Plugins" href="/plugins" description="Choose what the Timeline can do." />
+  <Card title="History" href="/plugins/history" description="Add undo and redo." />
+</Cards>

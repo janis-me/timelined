@@ -1,0 +1,15 @@
+{
+  "title": "Plugins",
+  "pages": [
+    "index",
+    "editor-preset",
+    "selection",
+    "focus",
+    "editing",
+    "grab",
+    "playback",
+    "snapping",
+    "overwrite",
+    "history"
+  ]
+}

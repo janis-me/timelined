@@ -1,0 +1,24 @@
+---
+title: focusPlugin
+description: Moving the focus between Items with the arrow keys.
+---
+
+<Tabs items={['Demo', 'Code']}>
+  <Tab value="Demo">
+    <FocusDemo />
+  </Tab>
+  <Tab value="Code">
+    <include>../../../src/demos/focus.tsx#plugins</include>
+  </Tab>
+</Tabs>
+
+| Input           | Does                                                       |
+| --------------- | ---------------------------------------------------------- |
+| Arrow key       | Moves the focus to the next Item that way, and selects it. |
+| Mod + arrow key | Moves the focus alone.                                     |
+
+Left and right go to the Item before or after on the same Track. Up and down go to the Item at the same time, or the closest one, on the next Track that has Items. Selecting needs the `select` Command, which `selectionPlugin` brings.
+
+## Commands
+
+<auto-type-table cwd path="../../packages/core/src/features/focus.ts" name="FocusCommands" />

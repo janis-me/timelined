@@ -12,6 +12,7 @@
       "!**/node_modules",
       "!**/coverage",
       "!pnpm-lock.yaml",
+      "!**/routeTree.gen.ts",
       "!**/SKILL.md",
       "!**/*.tsbuildinfo"
     ],
@@ -169,7 +170,7 @@
       }
     },
     {
-      "includes": ["examples/**/*.css"],
+      "includes": ["apps/**/*.css"],
       "css": {
         "parser": {
           "tailwindDirectives": true

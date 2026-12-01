@@ -1,0 +1,19 @@
+---
+title: snappingPlugin
+description: Snapping a drag to other Items, the Playhead and the grid.
+---
+
+<Tabs items={['Demo', 'Code']}>
+  <Tab value="Demo">
+    <SnappingDemo />
+  </Tab>
+  <Tab value="Code">
+    <include>../../../src/demos/snapping.tsx#plugins</include>
+  </Tab>
+</Tabs>
+
+Drag a clip near the edge of another, then turn the Plugin off and drag again. Hold Mod to turn snapping around for one drag.
+
+The Plugin brings the snap sources, `defaultSnapSources`, in this order: `itemsSnap()`, `playheadSnap()` and `gridSnap()`. Of two times with the same priority that are equally close, the one from the earlier source wins. The View decides whether a drag snaps (`snap`) and how close an edge has to come (`snapPx`, 8 without it).
+
+For other sources, such as markers, pass `snapSources` to the Timeline, or leave the Plugin out and bring your own.

@@ -1,0 +1,31 @@
+---
+title: grabPlugin
+description: Moving and resizing with keys alone.
+---
+
+<Tabs items={['Demo', 'Code']}>
+  <Tab value="Demo">
+    <GrabDemo />
+  </Tab>
+  <Tab value="Code">
+    <include>../../../src/demos/grab.tsx#plugins</include>
+  </Tab>
+</Tabs>
+
+Focus an Item with the arrow keys, then grab it.
+
+| Input           | Does                                                        |
+| --------------- | ----------------------------------------------------------- |
+| Alt + Enter, F2 | Grabs the selected Items.                                   |
+| `[` or `]`      | Grabs the start or the end edge, to resize.                 |
+| `\`             | Grabs the whole Items again, to move.                       |
+| Left or right   | Moves the grabbed part by one step. Shift for a large step. |
+| Up or down      | Moves the grabbed Items to another Track.                   |
+| Enter           | Drops: commits the change.                                  |
+| Escape          | Cancels the grab.                                           |
+
+While a grab is on, only these keys apply. A grab needs the `move` or `resize` Command, which `editingPlugin` brings.
+
+## Commands
+
+<auto-type-table cwd path="../../packages/core/src/features/grab.ts" name="GrabCommands" />

@@ -1,0 +1,30 @@
+---
+title: Overview
+description: Everything a Timeline can do comes from its Plugins.
+---
+
+A Plugin brings Commands, the keys that run them, what a pointer does, and the rules of an edit. Without Plugins, a Timeline renders, but nothing can be selected, edited or played by the user.
+
+Pass the list to the Provider. Make it once, outside of a render: a new Plugin object sets up again and starts over.
+
+```tsx
+import { historyPlugin } from '@timelined/presets';
+import { editorPreset, Timeline } from '@timelined/react';
+
+const plugins = [...editorPreset(), historyPlugin()];
+
+<Timeline.Provider plugins={plugins}>{/* ... */}</Timeline.Provider>;
+```
+
+The keys work while the Timeline is in use: from a click or the focus inside it, until a click or the focus elsewhere. `Mod` is Cmd on Apple devices and Ctrl elsewhere.
+
+| Plugin                                  | Package              | In `editorPreset` | What it does                                      |
+| --------------------------------------- | -------------------- | ----------------- | ------------------------------------------------- |
+| [`selectionPlugin`](/plugins/selection) | `@timelined/core`    | yes               | Selects Items by click and with keys.             |
+| [`focusPlugin`](/plugins/focus)         | `@timelined/core`    | yes               | Moves the focus between Items.                    |
+| [`editingPlugin`](/plugins/editing)     | `@timelined/core`    | yes               | Moves, resizes, splits and removes Items.         |
+| [`grabPlugin`](/plugins/grab)           | `@timelined/core`    | yes               | Moves and resizes with keys alone.                |
+| [`playbackPlugin`](/plugins/playback)   | `@timelined/core`    | yes               | Plays, pauses and seeks.                          |
+| [`snappingPlugin`](/plugins/snapping)   | `@timelined/core`    | yes               | Snaps a drag to Items, the Playhead and the grid. |
+| [`overwritePlugin`](/plugins/overwrite) | `@timelined/core`    | no                | A dropped Item cuts the Items it covers.          |
+| [`historyPlugin`](/plugins/history)     | `@timelined/presets` | no                | Undo and redo.                                    |

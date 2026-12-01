@@ -1,0 +1,51 @@
+---
+title: historyPlugin
+description: Undo and redo, from @timelined/presets.
+---
+
+<Tabs items={['Demo', 'Code']}>
+  <Tab value="Demo">
+    <HistoryDemo />
+  </Tab>
+  <Tab value="Code">
+    <include>../../../src/demos/history.tsx#plugins</include>
+  </Tab>
+</Tabs>
+
+| Input                    | Does    |
+| ------------------------ | ------- |
+| Mod + Z                  | Undoes. |
+| Shift + Mod + Z, Mod + Y | Redoes. |
+
+```package-install
+@timelined/presets
+```
+
+`historyPlugin()` returns the Plugin with its state and its actions, which also work without a key. A history belongs to one Timeline, so make one per Timeline.
+
+```tsx twoslash
+import { historyPlugin } from '@timelined/presets';
+import { editorPreset, useValue } from '@timelined/react';
+
+const history = historyPlugin();
+const plugins = [...editorPreset(), history];
+
+function UndoButton() {
+  const { canUndo } = useValue(history.state);
+  return (
+    <button type="button" disabled={!canUndo} onClick={() => history.undo()}>
+      Undo
+    </button>
+  );
+}
+```
+
+It records every committed Transaction, except those of a collaborator (source `remote`) and those with `meta: { history: 'ignore' }`. An undo also restores the Selection from before the step.
+
+## Options
+
+<auto-type-table cwd path="../../packages/presets/src/history.ts" name="HistoryOptions" />
+
+## Commands
+
+<auto-type-table cwd path="../../packages/presets/src/history.ts" name="HistoryCommands" />

@@ -1,0 +1,25 @@
+---
+title: overwritePlugin
+description: A dropped Item cuts the Items it covers, as the overwrite of a video editor does.
+---
+
+<Tabs items={['Demo', 'Code']}>
+  <Tab value="Demo">
+    <OverwriteDemo />
+  </Tab>
+  <Tab value="Code">
+    <include>../../../src/demos/overwrite.tsx#plugins</include>
+  </Tab>
+</Tabs>
+
+Drag Scene onto Intro. An Item it covers whole is removed, one it covers in part is trimmed, and one it lands inside is split around it. The Preview of the drag shows the cut.
+
+```tsx
+import { editorPreset, overwritePlugin } from '@timelined/react';
+
+const plugins = [...editorPreset(), overwritePlugin()];
+```
+
+Only Spans that the edit added or changed cut, on their own Track. Points neither cut nor are cut, and an Item whose options do not allow the cut stays as it is.
+
+To turn it on and off, add it at runtime: `timeline.use(overwritePlugin())` returns the function that takes it out again.
