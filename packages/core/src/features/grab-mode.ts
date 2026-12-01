@@ -1,7 +1,7 @@
 import type { KeyMode } from '../bindings';
 
 /**
- * The grab mode: on while the Preview claims it, which a grab of keys does. It has the keys while it is on. A grab
+ * The grab mode: on while the Preview claims it, which a grab with keys does. It has the keys while it is on. A grab
  * Plugin of the app turns it on the same way, with `mode: grabMode` in its `setPreview`.
  */
 export const grabMode: KeyMode = {

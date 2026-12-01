@@ -6,15 +6,19 @@ import type { ItemTypeDef, PartialItemOptions } from './item-options';
 import type { PointerHandler } from './pointer';
 import type { AnyItem } from './records';
 import type { SnapSource } from './snapping';
-import type { BeforeCommitHook, TimelineInstance } from './timeline';
+import type { BeforeCommitContext, BeforeCommitHook, TimelineInstance } from './timeline';
+import type { TransactionWriter } from './transaction';
 
-/** The Commands that a Plugin may run: its own, and those it uses of other Plugins, which may be missing. */
+/**
+ * The Commands that a Plugin may run: its own, and those it uses of other Plugins, which may be missing. A pointer
+ * handler that is defined apart from its Plugin is typed with it:
+ * `PointerHandler<AnyItem, PluginCommands<MyCommands, MyUses>>`.
+ */
 export type PluginCommands<TCommands extends object, TUses extends object> = TCommands & Partial<TUses>;
 
 /**
  * A part of the behavior of a Timeline, by name. Its fields take effect as soon as it is in the list of Plugins. Only
- * `setup` has a lifecycle: it runs on `timeline.mount()`, or at once when the Plugin is added to a mounted Timeline,
- * and the function it returns runs when the Plugin goes or the Timeline unmounts.
+ * `setup` has a lifecycle.
  *
  * `TCommands` are the Commands it brings, as an interface that its module exports, such as `SelectionCommands`.
  * `TUses` are the Commands of other Plugins that its Bindings and its code run, named by their interfaces:
@@ -29,9 +33,11 @@ export interface Plugin<
 > {
   /** Names the Plugin. Two Plugins with the same name cannot be in one list. */
   name: string;
+  /** The Commands it brings, by name. A Command of a later Plugin with the same name replaces it. */
   commands?: CommandDefs<TCommands, TItem, PluginCommands<TCommands, TUses>>;
+  /** The keys of its Commands and of those it uses. The `bindings` option of the Timeline can replace them. */
   bindings?: readonly Binding<TCommands & TUses>[];
-  /** Take presses of a pointer. Those of a later Plugin get a press first. */
+  /** Takes presses of a pointer. Those of a later Plugin get a press first. */
   pointerHandlers?: readonly PointerHandler<TItem, PluginCommands<TCommands, TUses>>[];
   /** Merged with the others by `key`: a Constraint with the key of an earlier one replaces it in place. */
   constraints?: readonly Constraint<TItem>[];
@@ -42,17 +48,24 @@ export interface Plugin<
   /** Defaults for every Item, below the `itemOptions` option of the Timeline. */
   itemOptions?: PartialItemOptions;
   /**
-   * Runs before each Transaction commits, after its function, and for the Preview of a Gesture: it can write more into
-   * the Transaction, or abort it. The hooks of all Plugins run in list order, and again until a round leaves every
-   * record as it found it, compared one level deep, so a hook writes a value that did not change as the same object.
-   * They do not run for the sources `history` and `remote`. A hook added at runtime comes with `timeline.use`.
+   * Runs before each Transaction commits, after its function, and for a Preview: it can write more into the
+   * Transaction, or abort it. The hooks of all Plugins run in list order, and again until a round leaves every record as
+   * it found it, compared one level deep, so a hook writes a value that did not change as the same object. They do not
+   * run for the sources `history` and `remote`. A hook added at runtime comes with `timeline.use`.
    */
-  beforeCommit?(...args: Parameters<BeforeCommitHook<TItem>>): void;
+  beforeCommit?(tx: TransactionWriter<TItem>, context: BeforeCommitContext<TItem>): void;
+  /**
+   * Runs on `timeline.mount()`, or at once when the Plugin is added to a mounted Timeline. The function it returns runs
+   * when the Plugin goes or the Timeline unmounts.
+   */
   // biome-ignore lint/suspicious/noConfusingVoidType: a setup that undoes nothing has no return statement.
   setup?(timeline: TimelineInstance<TItem, PluginCommands<TCommands, TUses>>): void | (() => void);
 }
 
-/** A Plugin with any Commands: what a list of Plugins holds. */
+/**
+ * A Plugin with any Commands: what a list of Plugins holds. A list or a parameter typed with it takes every Plugin, but
+ * the Commands of a Plugin typed as `AnyPlugin` are not known, so `timeline.commands` does not have them.
+ */
 // biome-ignore lint/suspicious/noExplicitAny: a Plugin's Commands reach its code in both directions, so no other type takes every Plugin.
 export type AnyPlugin<TItem extends AnyItem = AnyItem> = Plugin<TItem, any, any>;
 
@@ -81,15 +94,17 @@ type Typed<TPlugins extends readonly unknown[]> = {
 type BroughtBy<TPlugin> = TPlugin extends Plugin<infer _TItem, infer TCommands, infer _TUses> ? TCommands : never;
 
 /**
- * The Commands that a list of Plugins brings: the type of `timeline.commands` of a Timeline with that list. A Plugin
- * typed as `AnyPlugin` adds none, as its Commands are not known: run them with their interface named. For a component
- * that gets the Timeline from a context: `useTimeline<CommandsOf<typeof plugins>>()`.
+ * The Commands that a list of Plugins brings: the type of `timeline.commands` of a Timeline with that list. Name it
+ * once for the app, `type AppCommands = CommandsOf<typeof plugins>`, and use it where the Timeline comes without its
+ * list, such as in a component that gets it from a context: `useTimeline<AppCommands>()`. A Plugin typed as
+ * `AnyPlugin` adds none, as its Commands are not known: run them with their interface named.
  */
 export type CommandsOf<TPlugins extends readonly unknown[]> = UnionToIntersection<BroughtBy<Typed<TPlugins>>> & {};
 
 /**
  * The Commands that the Bindings of the options may name: those of the list, or any, when an `AnyPlugin` is in it,
- * whose Commands are not known.
+ * whose Commands are not known. A function that wraps `createTimeline` types the options it passes on with it, as
+ * `createTimeline` does: `TimelineOptions<TItem, BindableCommands<TPlugins>>`.
  */
 export type BindableCommands<TPlugins extends readonly unknown[]> = true extends {
   [TIndex in keyof TPlugins]: IsAnyPlugin<TPlugins[TIndex]>;
@@ -132,7 +147,8 @@ type ClashingUses<TPlugin, TAll> =
 /**
  * Nothing for a list of Plugins that agree on their Commands, and else a type that names the Command they disagree on,
  * so a list in which two Plugins bring one Command with other arguments, or a Plugin uses a Command with other
- * arguments than the one that brings it, does not compile.
+ * arguments than the one that brings it, does not compile. A function that wraps `createTimeline` adds it to the type
+ * of its options, `options: { plugins?: TPlugins } & CheckPlugins<TPlugins>`, so the check holds for its callers too.
  */
 export type CheckPlugins<TPlugins extends readonly unknown[]> = CheckTyped<Typed<TPlugins>, CommandsOf<TPlugins>>;
 
@@ -145,21 +161,37 @@ type CheckTyped<TPlugin, TAll> = [ClashingBrought<TPlugin>] extends [never]
       }
   : { plugins: `Error: two Plugins bring the Command "${ClashingBrought<TPlugin> & string}" with other arguments.` };
 
-/** Everything that the Plugins and the options of a Timeline configure, merged. */
+/**
+ * Everything that the Plugins and the options of a Timeline configure, merged: what `timeline.state.config` holds.
+ * Read it to see what is in effect, such as the Bindings for a list of the keys, or the snap sources for a drag of the
+ * app that snaps as the editing Plugin does.
+ */
 export interface TimelineConfig<TItem extends AnyItem = AnyItem> {
+  /** The Plugins, in order, each once. */
   plugins: readonly AnyPlugin<TItem>[];
+  /** The Commands of every Plugin, by name. */
   commands: Readonly<Record<string, CommandDef<unknown, TItem, AnyCommands>>>;
+  /** The Bindings of the Plugins, or of the `bindings` option. */
   bindings: readonly Binding[];
   /** In list order: the View asks them from the last. */
   pointerHandlers: readonly PointerHandler<TItem, AnyCommands>[];
+  /** The Constraints of the Plugins merged by key, or of the `constraints` option. */
   constraints: readonly Constraint<TItem>[];
+  /** The snap sources of the Plugins merged by key, or of the `snapSources` option. */
   snapSources: readonly SnapSource<TItem>[];
+  /** The Item types of the Plugins and of the `itemTypes` option, merged by name. */
   itemTypes: Readonly<Record<string, ItemTypeDef<TItem>>>;
+  /** The defaults for every Item: those of the Plugins, with the `itemOptions` option on top. */
   itemOptions: PartialItemOptions;
+  /** The `beforeCommit` hooks of the Plugins, in list order. */
   hooks: readonly BeforeCommitHook<TItem>[];
 }
 
-/** A list that replaces what the Plugins give, or a function that gets it and returns the list to use. */
+/**
+ * A list of the options of a Timeline, such as `bindings`: a list that replaces what the Plugins give, or a function
+ * that gets it and returns the list to use, such as `defaults => [...defaults, myBinding]`. Without it, what the
+ * Plugins give.
+ */
 export type ListOption<T> = readonly T[] | ((defaults: readonly T[]) => readonly T[]) | undefined;
 
 const fromOption = <T>(given: ListOption<T>, defaults: readonly T[]): readonly T[] =>

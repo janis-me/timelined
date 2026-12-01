@@ -5,9 +5,11 @@ import type { Snap } from './snapping';
 import type { TimelineInstance } from './timeline';
 import type { View } from './view';
 
-/** Where a pointer went down for a drag, with what it hit. `x` is in px from the left edge of the Viewport. */
+/** Where a pointer went down for a drag, with what it hit. */
 export interface PointerDown {
+  /** What the pointer went down on. */
   target: Target;
+  /** In px from the left edge of the Viewport. */
   x: number;
   /** The time at `x`. */
   time: number;
@@ -17,9 +19,11 @@ export interface PointerDown {
 
 /** Where the pointer of a drag is now. */
 export interface PointerMove {
+  /** In px from the left edge of the Viewport. */
   x: number;
   /** The time at `x`, which changes also without a move when the View pans or zooms. */
   time: number;
+  /** The index of the Track under the pointer, or `null` when it is over none. */
   trackIndex: number | null;
   /** Whether the Command key on Apple devices, or Ctrl elsewhere, is held. */
   mod: boolean;
@@ -27,10 +31,15 @@ export interface PointerMove {
 
 /** A click, with what it hit. */
 export interface PointerClick {
+  /** What the pointer clicked. */
   target: Target;
+  /** In px from the left edge of the Viewport. */
   x: number;
+  /** The time at `x`. */
   time: number;
+  /** Whether Shift is held. */
   shift: boolean;
+  /** Whether the Command key on Apple devices, or Ctrl elsewhere, is held. */
   mod: boolean;
 }
 
@@ -51,14 +60,12 @@ export interface DragSession {
 /** What a handler gets besides the event. `TCommands` are the Commands that it may run through the Timeline. */
 export interface PointerContext<TItem extends AnyItem = AnyItem, TCommands extends object = NoCommands> {
   timeline: TimelineInstance<TItem, TCommands>;
+  /** The View that the pointer is in. */
   view: View;
   /**
-   * How a drag snaps in this View. `reach` is how far in time an edge snaps, or `null` when a move with this state of
-   * the Mod key does not snap: the View option `snap`, which Mod turns around while it is held. `show` sets
-   * `view.state.snap`, which the snap guide follows, while the Timeline has a Preview.
-   *
-   * Temporary: it is here because the snap options and the snap guide still belong to the View. It goes when snapping
-   * leaves the View and the guide becomes state of a Plugin (`feat/plugin-element-state`), so do not build on it.
+   * How a drag snaps in this View, from the snap options of the View. `reach` is how far in time an edge snaps, or
+   * `null` when a move with this state of the Mod key does not snap: the View option `snap`, which Mod turns around
+   * while it is held. `show` sets `view.state.snap`, which the snap guide follows, while the Timeline has a Preview.
    */
   snap: { reach(mod: boolean): number | null; show(snap: Snap | null): void };
 }

@@ -14,7 +14,8 @@ export interface FocusCommands {
    * Moves the Focus to a neighbour of the Item that has it: the Item before or after it in time on its Track,
    * or the Item at the same time, or else the closest one, in the next Track above or below that has Items.
    * Without a Focus it goes to the first Item. The Item is selected, unless `select` is false. With `extend`, the
-   * range from the anchor to it is selected, as `selectRange` does. Both select with the selection Plugin only.
+   * range from the anchor to it is selected, as `selectRange` does, whatever `select` says. Each selects only when a
+   * Plugin brings its Command, `select` or `selectRange`, as the selection Plugin does.
    */
   focusNext: { direction: FocusDirection; select?: boolean; extend?: boolean };
 }
@@ -53,8 +54,8 @@ export function focusPlugin(): Plugin<AnyItem, FocusCommands, FocusUses> {
           }
           batch(() => {
             timeline.setFocus(next.id);
-            // The Selection changes only with the selection Plugin, which has these Commands. With the View of the
-            // key, which a Command of the app may need.
+            // Through the Commands, so a Plugin of the app that replaces the selection Plugin decides. They get the View
+            // of the key, which such a Command may need.
             if (extend && 'selectRange' in timeline.commands) {
               timeline.run({ command: 'selectRange', args: { to: next.id } }, view);
             } else if (select && !extend && 'select' in timeline.commands) {

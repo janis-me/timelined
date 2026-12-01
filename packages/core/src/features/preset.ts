@@ -11,11 +11,17 @@ import { snappingPlugin } from './snapping';
  * such as `selectionPlugin({ range })` or a Plugin of the app. Without it, the Plugin of the library.
  */
 export interface EditorPresetOptions {
+  /** In place of `selectionPlugin()`. */
   selection?: false | AnyPlugin | undefined;
+  /** In place of `focusPlugin()`. */
   focus?: false | AnyPlugin | undefined;
+  /** In place of `editingPlugin()`. */
   editing?: false | AnyPlugin | undefined;
+  /** In place of `grabPlugin()`. */
   grab?: false | AnyPlugin | undefined;
+  /** In place of `playbackPlugin()`. */
   playback?: false | AnyPlugin | undefined;
+  /** In place of `snappingPlugin()`. */
   snapping?: false | AnyPlugin | undefined;
 }
 
