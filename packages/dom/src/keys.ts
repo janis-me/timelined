@@ -1,13 +1,14 @@
 import type { View } from '@timelined/core';
-import { type Cleanup, listen } from './cleanup';
+import { combine, listen } from './cleanup';
 import { isApple } from './platform';
 import { CONTROLS, type Registry } from './registry';
 
 // Which Timeline gets a key is a question about all the Timelines of a page, so this state is shared by them.
 /** The roots that listen, in the order they registered, with their key target: `null` for none. */
 const activeRoots = new Map<HTMLElement, () => HTMLElement | Document | null>();
-/** The root that last got a press or the focus of the browser, and the same while nothing outside it got one since. */
+/** The root that last got a press or the focus of the browser. */
 let lastUsedRoot: HTMLElement | null = null;
+/** The same root while nothing outside it got a press or the focus since. */
 let rootInUse: HTMLElement | null = null;
 
 function forgetRoot(root: HTMLElement): void {
@@ -43,9 +44,11 @@ function ownsKey(root: HTMLElement, node: EventTarget | null, hasKeyTarget: bool
   return (lastUsedRoot && eligible.includes(lastUsedRoot) ? lastUsedRoot : eligible[0]) === root;
 }
 
+/** The keyboard listener of one Timeline. */
 export interface KeyListener {
   /** Listens on the key target from now on, or on the page for `null`. */
   setTarget(target: HTMLElement | Document | null): void;
+  /** Stops listening, and forgets the root for the choice of the Timeline that gets a key. */
   stop(): void;
 }
 
@@ -116,10 +119,10 @@ export function listenForKeys(
     }
   };
   // In the capture phase, so that a listener that stops the event does not hide the press.
-  const stopUse: Cleanup[] = [
+  const stopUse = combine([
     listen(page, 'pointerdown', onUse, { capture: true }),
     listen(page, 'focusin', onUse, { capture: true }),
-  ];
+  ]);
 
   return {
     setTarget(next) {
@@ -129,9 +132,7 @@ export function listenForKeys(
     },
     stop() {
       stopKeys();
-      for (const stop of stopUse) {
-        stop();
-      }
+      stopUse();
       forgetRoot(root);
     },
   };

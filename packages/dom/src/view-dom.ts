@@ -1,17 +1,21 @@
 import type { View } from '@timelined/core';
 import { writeAnnouncements } from './announcer';
-import { type Cleanup, register } from './cleanup';
+import { type Cleanup, combine, register } from './cleanup';
 import { createFocusFollower } from './focus';
 import { createInputFrame } from './frame';
 import { type KeyListener, listenForKeys } from './keys';
 import { type LaneWatcher, watchLanes } from './lanes';
 import { endKeyModeOnLeave } from './leave';
 import { listenForPointer } from './pointer';
-import { createRegistry } from './registry';
+import { createRegistry, firstItem } from './registry';
 import { listenForWheel } from './wheel';
 import { createWriter } from './writer';
 
-/** The registration functions of one View. The adapter creates the elements, this object reads and writes them. */
+/**
+ * The registration functions of one View. The adapter creates the elements, this object reads and writes them. Each
+ * function returns the cleanup that removes its registration. A later registration of the same element, or of the same
+ * id for an Item, replaces it, as any later `root` and `keys` do, and the cleanup of the replaced one then does nothing.
+ */
 export interface ViewDom {
   /** Receives input and starts everything. Until it registers, nothing listens and nothing is written. */
   root(element: HTMLElement): Cleanup;
@@ -21,6 +25,11 @@ export interface ViewDom {
    * `undefined` is the lane of a Timeline without Tracks.
    */
   trackLane(trackId: string | undefined, element: HTMLElement): Cleanup;
+  /**
+   * The element of an Item, inside the content element of its lane. It gets the place of the Item as `transform`, the
+   * width of a Span as `width`, and its state as `data-selected`, `aria-selected` (when the Item is selectable),
+   * `data-focused`, `data-dragging`, `data-removed`, `data-overlap` and `tabindex`. A press on it can start a drag.
+   */
   item(id: string, element: HTMLElement): Cleanup;
   /**
    * The time scale. A click on it moves the Clock to the time under the pointer, and so does a drag with the main
@@ -67,6 +76,10 @@ export interface ViewDom {
   keys(target: HTMLElement | Document): Cleanup;
 }
 
+/**
+ * Connects a View to the elements that an adapter registers. Until a root registers, nothing listens and nothing is
+ * written.
+ */
 export function createViewDom(view: View): ViewDom {
   const registry = createRegistry();
   const writer = createWriter(view, registry);
@@ -74,7 +87,7 @@ export function createViewDom(view: View): ViewDom {
   let lanes: LaneWatcher | null = null;
   let keys: KeyListener | null = null;
   let keyTarget: { target: HTMLElement | Document } | null = null;
-  let activeRoot: { element: HTMLElement; stop: Cleanup } | null = null;
+  let activeRoot: { stop: Cleanup } | null = null;
 
   function start(root: HTMLElement): Cleanup {
     const frame = createInputFrame(view);
@@ -82,7 +95,7 @@ export function createViewDom(view: View): ViewDom {
     lanes = watcher;
     const keyListener = listenForKeys(root, view, registry, keyTarget?.target ?? null);
     keys = keyListener;
-    const cleanups = [
+    return combine([
       listenForPointer(root, view, registry, frame),
       listenForWheel(root, registry, frame),
       endKeyModeOnLeave(root, view),
@@ -99,18 +112,13 @@ export function createViewDom(view: View): ViewDom {
       writer.start(),
       // After the writer, so the element that gets the focus of the browser is a stop of the Tab key by then.
       focus.listen(root),
-    ];
-    return () => {
-      for (const cleanup of cleanups) {
-        cleanup();
-      }
-    };
+    ]);
   }
 
   return {
     root(element) {
       activeRoot?.stop();
-      const registration = { element, stop: start(element) };
+      const registration = { stop: start(element) };
       activeRoot = registration;
       return () => {
         // The cleanup of a replaced root does nothing: the replacement already stopped it.
@@ -140,9 +148,9 @@ export function createViewDom(view: View): ViewDom {
         registry.itemIds.delete(element);
         focus.removed(element);
         // Without a Focus the first Item is the stop of the Tab key, and that was perhaps this one.
-        const first = registry.items.entries().next().value;
+        const first = firstItem(registry);
         if (activeRoot && first && !view.timeline.state.focus.get()) {
-          writer.item(first[0], first[1].element);
+          writer.item(first.id, first.element);
         }
       });
       if (activeRoot) {

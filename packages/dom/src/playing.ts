@@ -5,12 +5,13 @@ import type { Cleanup } from './cleanup';
 export function writeWhilePlaying(timeline: TimelineInstance, write: () => void): Cleanup {
   let frame: number | null = null;
   const follow = (): void => {
-    if (timeline.state.playing.get() && frame === null) {
+    const playing = timeline.state.playing.get();
+    if (playing && frame === null) {
       frame = requestAnimationFrame(function step() {
         write();
         frame = requestAnimationFrame(step);
       });
-    } else if (!timeline.state.playing.get() && frame !== null) {
+    } else if (!playing && frame !== null) {
       cancelAnimationFrame(frame);
       frame = null;
     }
