@@ -1,6 +1,7 @@
 /*
- * Structure only: positioning and clipping. No colors, borders or fonts. No margin, padding or border either: the reset
- * of an app, such as the Preflight of Tailwind, sets them on every element, and would win over this layer.
+ * Structure and cursors only: positioning, clipping, and the cursor of what a press does. No colors, borders or fonts.
+ * No margin, padding or border either: the reset of an app, such as the Preflight of Tailwind, sets them on every
+ * element, and would win over this layer.
  */
 @layer timelined {
   /*
@@ -109,7 +110,6 @@
     width: var(--tl-handle-size, 8px);
     /* On a narrow Item the two handles share it, instead of covering each other and the Items next to it. */
     max-width: 50%;
-    cursor: ew-resize;
   }
 
   [data-timelined="resize-handle"][data-edge="start"] {
@@ -118,6 +118,40 @@
 
   [data-timelined="resize-handle"][data-edge="end"] {
     right: 0;
+  }
+
+  /*
+   * The cursor says what a press does, from what the DOM package writes: a Plugin brings the Command and the options of
+   * the Item allow it. A drag captures the pointer on the root, which then says what the drag does (`data-drag`).
+   */
+  [data-timelined="item"][data-selectable] {
+    cursor: pointer;
+  }
+
+  [data-timelined="item"][data-movable] {
+    cursor: grab;
+  }
+
+  /* `:where`, so that the cursor of a drag below wins over a handle that the pointer passes. */
+  :where([data-timelined="item"]:is([data-resizable="both"], [data-resizable="start"]))
+    [data-timelined="resize-handle"][data-edge="start"],
+  :where([data-timelined="item"]:is([data-resizable="both"], [data-resizable="end"]))
+    [data-timelined="resize-handle"][data-edge="end"] {
+    cursor: ew-resize;
+  }
+
+  [data-timelined="ruler"][data-seekable] {
+    cursor: pointer;
+  }
+
+  [data-timelined="root"]:is([data-drag="move"], [data-drag="pan"]),
+  [data-timelined="root"]:is([data-drag="move"], [data-drag="pan"]) * {
+    cursor: grabbing;
+  }
+
+  [data-timelined="root"]:is([data-drag="resize"], [data-drag="seek"]),
+  [data-timelined="root"]:is([data-drag="resize"], [data-drag="seek"]) * {
+    cursor: ew-resize;
   }
 
   /* The live region: no room on the page, and still read by screen readers, unlike with display: none. */

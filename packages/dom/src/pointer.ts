@@ -1,4 +1,4 @@
-import type { View } from '@timelined/core';
+import type { Target, View } from '@timelined/core';
 import { type Cleanup, combine, listen } from './cleanup';
 import type { InputFrame } from './frame';
 import { isApple } from './platform';
@@ -11,6 +11,13 @@ const MAIN_BUTTON_DOWN = 1;
 const MIDDLE_BUTTON_DOWN = 4;
 /** A press on an Item becomes a drag once the pointer is this far from where it went down. */
 const DRAG_START_PX = 4;
+
+/** What a drag that starts on each kind of Target does, as `data-drag` of the root says. No drag starts on empty space. */
+const DRAG_OF: Partial<Record<Target['kind'], 'move' | 'resize' | 'seek'>> = {
+  item: 'move',
+  itemEdge: 'resize',
+  ruler: 'seek',
+};
 
 /** A pan with the middle button. */
 interface Pan {
@@ -72,6 +79,11 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
     if (drag.started) {
       // On the root and not on the element under the pointer, which may leave the page during the drag.
       root.setPointerCapture(drag.pointerId);
+      // The captured pointer shows the cursor of the root, so the root says what the drag does.
+      const kind = DRAG_OF[drag.hit.target.kind];
+      if (kind) {
+        root.setAttribute('data-drag', kind);
+      }
     }
     return drag.started;
   };
@@ -97,6 +109,7 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
     }
     const ended = active;
     active = null;
+    root.removeAttribute('data-drag');
     if (!ended || (ended.kind === 'drag' && !ended.started)) {
       return;
     }
@@ -162,6 +175,7 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
         active = { kind: 'pan', pointerId, buttonDown: MIDDLE_BUTTON_DOWN, x: event.clientX };
         // On the root, so the moves arrive when the pointer leaves it.
         root.setPointerCapture(pointerId);
+        root.setAttribute('data-drag', 'pan');
       } else if (event.button === MAIN_BUTTON && (onItem || registry.rulers.get(hit.area)?.seekOnDrag)) {
         const drag: Drag = {
           kind: 'drag',

@@ -5,7 +5,7 @@ import { firstItem, type Registry } from './registry';
 
 const EMPTY_PREVIEW: Pick<Preview, 'items' | 'removed'> = { items: new Map(), removed: new Set() };
 
-function setAttribute(element: HTMLElement, name: string, value: string | null): void {
+function setAttribute(element: Element, name: string, value: string | null): void {
   if (element.getAttribute(name) === value) {
     return;
   }
@@ -60,6 +60,8 @@ export interface Writer {
   playheads(): void;
   /** Writes every registered snap guide now. */
   snapGuides(): void;
+  /** Writes every registered Ruler now. */
+  rulers(): void;
   /** Writes every registered element now, and again when what it shows changes. */
   start(): Cleanup;
 }
@@ -70,6 +72,22 @@ export function createWriter(view: View, registry: Registry): Writer {
   // The ids of the Selection as a set, made once for each Selection.
   let selectedSet: { from: readonly string[]; ids: ReadonlySet<string> } | null = null;
 
+  /**
+   * What a press can do to an Item, for the cursor: a Command of a Plugin that its options allow. Every edit is made to
+   * the Selection, so nothing while it is not selectable. Returns whether the options let it be selected.
+   */
+  function writeAbilities(id: string, element: HTMLElement): boolean {
+    const item = timeline.getItem(id);
+    const options = item ? timeline.getItemOptions(id) : undefined;
+    const selectable = options?.selectable === true;
+    const { commands } = timeline;
+    setAttribute(element, 'data-selectable', selectable && 'select' in commands ? '' : null);
+    setAttribute(element, 'data-movable', selectable && options.movable && 'move' in commands ? '' : null);
+    const resizable = selectable && item?.duration !== undefined && 'resize' in commands ? options.resizable : 'none';
+    setAttribute(element, 'data-resizable', resizable === 'none' ? null : resizable);
+    return selectable;
+  }
+
   function writeState(id: string, element: HTMLElement): void {
     const { ids } = timeline.state.selection.get();
     if (selectedSet?.from !== ids) {
@@ -78,7 +96,7 @@ export function createWriter(view: View, registry: Registry): Writer {
     const selected = selectedSet.ids.has(id);
     setAttribute(element, 'data-selected', selected ? '' : null);
     // Without aria-selected, a cell of a grid cannot be selected.
-    const selectable = timeline.getItem(id) !== undefined && timeline.getItemOptions(id).selectable;
+    const selectable = writeAbilities(id, element);
     setAttribute(element, 'aria-selected', selectable ? String(selected) : null);
     const focusedId = timeline.state.focus.get()?.id;
     setAttribute(element, 'data-focused', focusedId === id ? '' : null);
@@ -217,6 +235,13 @@ export function createWriter(view: View, registry: Registry): Writer {
       }
     }
   };
+  // A Ruler that a press can seek on, for the cursor.
+  const writeRulers = (): void => {
+    const seekable = 'seek' in timeline.commands;
+    for (const element of registry.rulers.keys()) {
+      setAttribute(element, 'data-seekable', seekable ? '' : null);
+    }
+  };
   const writeOffsets = (): void => {
     for (const element of registry.contents.keys()) {
       writeOffset(element);
@@ -233,6 +258,7 @@ export function createWriter(view: View, registry: Registry): Writer {
     content: writeOffset,
     playheads: writePlayheads,
     snapGuides: writeSnapGuides,
+    rulers: writeRulers,
     start() {
       const subscriptions = [
         // Each write goes to the elements whose state changed, not to every registered element.
@@ -258,6 +284,8 @@ export function createWriter(view: View, registry: Registry): Writer {
         }),
         // The Item options, such as `selectable`, can change with an option or a Plugin.
         timeline.state.config.subscribe(() => forItems(writeState)),
+        // Whether a Ruler seeks depends on the Plugins too.
+        timeline.state.config.subscribe(writeRulers),
         withPrevious(timeline.state.preview, (next, previous) => {
           const { items: nextItems, removed: nextRemoved } = next ?? EMPTY_PREVIEW;
           const { items: previousItems, removed: previousRemoved } = previous ?? EMPTY_PREVIEW;
@@ -288,6 +316,7 @@ export function createWriter(view: View, registry: Registry): Writer {
       writeOffsets();
       writePlayheads();
       writeSnapGuides();
+      writeRulers();
       return combine(subscriptions);
     },
   };
