@@ -1,14 +1,19 @@
 import { checkAboveZero, checkAtMost, checkFinite, checkInteger, checkLimit, checkNotNegative } from './check';
 import { TimelinedError } from './errors';
-import type { AnyItem, GestureChange, SplitChange, VisibleTrack } from './records';
+import { type AnyItem, endOf, type GestureChange, type SplitChange, type VisibleTrack } from './records';
 import type { TimelineInstance } from './timeline';
 
-/** A change for a group of Items, before it is made: the Items and what would happen to all of them. */
-export type Proposal<TItem extends AnyItem = AnyItem> = (GestureChange | SplitChange) & {
+/** A change of one kind for a group of Items: a `Proposal` whose kind is known. */
+export type ProposalOf<TChange extends GestureChange | SplitChange, TItem extends AnyItem = AnyItem> = TChange & {
   readonly items: readonly TItem[];
 };
 
+/** A change for a group of Items, before it is made: the Items and what would happen to all of them. */
+export type Proposal<TItem extends AnyItem = AnyItem> = ProposalOf<GestureChange | SplitChange, TItem>;
+
+/** What a Constraint gets besides the Proposal. New fields may be added to the context. */
 export interface ConstraintContext<TItem extends AnyItem = AnyItem> {
+  /** The Timeline of the Items, to read other Items, the Tracks or the options of an Item. */
   timeline: TimelineInstance<TItem>;
 }
 
@@ -20,6 +25,7 @@ export interface ConstraintContext<TItem extends AnyItem = AnyItem> {
 export interface Constraint<TItem extends AnyItem = AnyItem> {
   /** Names the rule, so a list can replace one of the defaults. */
   key: string;
+  /** Returns the change to make, which must be of the kind of the Proposal, or `null`. Its Items are ignored. */
   apply(proposal: Proposal<TItem>, context: ConstraintContext<TItem>): GestureChange | SplitChange | null;
 }
 
@@ -47,6 +53,15 @@ export function limitedTrackDelta(
   return group.length === 0 ? 0 : Math.max(-lowest, Math.min(visibleTracks.length - 1 - highest, trackDelta));
 }
 
+/** The Track delta that keeps a group of Items on Tracks, counting only the Items whose options let them change Track. */
+export function groupTrackDelta(timeline: TimelineInstance, items: readonly AnyItem[], trackDelta: number): number {
+  return limitedTrackDelta(
+    timeline.state.visibleTracks.get(),
+    items.filter(item => timeline.getItemOptions(item.id).trackChangeable),
+    trackDelta,
+  );
+}
+
 /**
  * A move stops at the first and the last Track and never makes one. When one of the Items is on a Track that is not
  * visible, the Items stay on their Tracks. Items whose options keep them on their Track do not count.
@@ -56,14 +71,7 @@ export function tracksConstraint(): Constraint {
     key: 'tracks',
     apply: (proposal, { timeline }) =>
       proposal.kind === 'move'
-        ? {
-            ...proposal,
-            trackDelta: limitedTrackDelta(
-              timeline.state.visibleTracks.get(),
-              proposal.items.filter(item => timeline.getItemOptions(item.id).trackChangeable),
-              proposal.trackDelta,
-            ),
-          }
+        ? { ...proposal, trackDelta: groupTrackDelta(timeline, proposal.items, proposal.trackDelta) }
         : proposal,
   };
 }
@@ -150,7 +158,7 @@ export function boundsConstraint({
       let first = Number.POSITIVE_INFINITY;
       let last = Number.NEGATIVE_INFINITY;
       for (const item of proposal.items) {
-        const itemEnd = item.start + (item.duration ?? 0);
+        const itemEnd = endOf(item);
         first = Math.min(first, movesStart ? item.start : itemEnd);
         last = Math.max(last, movesEnd ? itemEnd : item.start);
       }
@@ -162,12 +170,16 @@ export function boundsConstraint({
   };
 }
 
+/**
+ * The Constraints of the editing Plugin, in this order: `tracksConstraint()`, `durationConstraint()` and
+ * `boundsConstraint()`, each without options. A Constraint with the key of one of them replaces it in place.
+ */
 export const defaultConstraints: readonly Constraint[] = [tracksConstraint(), durationConstraint(), boundsConstraint()];
 
 /** The change after every Constraint, or `null` when one of them rejected it. */
 export function constrained<TItem extends AnyItem, TChange extends GestureChange | SplitChange>(
   constraints: readonly Constraint<TItem>[],
-  proposal: TChange & { readonly items: readonly TItem[] },
+  proposal: ProposalOf<TChange, TItem>,
   context: ConstraintContext<TItem>,
 ): TChange | null {
   const { items } = proposal;

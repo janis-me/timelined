@@ -50,10 +50,12 @@ function closestIn(registrations: Map<Element, object>, root: HTMLElement, node:
   return null;
 }
 
+/** The lane that a node is in, or `null` outside every lane. */
 export function laneOf(registry: Registry, root: HTMLElement, node: EventTarget | null): Element | null {
   return closestIn(registry.lanes, root, node);
 }
 
+/** What a pointer hit, as the View takes it. */
 export interface Hit {
   target: Target;
   /** The element that the px of a pointer are counted from: its left edge is the left edge of the Viewport. */
@@ -96,7 +98,13 @@ export function trackIndexAt(registry: Registry, view: View, clientY: number): n
   return null;
 }
 
-/** The px of a pointer from the left edge of the area of a hit. */
-export function xOf(hit: Hit, event: MouseEvent): number {
-  return event.clientX - hit.area.getBoundingClientRect().left;
+/** The px of a pointer from the left edge of an element, such as the area of a hit. */
+export function xOf(element: Element, event: MouseEvent): number {
+  return event.clientX - element.getBoundingClientRect().left;
+}
+
+/** The Item that registered first and is still registered. Without a Focus its element is the stop of the Tab key. */
+export function firstItem(registry: Registry): { id: string; element: HTMLElement } | undefined {
+  const first = registry.items.entries().next();
+  return first.done ? undefined : { id: first.value[0], element: first.value[1].element };
 }

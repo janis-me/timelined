@@ -1,10 +1,10 @@
 import type { TimelineInstance } from '@timelined/core';
-import type { Cleanup } from './cleanup';
+import { type Cleanup, combine } from './cleanup';
 import { writeWhilePlaying } from './playing';
 
 /**
  * Keeps the text of an element at the current time, in the format of the TimeModel.
- * While the Clock is playing the text is written in every frame.
+ * While the Clock is playing the text is written in every frame. Returns the cleanup that stops it.
  */
 export function followTime(timeline: TimelineInstance, element: HTMLElement): Cleanup {
   const write = (): void => {
@@ -14,11 +14,7 @@ export function followTime(timeline: TimelineInstance, element: HTMLElement): Cl
       element.textContent = text;
     }
   };
-  const cleanups = [timeline.state.time.subscribe(write), writeWhilePlaying(timeline, write)];
+  const cleanup = combine([timeline.state.time.subscribe(write), writeWhilePlaying(timeline, write)]);
   write();
-  return () => {
-    for (const cleanup of cleanups) {
-      cleanup();
-    }
-  };
+  return cleanup;
 }

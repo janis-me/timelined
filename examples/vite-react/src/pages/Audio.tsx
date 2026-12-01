@@ -7,6 +7,7 @@ import {
   type ItemPatch,
   type Plugin,
   Timeline,
+  type TimelineInstance,
   useCreateTimeline,
   usePlaying,
   usePreviewItem,
@@ -166,11 +167,11 @@ const keepSoundInPlace: Plugin<Region> = {
 
 const plugins = [...editorPreset(), keepSoundInPlace];
 
-/** The Commands of the Timeline of the page, for the components below its Provider. */
-type AudioCommands = CommandsOf<typeof plugins>;
+/** The Timeline of the page, with the Commands of its Plugins, for the components below its Provider. */
+type AudioTimeline = TimelineInstance<AnyItem, CommandsOf<typeof plugins>>;
 
 function Transport(): ReactNode {
-  const timeline = useTimeline<AudioCommands>();
+  const timeline = useTimeline<AudioTimeline>();
   const playing = usePlaying();
   const { ids } = useSelection();
   return (

@@ -1,4 +1,5 @@
 import { defaultMessages, type Messages } from './announcements';
+import { diffOf, writeDiff } from './apply-diff';
 import type { Binding, KeyMode } from './bindings';
 import { checkAtMost, checkFinite, checkItem } from './check';
 import { type Clock, createClock, followClock } from './clock';
@@ -15,26 +16,29 @@ import {
   type PartialItemOptions,
   resolveItemOptions,
 } from './item-options';
-import { byOrder, checkTrackOrder, type OrderKey, orderAfter, orderBetween } from './order';
+import { checkTrackOrder } from './order';
 import {
   type AnyPlugin,
   type BindableCommands,
   type CheckPlugins,
   type CommandsOf,
   configKeys,
+  type ListOption,
   pluginList,
   resolveConfig,
   type TimelineConfig,
 } from './plugins';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
-import type { AnyItem, AnyTrack, Focus, Selection, VisibleTrack } from './records';
+import { type AnyItem, type AnyTrack, endOf, type Focus, type Selection, touches, type VisibleTrack } from './records';
 import type { SnapSource } from './snapping';
 import { milliseconds, type TimeModel } from './time-model';
+import { toVisibleTracks, withOrder } from './tracks';
 import {
   createDraft,
   type Draft,
   type DraftContext,
+  isEmptyDiff,
   type RecordsDiff,
   type Transaction,
   type TransactionMeta,
@@ -44,6 +48,9 @@ import {
 import type { View } from './view';
 
 /**
+ * The options of `createTimeline` and `setOptions`. `TCommands` are the Commands that the `bindings` may name. It is
+ * `AnyCommands` by default, so any Binding is allowed, while the Commands of a `TimelineInstance` are none by default.
+ *
  * Items and Tracks are controlled when `items` or `tracks` is given: a Transaction then changes nothing itself.
  * It is reported to the change callback, and the owner passes the next value back with `setOptions`.
  * With only a default value, a Transaction changes the value and the change callback is still called.
@@ -54,41 +61,43 @@ import type { View } from './view';
  *
  * `undefined` means the same as a missing option.
  */
-/** `TCommands` are the Commands that the `bindings` may name. */
 export interface TimelineOptions<TItem extends AnyItem = AnyItem, TCommands extends object = AnyCommands> {
-  /** An Item that did not change should stay the same object from one array to the next: only the others are looked at again. */
+  /**
+   * The Items, controlled. An Item that did not change should stay the same object from one array to the next: only the
+   * others are looked at again.
+   */
   items?: readonly TItem[] | undefined;
+  /** The Items to start with when they are not controlled. Read once, when the Timeline is created. */
   defaultItems?: readonly TItem[] | undefined;
+  /** Called with every Item after a Transaction that changed Items, controlled or not. */
   onItemsChange?(items: TItem[], transaction: Transaction<TItem>): void;
+  /** The Tracks, controlled. */
   tracks?: readonly AnyTrack[] | undefined;
+  /**
+   * The Tracks to start with when they are not controlled. Read once, when the Timeline is created. A Track without an
+   * order key gets one that keeps its place among its siblings.
+   */
   defaultTracks?: readonly AnyTrack[] | undefined;
+  /** Called with every Track after a Transaction that changed Tracks, controlled or not. */
   onTracksChange?(tracks: AnyTrack[], transaction: Transaction<TItem>): void;
+  /** The Selection to start with. Read once, when the Timeline is created. */
   defaultSelection?: Selection | undefined;
   /**
    * The keys and their Commands. A list replaces the Bindings of the Plugins. A function gets them and returns the list
    * to use, which is the way to add to them. When two Bindings have the same key, the later one runs.
    */
-  bindings?:
-    | readonly Binding<TCommands>[]
-    | ((defaults: readonly Binding<TCommands>[]) => readonly Binding<TCommands>[])
-    | undefined;
+  bindings?: ListOption<Binding<TCommands>>;
   /**
    * The rules for every move of a group of Items. A list replaces the Constraints of the Plugins. A function gets them
    * and returns the list to use, which is the way to add to them or to replace one by its key. They run in order.
    */
-  constraints?:
-    | readonly Constraint<TItem>[]
-    | ((defaults: readonly Constraint<TItem>[]) => readonly Constraint<TItem>[])
-    | undefined;
+  constraints?: ListOption<Constraint<TItem>>;
   /**
    * What a drag snaps to. A list replaces the snap sources of the Plugins. A function gets them and returns the list to
    * use, which is the way to add to them or to remove one by its key. Whether a View snaps, and from how far, are options
    * of the View.
    */
-  snapSources?:
-    | readonly SnapSource<TItem>[]
-    | ((defaults: readonly SnapSource<TItem>[]) => readonly SnapSource<TItem>[])
-    | undefined;
+  snapSources?: ListOption<SnapSource<TItem>>;
   /** What may happen to every Item, unless its Track, its type or the Item itself says otherwise. */
   itemOptions?: PartialItemOptions | undefined;
   /** What the Items of each type share, by the name in `item.type`. An Item without a type has the type "default". */
@@ -146,6 +155,7 @@ export type BeforeCommitHook<TItem extends AnyItem = AnyItem> = (
   context: BeforeCommitContext<TItem>,
 ) => void;
 
+/** Hooks that still change records after this many rounds would never settle, so the Transaction throws. */
 const MAX_HOOK_ROUNDS = 100;
 
 /** A change to show before it commits: what `setPreview` takes. */
@@ -164,13 +174,11 @@ export interface PreviewRequest<TItem extends AnyItem = AnyItem> {
   readonly mode?: KeyMode | undefined;
 }
 
-/**
- * A change shown before it commits: the request it was made from, and what its commit would do. `items` has each
- * Item that it would change or add, as it would leave it, by id, and each Item of `ids`. `removed` has the ids of the
- * Items that it would remove.
- */
+/** A change shown before it commits: the request it was made from, and what its commit would do. */
 export interface Preview<TItem extends AnyItem = AnyItem> extends PreviewRequest<TItem> {
+  /** Each Item that the commit would change or add, as it would leave it, and each Item of `ids`, by id. */
   readonly items: ReadonlyMap<string, TItem>;
+  /** The ids of the Items that the commit would remove. */
   readonly removed: ReadonlySet<string>;
 }
 
@@ -188,8 +196,14 @@ class WriteFailed extends Error {}
  * Timeline without them, such as a View or a component below a context, names the Commands it runs: `run<Contract>`.
  */
 export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands extends object = NoCommands> {
+  /**
+   * The state of the Timeline. A listener runs outside the Command that runs, so its Transactions are not labeled as
+   * the Command's.
+   */
   readonly state: {
+    /** The Items by id. For controlled Items, the ones that the owner passed last. */
     readonly items: Readable<ReadonlyMap<string, TItem>>;
+    /** The Tracks by id. For controlled Tracks, the ones that the owner passed last. */
     readonly tracks: Readable<ReadonlyMap<string, AnyTrack>>;
     /** The Tracks in display order, without the Tracks below a collapsed one. */
     readonly visibleTracks: Readable<readonly VisibleTrack[]>;
@@ -204,6 +218,7 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
     readonly preview: Readable<Preview<TItem> | null>;
     /** The current time, updated ten times a second while playing. For text such as a timecode. `now()` is exact. */
     readonly time: Readable<number>;
+    /** Whether the Clock is playing. */
     readonly playing: Readable<boolean>;
     /**
      * What the Plugins and the options configure, merged. It changes with any of them. Typed with
@@ -230,14 +245,15 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
    * `timeline.run<RazorCommands>({ command: 'cut', args: {} })`.
    */
   run<TContract extends object = TCommands>(call: CommandCall<NoInfer<TContract>>, view?: View | null): boolean;
+  /** The unit of every time of the Timeline. */
   readonly timeModel: TimeModel;
   /** The Clock that the Timeline plays with, which the playback Commands move. */
   readonly clock: Clock;
   /**
-   * Replaces the Selection. The same ids keep the object, so nothing that reads it updates. An id that is not an Item yet stays: an app can select an Item it just added while
-   * the owner of controlled Items has not passed it back, and the next change of the Items drops ids that are still
-   * missing. Whether an Item may be selected is up to the Plugin that selects, as the selection Plugin leaves out the
-   * ones whose options say they are not `selectable`.
+   * Replaces the Selection. The same ids keep the object, so nothing that reads it updates. An id that is not an Item
+   * yet stays: an app can select an Item it just added while the owner of controlled Items has not passed it back, and
+   * the next change of the Items drops ids that are still missing. Whether an Item may be selected is up to the Plugin
+   * that selects, as the selection Plugin leaves out the ones whose options say they are not `selectable`.
    */
   setSelection(selection: Selection): void;
   /** Moves the Focus to an Item, or takes it away with `null`. Throws for an Item that does not exist. */
@@ -253,7 +269,9 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
    * Shows a change before it commits, in `state.preview`, or ends the one shown with `null`. Nothing changes until
    * `commitPreview`. The core runs `write` at once on a draft, with the `beforeCommit` hooks; an error of `write` throws
    * here and the Preview before stays. The Preview ends by itself when a Transaction or the owner of controlled Items
-   * removes one of its Items or changes its start, duration or Track. A change of another field shows in it. A Gesture keeps the `write` it passed last, and goes on only while the Preview has it.
+   * removes one of its Items or changes its start, duration or Track. A change of another field shows in it. The
+   * `write` identifies the request: a caller keeps the one it passed last, and the Preview is its own while
+   * `state.preview` has it.
    */
   setPreview(request: PreviewRequest<TItem> | null): void;
   /**
@@ -261,12 +279,13 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
    * Returns it, or `null` without a Preview or when it changes nothing.
    */
   commitPreview(meta?: TransactionMeta): Transaction<TItem> | null;
+  /** The Item with this id in `state.items`, or `undefined` when there is none. */
   getItem(id: string): TItem | undefined;
   /** What may happen to an Item, from all the levels of options. Throws for an Item that does not exist. */
   getItemOptions(id: string): ItemOptions;
   /** The Items of a Track that overlap a range of times, in time order. `undefined` asks for the Items without a Track. */
   queryRange(trackId: string | undefined, start: number, end: number): TItem[];
-  /** Sets the given options and keeps the others. An option set to `undefined` is no longer given. */
+  /** Sets the given options and keeps the others. An option set to `undefined` counts as not given. */
   setOptions(options: TimelineOptions<TItem>): void;
   /**
    * The only way to change Items and Tracks. Returns the committed Transaction, or `null` when nothing changed.
@@ -293,74 +312,6 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
   ): () => void;
 }
 
-/**
- * A record with the fields that an update changed, from `from` to `to`, written onto it: a field that `to` lacks is
- * removed. The other fields stay as they are now, so a change made in between is kept.
- */
-function patched<TRecord extends object>(current: TRecord, from: TRecord, to: TRecord): TRecord {
-  const next = new Map(Object.entries(current));
-  const before = new Map(Object.entries(from));
-  const after = new Map(Object.entries(to));
-  for (const key of new Set([...before.keys(), ...after.keys()])) {
-    if (before.has(key) !== after.has(key) || before.get(key) !== after.get(key)) {
-      if (after.has(key)) {
-        next.set(key, after.get(key));
-      } else {
-        next.delete(key);
-      }
-    }
-  }
-  // The cast: a copy of the record with some of its own fields set or removed, as the diff has them.
-  return Object.fromEntries(next) as TRecord;
-}
-
-/** Puts the added records, and writes each update onto its record as it is now. An update of a record that is gone is skipped. */
-function putChanges<TRecord extends object>(
-  diff: RecordsDiff<TRecord> | undefined,
-  get: (id: string) => TRecord | undefined,
-  put: (record: TRecord) => void,
-): void {
-  for (const record of Object.values(diff?.added ?? {})) {
-    put(record);
-  }
-  for (const [id, [from, to]] of Object.entries(diff?.updated ?? {})) {
-    const current = get(id);
-    if (current) {
-      put(patched(current, from, to));
-    }
-  }
-}
-
-function removeChanges(diff: RecordsDiff<unknown> | undefined, remove: (id: string) => void): void {
-  for (const id of Object.keys(diff?.removed ?? {})) {
-    remove(id);
-  }
-}
-
-/** What changed between two sets of records. A record is unchanged when it is the same object. */
-function diffOf<TRecord>(from: ReadonlyMap<string, TRecord>, to: ReadonlyMap<string, TRecord>): RecordsDiff<TRecord> {
-  // Without a prototype, so an id such as `__proto__` is a key like any other.
-  const diff: RecordsDiff<TRecord> = {
-    added: Object.create(null),
-    updated: Object.create(null),
-    removed: Object.create(null),
-  };
-  for (const [id, record] of to) {
-    const before = from.get(id);
-    if (before === undefined) {
-      diff.added[id] = record;
-    } else if (before !== record) {
-      diff.updated[id] = [before, record];
-    }
-  }
-  for (const [id, record] of from) {
-    if (!to.has(id)) {
-      diff.removed[id] = record;
-    }
-  }
-  return diff;
-}
-
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
 }
@@ -380,55 +331,6 @@ function movedAway(before: AnyItem | undefined, after: AnyItem | undefined): boo
     after.duration !== before.duration ||
     after.trackId !== before.trackId
   );
-}
-
-function toVisibleTracks(tracks: ReadonlyMap<string, AnyTrack>): VisibleTrack[] {
-  if (tracks.size === 0) {
-    return [{ trackId: undefined, level: 1 }];
-  }
-  const children = new Map<string | undefined, AnyTrack[]>();
-  for (const track of tracks.values()) {
-    const siblings = children.get(track.parentId) ?? [];
-    siblings.push(track);
-    children.set(track.parentId, siblings);
-  }
-  const visibleTracks: VisibleTrack[] = [];
-  const add = (parentId: string | undefined, level: number): void => {
-    for (const track of byOrder(children.get(parentId) ?? [])) {
-      visibleTracks.push({ trackId: track.id, level });
-      if (!track.collapsed) {
-        add(track.id, level + 1);
-      }
-    }
-  };
-  add(undefined, 1);
-  return visibleTracks;
-}
-
-/**
- * The Tracks, where each one without an order key gets one after the highest key of its siblings so far, and below the
- * key of the next sibling that has one. When that next key is not above, it gets one after every key of its siblings,
- * so no two siblings share a key.
- */
-function withOrder(tracks: readonly AnyTrack[]): AnyTrack[] {
-  const highest = new Map<string | undefined, OrderKey>();
-  return tracks.map((track, index) => {
-    const last = highest.get(track.parentId);
-    let order = track.order;
-    if (order === undefined) {
-      const next = tracks
-        .slice(index + 1)
-        .find(other => other.parentId === track.parentId && other.order !== undefined);
-      order =
-        next?.order !== undefined && (last === undefined || next.order > last)
-          ? orderBetween(last, next.order)
-          : orderAfter([last, ...tracks.filter(other => other.parentId === track.parentId).map(other => other.order)]);
-    }
-    if (last === undefined || order > last) {
-      highest.set(track.parentId, order);
-    }
-    return track.order === undefined ? { ...track, order } : track;
-  });
 }
 
 function byId<TRecord extends { id: string }>(records: readonly TRecord[]): ReadonlyMap<string, TRecord> {
@@ -472,6 +374,47 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   const visibleTracks = computed(() => toVisibleTracks(tracks.get()));
   const selection = atom<Selection>(options.defaultSelection ?? { kind: 'item', ids: [] });
   const focus = atom<Focus | null>(null);
+
+  // What the owner of controlled records was last told. A change that the owner did not take leaves the base of the
+  // Preview, which then shows the records as they are.
+  const reportedItems = createReported<ReadonlyMap<string, TItem>>(() => batch(refreshPreview));
+  const reportedTracks = createReported<ReadonlyMap<string, AnyTrack>>(() => batch(refreshPreview));
+
+  // Each call of `use`, so its remover removes its own entry, also when the same Plugin was added twice.
+  const addedEntries: { plugin: AnyPlugin<TItem> }[] = [];
+  // What the config is made from. `added` are the Plugins of `use`.
+  const configInputs = atom<{ options: TimelineOptions<TItem>; added: readonly AnyPlugin<TItem>[] }>({
+    options,
+    added: [],
+  });
+  // The last config, kept while its Plugins and its options are the same objects, as when a component passes a new
+  // list with the same Plugins in every render.
+  let lastConfig: { config: TimelineConfig<TItem>; options: TimelineOptions<TItem> } | null = null;
+  const config = computed(() => {
+    const { options: current, added } = configInputs.get();
+    const plugins = pluginList([...(current.plugins ?? []), ...added]);
+    const same =
+      lastConfig !== null &&
+      plugins.length === lastConfig.config.plugins.length &&
+      plugins.every((plugin, index) => plugin === lastConfig?.config.plugins[index]) &&
+      configKeys.every(key => key === 'plugins' || current[key] === lastConfig?.options[key]);
+    if (!(same && lastConfig)) {
+      lastConfig = { config: resolveConfig(plugins, current), options: current };
+    }
+    return lastConfig.config;
+  });
+
+  // The Plugins whose setup ran, with what undoes it, while the Timeline is mounted. By object: a new Plugin object
+  // is set up again, so make Plugins once, outside of a render. Each owner, such as a component, mounts the Timeline
+  // once, and the setups are undone when the last one unmounts.
+  let mounted: Map<AnyPlugin<TItem>, (() => void) | undefined> | null = null;
+  let mounts = 0;
+
+  /** The draft of the running Transaction, which a nested `transact` joins. `null` while none runs. */
+  let draft: Draft<TItem> | null = null;
+  // The Command that runs, for the source and the name of its Transactions.
+  let activeCall: { source: TransactionSource; command: string } | null = null;
+
   // The change to show, from `setPreview`.
   const pending = atom<PreviewRequest<TItem> | null>(null);
   const preview = atom<Preview<TItem> | null>(null);
@@ -482,9 +425,24 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   // What threw last for which Items, so a broken hook is reported once for a drag and not in every frame of it.
   let failed: { ids: readonly string[]; message: string } | null = null;
 
-  /** Ends the change to show. */
-  function endPreview(): void {
-    pending.set(null);
+  // Item records are immutable, so the options of one stay the same until the Tracks or the options change.
+  let optionsCache: {
+    tracks: ReadonlyMap<string, AnyTrack>;
+    itemOptions: PartialItemOptions;
+    itemTypes: TimelineConfig<TItem>['itemTypes'];
+    byItem: WeakMap<TItem, ItemOptions>;
+  } | null = null;
+
+  const emitter = createEmitter<TimelineEvents<TItem>>(callSafely);
+
+  /** The Items that a Transaction builds on: the ones last reported to the owner of controlled Items, or else `items`. */
+  function baseItems(): ReadonlyMap<string, TItem> {
+    return reportedItems.get() ?? items.get();
+  }
+
+  /** The Tracks that a Transaction builds on, as `baseItems`. */
+  function baseTracks(): ReadonlyMap<string, AnyTrack> {
+    return reportedTracks.get() ?? tracks.get();
   }
 
   /**
@@ -501,8 +459,8 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       preview.set(null);
       return;
     }
-    const base = reportedItems.get() ?? items.get();
-    const inputs = [request, base, reportedTracks.get() ?? tracks.get(), visibleTracks.get(), config.get()];
+    const base = baseItems();
+    const inputs = [request, base, baseTracks(), visibleTracks.get(), config.get()];
     if (inputs.every((input, index) => input === previewInputs[index])) {
       return;
     }
@@ -519,7 +477,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       report(request, error instanceof WriteFailed ? error.cause : error);
       const last = preview.get();
       if (last) {
-        // The Items of the last Preview that worked, with the latest request, so its Gesture still knows it as its own.
+        // The Items of the last Preview that worked, with the latest request, so its caller still finds its `write`.
         previewChanges = withoutHooks(request).changes;
         preview.set({ ...request, items: last.items, removed: last.removed });
         return;
@@ -546,6 +504,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
+  /** The Preview of a request, from the base it was drafted on and the diff of the draft. */
   function previewFrom(
     request: PreviewRequest<TItem>,
     base: ReadonlyMap<string, TItem>,
@@ -582,7 +541,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
-  // An equal Selection keeps its object, so nothing that reads it updates.
+  /** Sets the Selection. An equal one keeps its object, so nothing that reads it updates. */
   function setSelection(next: Selection): void {
     const current = selection.get();
     if (current.kind !== next.kind || !sameIds(current.ids, next.ids)) {
@@ -593,8 +552,11 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
-  /** After new Items: drops what points at an Item that is gone. */
-  function pruneSelection(before: ReadonlyMap<string, TItem>): void {
+  /**
+   * After the Items changed from `before`: drops the ids of the Selection that are not Items, takes the Focus
+   * from an Item that is gone, and ends a Preview one of whose Items moved away.
+   */
+  function followItems(before: ReadonlyMap<string, TItem>): void {
     const { kind, ids } = selection.get();
     const all = items.get();
     setSelection({ kind, ids: ids.filter(id => all.has(id)) });
@@ -610,17 +572,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   function endPreviewOf(changedOne: (ids: readonly string[]) => boolean): void {
     const request = pending.get();
     if (request && changedOne(request.ids)) {
-      endPreview();
+      pending.set(null);
     }
   }
-
-  // Item records are immutable, so the options of one stay the same until the Tracks or the options change.
-  let optionsCache: {
-    tracks: ReadonlyMap<string, AnyTrack>;
-    itemOptions: PartialItemOptions;
-    itemTypes: TimelineConfig<TItem>['itemTypes'];
-    byItem: WeakMap<TItem, ItemOptions>;
-  } | null = null;
 
   function optionsOf(item: TItem): ItemOptions {
     const { itemOptions, itemTypes } = config.get();
@@ -674,24 +628,19 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
-  const emitter = createEmitter<TimelineEvents<TItem>>(callSafely);
-
   /** The two parts of a split: the left keeps the id, the right gets a new one, and the type changes their data. */
   function splitParts(
     item: TItem,
     at: number,
     id = options.createId ? options.createId({ kind: 'item', source: item }) : randomId(),
   ): [Partial<Omit<TItem, 'id'>>, TItem] {
-    const end = item.start + (item.duration ?? 0);
+    const end = endOf(item);
     const [left, right] = itemTypeOf(item, config.get().itemTypes)?.onSplit?.(item, at) ?? [{}, {}];
     return [
       { ...left, duration: at - item.start } as Partial<Omit<TItem, 'id'>>,
       { ...item, ...right, id, start: at, duration: end - at },
     ];
   }
-
-  /** The change after the Constraints, for the selected Items. `null` when one of them rejected it. */
-  let draft: Draft<TItem> | null = null;
 
   /** Where a Transaction came from: what `transact` was given, or else the Command that runs. */
   function aboutOf(meta: TransactionMeta): Pick<Transaction<TItem>, 'source' | 'command' | 'meta'> {
@@ -728,7 +677,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       current.startRound();
       // Read for each round, so a hook that a Plugin added during the Transaction runs from the next round on.
       for (const hook of config.get().hooks) {
-        // A hook that an earlier one removed does not run any more.
+        // A hook that an earlier one removed does not run.
         if (config.get().hooks.includes(hook)) {
           hook(current.writer, context);
         }
@@ -741,24 +690,23 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       }
     }
   }
+
   /** Runs `use` with a draft of these records, which a `transact` inside it joins. */
   function withDraft<TResult>(
-    baseItems: ReadonlyMap<string, TItem>,
-    baseTracks: ReadonlyMap<string, AnyTrack>,
+    fromItems: ReadonlyMap<string, TItem>,
+    fromTracks: ReadonlyMap<string, AnyTrack>,
     parts: DraftContext<TItem>['splitParts'],
     use: (current: Draft<TItem>) => TResult,
   ): TResult {
     const outer = draft;
     try {
-      const current = createDraft(baseItems, baseTracks, {
+      const current = createDraft(fromItems, fromTracks, {
         // The index is of the displayed Items. While the owner of controlled Items has not passed the last change
         // back, the base is the reported Items, which the index does not have.
         queryBase: (trackId, start, end) =>
-          baseItems === items.get()
+          fromItems === items.get()
             ? rangeIndex.query(trackId, start, end)
-            : [...baseItems.values()].filter(
-                item => item.trackId === trackId && item.start <= end && item.start + (item.duration ?? 0) >= start,
-              ),
+            : [...fromItems.values()].filter(item => touches(item, trackId, start, end)),
         splitParts: parts,
       });
       draft = current;
@@ -788,8 +736,8 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     };
     // On the same base as the commit, which for controlled Items is what was last reported to the owner.
     return withDraft(
-      reportedItems.get() ?? all,
-      reportedTracks.get() ?? tracks.get(),
+      baseItems(),
+      baseTracks(),
       (item, at) => splitParts(item, at, previewId(item)),
       draftOfPreview => {
         try {
@@ -798,10 +746,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
           throw new WriteFailed('The write of a Preview threw.', { cause: error });
         }
         const written = draftOfPreview.writer.diff();
-        const changes = [written.items, written.tracks].some(
-          diff =>
-            Object.keys(diff.added).length + Object.keys(diff.updated).length + Object.keys(diff.removed).length > 0,
-        );
+        const changes = !(isEmptyDiff(written.items) && isEmptyDiff(written.tracks));
         if (withHooks && changes) {
           runHooks(draftOfPreview, aboutOf(request.meta ?? {}), true);
         }
@@ -809,9 +754,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       },
     );
   }
-
-  // The Command that runs, for the source and the name of its Transactions.
-  let activeCall: { source: TransactionSource; command: string } | null = null;
 
   /** Runs a listener of the app outside the Command that runs, so its Transactions are not labeled as the Command's. */
   function outsideCall(run: () => void): void {
@@ -824,37 +766,10 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
+  /** State whose listeners run outside the Command that runs. */
   function isolated<T>(state: Readable<T>): Readable<T> {
     return { get: state.get, subscribe: listener => state.subscribe(value => outsideCall(() => listener(value))) };
   }
-
-  // A change that the owner did not take leaves the base of the Preview, which then shows the Items as they are.
-  const reportedItems = createReported<ReadonlyMap<string, TItem>>(() => batch(refreshPreview));
-  const reportedTracks = createReported<ReadonlyMap<string, AnyTrack>>(() => batch(refreshPreview));
-
-  // Each call of `use`, so its remover removes its own entry, also when the same Plugin was added twice.
-  const addedEntries: { plugin: AnyPlugin<TItem> }[] = [];
-  // What the config is made from. `added` are the Plugins of `use`.
-  const configInputs = atom<{ options: TimelineOptions<TItem>; added: readonly AnyPlugin<TItem>[] }>({
-    options,
-    added: [],
-  });
-  // The last config, kept while its Plugins and its options are the same objects, as when a component passes a new
-  // list with the same Plugins in every render.
-  let lastConfig: { config: TimelineConfig<TItem>; options: TimelineOptions<TItem> } | null = null;
-  const config = computed(() => {
-    const { options: current, added } = configInputs.get();
-    const plugins = pluginList([...(current.plugins ?? []), ...added]);
-    const same =
-      lastConfig !== null &&
-      plugins.length === lastConfig.config.plugins.length &&
-      plugins.every((plugin, index) => plugin === lastConfig?.config.plugins[index]) &&
-      configKeys.every(key => key === 'plugins' || current[key] === lastConfig?.options[key]);
-    if (!(same && lastConfig)) {
-      lastConfig = { config: resolveConfig(plugins, current), options: current };
-    }
-    return lastConfig.config;
-  });
 
   /** Changes what the config is made from, after a check of the list of Plugins, so a mistake changes nothing. */
   function setConfigInputs(next: { options: TimelineOptions<TItem>; added: readonly AnyPlugin<TItem>[] }): void {
@@ -864,12 +779,6 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       refreshPreview();
     });
   }
-
-  // The Plugins whose setup ran, with what undoes it, while the Timeline is mounted. By object: a new Plugin object
-  // is set up again, so make Plugins once, outside of a render. Each owner, such as a component, mounts the Timeline
-  // once, and the setups are undone when the last one unmounts.
-  let mounted: Map<AnyPlugin<TItem>, (() => void) | undefined> | null = null;
-  let mounts = 0;
 
   /** Runs the setup of the Plugins that came, and undoes it for the ones that went. */
   function syncSetups(): void {
@@ -900,8 +809,17 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
+  /** Whether the config has a Command of this name. */
+  function hasCommand(command: string | symbol): command is string {
+    return typeof command === 'string' && Object.hasOwn(config.get().commands, command);
+  }
+
+  /** The function of `timeline.commands` that runs a Command. */
+  function commandFunction(command: string): (args?: unknown) => boolean {
+    return args => timeline.run({ command, args });
+  }
+
   const timeline: TimelineInstance<TItem, AnyCommands> = {
-    // Each listener runs outside the Command that runs.
     state: {
       items: isolated(items),
       tracks: isolated(tracks),
@@ -922,11 +840,11 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         write(draft.writer);
         return null;
       }
-      const baseItems = reportedItems.get() ?? items.get();
-      const baseTracks = reportedTracks.get() ?? tracks.get();
+      const itemsBefore = baseItems();
+      const tracksBefore = baseTracks();
       const about = aboutOf(meta);
       const selectionBefore = selection.get();
-      const { result, nextSelection } = withDraft(baseItems, baseTracks, splitParts, current => {
+      const { result, nextSelection } = withDraft(itemsBefore, tracksBefore, splitParts, current => {
         write(current.writer);
         // A diff from a history or from another copy of the document is complete already.
         if (about.source !== 'history' && about.source !== 'remote') {
@@ -944,8 +862,8 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       // Before any state changes, so a `createId` that throws leaves everything as it was.
       const id = options.createId ? options.createId({ kind: 'transaction' }) : randomId();
       const { items: nextItems, tracks: nextTracks } = result;
-      const itemsChanged = nextItems !== baseItems;
-      const tracksChanged = nextTracks !== baseTracks;
+      const itemsChanged = nextItems !== itemsBefore;
+      const tracksChanged = nextTracks !== tracksBefore;
       if (itemsChanged && options.items !== undefined) {
         reportedItems.set(nextItems);
       }
@@ -962,7 +880,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
           rangeIndex.apply(result.transaction.items, nextItems.values());
           const before = items.get();
           items.set(nextItems);
-          pruneSelection(before);
+          followItems(before);
         }
         if (tracksChanged && options.tracks === undefined) {
           tracks.set(nextTracks);
@@ -1028,7 +946,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
           const before = items.get();
           rangeIndex.apply(diffOf(before, nextItems), nextItems.values());
           items.set(nextItems);
-          pruneSelection(before);
+          followItems(before);
         }
         if (options.tracks !== undefined && options.tracks !== previous.tracks) {
           tracks.set(byId(options.tracks));
@@ -1065,20 +983,11 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     },
     // A function for each Command that the config has, by name, which runs it.
     commands: new Proxy({} as CommandFunctions<AnyCommands>, {
-      get: (_, command) =>
-        typeof command === 'string' && Object.hasOwn(config.get().commands, command)
-          ? (args?: unknown) => timeline.run({ command, args })
-          : undefined,
-      has: (_, command) => typeof command === 'string' && Object.hasOwn(config.get().commands, command),
+      get: (_, command) => (hasCommand(command) ? commandFunction(command) : undefined),
+      has: (_, command) => hasCommand(command),
       ownKeys: () => Object.keys(config.get().commands),
       getOwnPropertyDescriptor: (_, command) =>
-        typeof command === 'string' && Object.hasOwn(config.get().commands, command)
-          ? {
-              configurable: true,
-              enumerable: true,
-              value: (args?: unknown) => timeline.run({ command, args }),
-            }
-          : undefined,
+        hasCommand(command) ? { configurable: true, enumerable: true, value: commandFunction(command) } : undefined,
     }),
     use(plugin) {
       const entry = { plugin };
@@ -1138,7 +1047,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       const changes = previewChanges;
       let transaction: Transaction<TItem> | null = null;
       batch(() => {
-        endPreview();
+        pending.set(null);
         refreshPreview();
         if (changes) {
           transaction = timeline.transact(request.write, { ...request.meta, ...meta });
@@ -1151,24 +1060,8 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     setFocus,
     announce,
     apply(diff, meta) {
-      return timeline.transact(tx => {
-        // Records are put before any is removed: an Item can go to a Track that comes back, and Items move away from a
-        // Track before it is removed.
-        putChanges(
-          diff.tracks,
-          id => tx.getTrack(id),
-          track => tx.putTrack(track),
-        );
-        putChanges(
-          diff.items,
-          id => tx.getItem(id),
-          item => tx.putItem(item),
-        );
-        removeChanges(diff.items, id => tx.removeItem(id));
-        removeChanges(diff.tracks, id => tx.removeTrack(id));
-      }, meta);
+      return timeline.transact(tx => writeDiff(tx, diff), meta);
     },
-
     getItem: id => items.get().get(id),
     getItemOptions(id) {
       const item = items.get().get(id);

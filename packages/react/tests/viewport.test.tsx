@@ -7,6 +7,7 @@ import {
   RootWithOwnView,
   RootWithSwappedTimeline,
   RootWithSwappedView,
+  TickCountOutsideRoot,
   ZoomControl,
 } from './fixtures/components';
 import { click, itemElements, render } from './fixtures/render';
@@ -49,9 +50,17 @@ describe('useViewport with a View as its argument', () => {
   });
 });
 
+describe('useTicks with a View as its argument', () => {
+  it('gives the ticks of that View to a component outside the Root', async () => {
+    const container = await render(<TickCountOutsideRoot />);
+
+    expect(container.querySelector('output')?.textContent).toBe('41');
+  });
+});
+
 describe('useView', () => {
   it('throws outside a Root', async () => {
-    await expect(render(<ZoomControl />)).rejects.toThrow('useView needs a <Timeline.Root> above it.');
+    await expect(render(<ZoomControl />)).rejects.toThrow('useView must be called inside a <Timeline.Root>.');
   });
 });
 
@@ -130,17 +139,17 @@ describe('Timeline.Root with another View in its view prop than before', () => {
     const container = await render(<RootWithSwappedView />);
 
     await expect(click(button(container, 'Swap'))).rejects.toThrow(
-      '<Timeline.Root> got another View: its view prop has to stay the same.',
+      '<Timeline.Root> got another View: its view prop must stay the same.',
     );
   });
 });
 
 describe('Timeline.Root with another Timeline in its timeline prop than before', () => {
-  it('throws, as its View is of the first one', async () => {
+  it('throws, as its View belongs to the first one', async () => {
     const container = await render(<RootWithSwappedTimeline />);
 
     await expect(click(button(container, 'Swap'))).rejects.toThrow(
-      '<Timeline.Root> got another Timeline: its View is of the first one. Give the Root a key to start over with another.',
+      '<Timeline.Root> got another Timeline: its View belongs to the first one. Give the Root a key to start over with another.',
     );
   });
 });

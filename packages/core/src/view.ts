@@ -5,11 +5,12 @@ import { createReported } from './controlled';
 import type { ViewInput } from './input';
 import type { DragSession, PointerContext, PointerHandler } from './pointer';
 import { atom, computed, type Readable } from './reactive';
-import type { AnyItem } from './records';
+import { type AnyItem, byTime } from './records';
 import type { Snap } from './snapping';
 import type { Tick } from './time-model';
 import type { TimelineInstance } from './timeline';
 
+/** The visible part of a Timeline in a View: where it starts and how far it is zoomed. */
 export interface Viewport {
   /** The time at the left edge. */
   start: number;
@@ -18,6 +19,8 @@ export interface Viewport {
 }
 
 /**
+ * The options of `createView` and `setOptions`.
+ *
  * The Viewport is controlled when `viewport` is given: a pan or zoom then changes nothing itself.
  * It is reported to `onViewportChange`, and the owner passes the next Viewport back with `setOptions`.
  * Without it, a pan or zoom changes the Viewport and `onViewportChange` is still called.
@@ -27,7 +30,9 @@ export interface Viewport {
  * `undefined` means the same as a missing option.
  */
 export interface ViewOptions {
+  /** The Viewport, controlled. */
   viewport?: Viewport | undefined;
+  /** Called with the next Viewport after a pan or a zoom, controlled or not. */
   onViewportChange?: ((viewport: Viewport) => void) | undefined;
   /** The Viewport to start with when it is not controlled. A start of 0 and a zoom of 0.1 without it. Read once. */
   defaultViewport?: Partial<Viewport> | undefined;
@@ -51,6 +56,7 @@ export interface ViewOptions {
   largeStep?: number | undefined;
 }
 
+/** A range of times, both ends included. */
 export interface TimeRange {
   start: number;
   end: number;
@@ -60,9 +66,11 @@ export interface TimeRange {
 export interface Layout {
   /** The time at 0 px. */
   origin: number;
+  /** Px per time unit, the zoom of the Viewport. */
   zoom: number;
 }
 
+/** Where an Item is drawn, in px. */
 export interface ItemGeometry {
   /** Px from the origin of the layout. */
   x: number;
@@ -72,7 +80,9 @@ export interface ItemGeometry {
 
 /** One window onto a Timeline. */
 export interface View {
+  /** The Timeline that the View shows. */
   readonly timeline: TimelineInstance;
+  /** The state of the View. */
   readonly state: {
     readonly viewport: Readable<Viewport>;
     /**
@@ -95,7 +105,7 @@ export interface View {
     readonly ticks: Readable<readonly Tick[]>;
     /**
      * Where the drag in progress snapped, and the key of the source that it snapped to, so a guide can look different
-     * for each source. `null` while it does not snap.
+     * for each source. `null` while it does not snap, and while there is no Preview.
      */
     readonly snap: Readable<Snap | null>;
   };
@@ -106,8 +116,8 @@ export interface View {
   /** The px of a time from the origin of the layout, for an element inside a content element. A pan does not change it. */
   timeToLayoutPx(time: number): number;
   /**
-   * The place of an Item inside a content element, in px from the origin of the layout. Use `timeToPx` for a place on screen.
-   * For an Item of the Gesture in progress it is the place of its Preview.
+   * The place of an Item inside a content element, in px from the origin of the layout. Use `timeToPx` for a place on
+   * screen. For an Item in `state.preview` of the Timeline it is the place that the Preview shows.
    */
   geometry(item: AnyItem): ItemGeometry;
   /**
@@ -121,20 +131,35 @@ export interface View {
   panBy(px: number): void;
   /**
    * The ids of the Items of a Track that lie in the window, in time order. `undefined` asks for the Items without a Track.
-   * An Item of the Gesture in progress is always listed, for the Track of its Preview.
+   * The Item with the Focus is always listed, so it has an element to focus. An Item in `state.preview` of the Timeline
+   * is listed for the Track that the Preview shows it on, also outside the window, and one that the Preview would
+   * remove is not listed unless it has the Focus.
    */
   visibleItems(trackId: string | undefined): Readable<readonly string[]>;
+  /** Sets the width of the content area in px, as measured by what renders the View. */
   setWidth(px: number): void;
   /**
    * Called by what watches the lanes. The lane of a Track that is not on screen has no visible Items.
    * A Track that nothing was reported about counts as on screen.
    */
   setTrackOnScreen(trackId: string | undefined, onScreen: boolean): void;
-  /** Sets the given options and keeps the others. An option set to `undefined` is no longer given. */
+  /** Sets the given options and keeps the others. An option set to `undefined` counts as not given. */
   setOptions(options: ViewOptions): void;
   /** The entry for neutral input events. Returns whether the input did something, which is false for a key without a Binding. */
   input(event: ViewInput): boolean;
 }
+
+/** The zoom to start with when the options give none, in px per time unit. */
+const DEFAULT_ZOOM = 0.1;
+
+/** `minTickPx` when the options give none. */
+const DEFAULT_MIN_TICK_PX = 8;
+
+/** `minLabelPx` when the options give none. */
+const DEFAULT_MIN_LABEL_PX = 64;
+
+/** `snapPx` when the options give none. */
+const DEFAULT_SNAP_PX = 8;
 
 /** 100 px of a wheel, one notch of most mice, doubles or halves the zoom. */
 const ZOOM_PER_WHEEL_PX = 0.01;
@@ -142,6 +167,7 @@ const ZOOM_PER_WHEEL_PX = 0.01;
 /** Browsers lose precision with very large px values, so the origin moves before an offset grows past this. */
 const MAX_OFFSET_PX = 50_000;
 
+/** The most ticks that a window gets: a wider one gets ticks that are further apart. */
 const MAX_VIEW_TICKS = 5000;
 
 /** A window stays in use until it is this many times as long as a new one would be. */
@@ -184,10 +210,12 @@ function checkOptions(options: ViewOptions): void {
   }
 }
 
+/** A View of a Timeline. It reads the options once to start, and `setOptions` changes them later. */
 export function createView(timeline: TimelineInstance, initialOptions: ViewOptions = {}): View {
   checkOptions(initialOptions);
   let options = initialOptions;
 
+  /** The zoom held between `minZoom` and `maxZoom`. */
   function limited(zoom: number): number {
     return Math.min(Math.max(zoom, options.minZoom ?? 0), options.maxZoom ?? Number.POSITIVE_INFINITY);
   }
@@ -195,7 +223,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   const viewport = atom<Viewport>(
     options.viewport ?? {
       start: options.defaultViewport?.start ?? 0,
-      zoom: limited(options.defaultViewport?.zoom ?? 0.1),
+      zoom: limited(options.defaultViewport?.zoom ?? DEFAULT_ZOOM),
     },
   );
 
@@ -205,6 +233,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   // until the code that made the change is done: an owner that has not answered by then has rejected it.
   const reported = createReported<Viewport>();
 
+  /** Changes the Viewport, or only reports the change when it is controlled. */
   function change(next: Viewport): void {
     if (options.viewport === undefined) {
       viewport.set(next);
@@ -275,7 +304,10 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   }
 
   // State, so that the ticks follow a change of these options.
-  const tickDistances = atom({ minTickPx: options.minTickPx ?? 8, minLabelPx: options.minLabelPx ?? 64 });
+  const tickDistances = atom({
+    minTickPx: options.minTickPx ?? DEFAULT_MIN_TICK_PX,
+    minLabelPx: options.minLabelPx ?? DEFAULT_MIN_LABEL_PX,
+  });
 
   // Kept between runs of the computed below, which returns it again while the visible times are inside it.
   let last: { range: TimeRange; length: number } | null = null;
@@ -327,6 +359,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   // Only while there is a Preview: the cancel Command ends it without an input of the View.
   const snap = computed(() => (timeline.state.preview.get() ? lastSnap.get() : null));
 
+  // One object for every handler, made on first use because it holds the View, which is created below.
   let pointerContext: PointerContext | null = null;
   function contextOfPointer(): PointerContext {
     pointerContext ??= {
@@ -334,7 +367,8 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       view,
       snap: {
         // The Mod key turns snapping around while it is held, as in tldraw.
-        reach: mod => ((options.snap !== false) === mod ? null : (options.snapPx ?? 8) / currentZoom.get()),
+        reach: mod =>
+          (options.snap !== false) === mod ? null : (options.snapPx ?? DEFAULT_SNAP_PX) / currentZoom.get(),
         show: next => lastSnap.set(next),
       },
     };
@@ -465,12 +499,12 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
             if (focused && focused.trackId === trackId && !found.includes(focused)) {
               listed = [...found, focused];
             }
-            // The Items of a Gesture are in the lane of their Preview, also when that is outside the window, and the
-            // ones that its commit would remove are not, except the one with the Focus, which must keep its element.
+            // The Items of the Preview are in the lane where it shows them, also when that is outside the window, and
+            // the ones that its commit would remove are not, except the one with the Focus, which keeps its element.
             const preview = timeline.state.preview.get();
             if (preview) {
               const { items: previews, removed } = preview;
-              // The Previews themselves, so the order is the order on screen during the Gesture.
+              // The Items as the Preview shows them, so the order is the order on screen.
               const here = [...previews.values()].filter(shown => shown.trackId === trackId);
               listed = [
                 ...listed.filter(item => !previews.has(item.id) && !(removed.has(item.id) && item !== focused)),
@@ -479,7 +513,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
             }
             if (listed !== found) {
               // The order of the range index: by start, and by id for the same start.
-              listed.sort((a, b) => a.start - b.start || Number(a.id > b.id) - Number(a.id < b.id));
+              listed.sort(byTime);
             }
             return listed.map(item => item.id);
           },
@@ -537,8 +571,8 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       if ('viewport' in next) {
         reported.clear();
       }
-      const minTickPx = options.minTickPx ?? 8;
-      const minLabelPx = options.minLabelPx ?? 64;
+      const minTickPx = options.minTickPx ?? DEFAULT_MIN_TICK_PX;
+      const minLabelPx = options.minLabelPx ?? DEFAULT_MIN_LABEL_PX;
       const distances = tickDistances.get();
       if (distances.minTickPx !== minTickPx || distances.minLabelPx !== minLabelPx) {
         tickDistances.set({ minTickPx, minLabelPx });

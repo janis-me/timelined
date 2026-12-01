@@ -11,6 +11,7 @@ import {
   usePlaying,
   usePreviewItem,
   useSelection,
+  useTicks,
   useTime,
   useTimeline,
   useView,
@@ -174,6 +175,25 @@ export function RootWithOwnView({ items }: { items: AnyItem[] }): ReactNode {
         Pan
       </button>
       <Timeline.Root view={view}>
+        <Timeline.Ruler />
+        <Timeline.Tracks />
+      </Timeline.Root>
+    </>
+  );
+}
+
+/**
+ * A Root of 400 px at 0.1 px per ms, without overscan, that gets its View through the `view` prop. Outside the Root,
+ * the output shows the number of ticks of that View.
+ */
+export function TickCountOutsideRoot(): ReactNode {
+  const timeline = useCreateTimeline();
+  const view = useCreateView(timeline, { defaultViewport: { zoom: 0.1 }, overscan: 0 });
+  const ticks = useTicks(view);
+  return (
+    <>
+      <output>{ticks.length}</output>
+      <Timeline.Root view={view} style={{ width: 400 }}>
         <Timeline.Ruler />
         <Timeline.Tracks />
       </Timeline.Root>

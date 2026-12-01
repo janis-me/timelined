@@ -14,13 +14,19 @@ function scrollParentOf(element: Element): Element | null {
   return null;
 }
 
-/** Tells the View the width of the lanes, and for each lane whether it is near the visible part of the page. */
+/** The lanes that `watchLanes` watches, which change as lanes register and unregister. */
 export interface LaneWatcher {
+  /** Watches a lane, and tells the View at once whether it is near the visible part of the page. */
   watch(element: Element, trackId: string | undefined): void;
   unwatch(element: Element): void;
+  /** Stops watching, and tells the View that every registered lane is on screen. */
   stop(): void;
 }
 
+/**
+ * Tells the View the width of the lanes, and for each lane whether it is near the visible part of the page. Starts
+ * with every registered lane.
+ */
 export function watchLanes(root: HTMLElement, view: View, registry: Registry): LaneWatcher {
   const scrollParent = scrollParentOf(root);
   // Every lane is as wide as the content area, so each of them can report the width.

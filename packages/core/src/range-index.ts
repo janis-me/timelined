@@ -1,10 +1,11 @@
-import type { AnyItem } from './records';
+import { type AnyItem, byTime, endOf } from './records';
 import type { RecordsDiff } from './transaction';
 
 /** Finds the Items of a Track that overlap a range of times, without looking at every Item. */
 export interface RangeIndex<TItem extends AnyItem> {
   /** Both ends of the range count. The result is in time order, and Items with the same start are in the order of their ids. */
   query(trackId: string | undefined, start: number, end: number): TItem[];
+  /** Replaces every Item. The index is built again on the next query. */
   reset(items: Iterable<TItem>): void;
   /** Follows a diff. `items` is every Item after it, for a diff too large to follow one change at a time. */
   apply(diff: RecordsDiff<TItem>, items: Iterable<TItem>): void;
@@ -30,14 +31,6 @@ const MAX_CHANGES_TO_FOLLOW = 256;
 
 /** A Track with fewer Items has no limit: looking through all of them is fast. */
 const MIN_SIZE_FOR_LIMIT = 16;
-
-function endOf(item: AnyItem): number {
-  return item.start + (item.duration ?? 0);
-}
-
-function byTime(a: AnyItem, b: AnyItem): number {
-  return a.start - b.start || Number(a.id > b.id) - Number(a.id < b.id);
-}
 
 /** The index of the first Item for which `isBefore` is false. It has to be true for a run at the start and false after it. */
 function firstNot<TItem>(items: readonly TItem[], isBefore: (item: TItem) => boolean): number {
@@ -103,6 +96,7 @@ function remove<TItem extends AnyItem>(index: TrackIndex<TItem>, item: TItem): v
   }
 }
 
+/** An empty range index. */
 export function createRangeIndex<TItem extends AnyItem>(): RangeIndex<TItem> {
   let source: Iterable<TItem> = [];
   // Built by the first query, so Items that are replaced as a whole and never queried cost nothing.

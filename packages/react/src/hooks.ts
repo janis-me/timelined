@@ -6,7 +6,6 @@ import {
   type CommandsOf,
   createTimeline,
   createView,
-  type NoCommands,
   type Readable,
   type Selection,
   type Tick,
@@ -19,27 +18,29 @@ import {
 import { use, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { TimelineContext, ViewContext } from './context';
 
+/** The current value of a reactive value of the core, such as `timeline.state.focus`. The component renders again when it changes. */
 export function useValue<T>(readable: Readable<T>): T {
   const subscribe = useCallback((onChange: () => void) => readable.subscribe(onChange), [readable]);
-  return useSyncExternalStore(
-    subscribe,
-    () => readable.get(),
-    () => readable.get(),
-  );
+  const get = (): T => readable.get();
+  return useSyncExternalStore(subscribe, get, get);
 }
 
 /**
- * The Timeline of the Provider or the Root above. A context does not know the Plugins of the Timeline, so its Commands
- * are typed only when the caller names them: `useTimeline<CommandsOf<typeof plugins>>()`, with the list that the
- * Timeline was made with. Without them, run a Command with its interface: `run<SelectionCommands>(...)`.
+ * The Timeline of the Provider or the Root above. A context does not know the Item type and the Plugins of the
+ * Timeline, so `TTimeline` is the claim of the caller and is not checked: name the type of the Timeline that the
+ * component is below.
+ *
+ * @example
+ * type AppTimeline = TimelineInstance<Clip, CommandsOf<typeof plugins>>;
+ * const timeline = useTimeline<AppTimeline>();
  */
-export function useTimeline<TCommands extends object = NoCommands>(): TimelineInstance<AnyItem, TCommands> {
+export function useTimeline<TTimeline extends TimelineInstance<AnyItem, object> = TimelineInstance>(): TTimeline {
   const timeline = use(TimelineContext);
   if (!timeline) {
-    throw new Error('useTimeline needs a <Timeline.Provider> or a <Timeline.Root> above it.');
+    throw new Error('useTimeline must be called inside a <Timeline.Provider> or a <Timeline.Root>.');
   }
-  // The cast: the caller names the Commands of the Timeline that it is below.
-  return timeline as TimelineInstance<AnyItem, TCommands>;
+  // The cast: the caller names the type of the Timeline that it is below.
+  return timeline as TTimeline;
 }
 
 /**
@@ -56,6 +57,14 @@ export function useSetOptions<TOptions extends object>(
     target?.setOptions({ ...Object.fromEntries(dropped.map(key => [key, undefined])), ...options });
     previous.current = options;
   });
+}
+
+/**
+ * Mounts the Timeline while the component is on the page, so the setups of its Plugins run while one of its users is.
+ * Every user mounts it: the setups are undone when the last one goes.
+ */
+export function useMount(timeline: TimelineInstance<AnyItem, object> | null): void {
+  useEffect(() => timeline?.mount(), [timeline]);
 }
 
 /** A Timeline without Plugins that lives as long as the component. It gets the options of every render. */
@@ -81,7 +90,7 @@ export function useCreateTimeline(options: object = {}): TimelineInstance<AnyIte
   const timelineOptions = options as TimelineOptions;
   const [timeline] = useState(() => createTimeline(timelineOptions));
   useSetOptions(timeline, timelineOptions);
-  useEffect(() => timeline.mount(), [timeline]);
+  useMount(timeline);
   return timeline;
 }
 
@@ -95,26 +104,31 @@ export function useCreateView(timeline: TimelineInstance, options: ViewOptions =
   return view;
 }
 
-export function useItems(): ReadonlyMap<string, AnyItem> {
-  return useValue(useTimeline().state.items);
+/**
+ * Every Item of the Timeline above, by id. The component renders again on every change of the Items. `TItem` is the
+ * claim of the caller, as in `useTimeline`.
+ */
+export function useItems<TItem extends AnyItem = AnyItem>(): ReadonlyMap<string, TItem> {
+  return useValue(useTimeline<TimelineInstance<TItem>>().state.items);
 }
 
 /**
  * The Item with an id, or `undefined` when there is none. A component that uses it renders again only when that Item
- * changes, as a Transaction keeps the objects of the Items it does not change.
+ * changes, as a Transaction keeps the objects of the Items it does not change. `TItem` is the claim of the caller, as in
+ * `useTimeline`.
  */
-export function useItem(id: string): AnyItem | undefined {
-  return useItemOf(useTimeline(), id);
+export function useItem<TItem extends AnyItem = AnyItem>(id: string): TItem | undefined {
+  return useItemOf(useTimeline<TimelineInstance<TItem>>(), id);
 }
 
 /**
  * The Item with an id as the Preview of a Gesture has it, or else as it is, also when the Preview removes it
  * (`state.preview` says so). For content that follows a drag, such as a label with the duration or a waveform
  * of the part that shows: a component that uses it renders again in every frame in which the Preview changes its
- * Item. The DOM package places the Item without it.
+ * Item. The DOM package places the Item without it. `TItem` is the claim of the caller, as in `useTimeline`.
  */
-export function usePreviewItem(id: string): AnyItem | undefined {
-  const timeline = useTimeline();
+export function usePreviewItem<TItem extends AnyItem = AnyItem>(id: string): TItem | undefined {
+  const timeline = useTimeline<TimelineInstance<TItem>>();
   const subscribe = useCallback(
     (onChange: () => void) => {
       const stops = [timeline.state.items.subscribe(onChange), timeline.state.preview.subscribe(onChange)];
@@ -138,6 +152,7 @@ export function useItemOf<TItem extends AnyItem>(timeline: TimelineInstance<TIte
   return useSyncExternalStore(subscribe, get, get);
 }
 
+/** The Selection of the Timeline above. The component renders again when it changes. */
 export function useSelection(): Selection {
   return useValue(useTimeline().state.selection);
 }
@@ -147,22 +162,27 @@ function useViewOr(given: View | undefined, hook: string): View {
   const context = use(ViewContext);
   const view = given ?? context?.view;
   if (!view) {
-    throw new Error(`${hook} needs a <Timeline.Root> above it.`);
+    throw new Error(`${hook} must be called inside a <Timeline.Root>.`);
   }
   return view;
 }
 
+/** The View of the Root above, to read its state or to pan and zoom it from a component inside the Root. */
 export function useView(): View {
   return useViewOr(undefined, 'useView');
 }
 
-/** The Viewport of the Root above, or of `view` for a component outside the Root. */
+/** The Viewport of the Root above, or of `view` for a component outside the Root. The component renders again when it changes. */
 export function useViewport(view?: View): Viewport {
   return useValue(useViewOr(view, 'useViewport').state.viewport);
 }
 
-export function useTicks(): readonly Tick[] {
-  return useValue(useView().state.ticks);
+/**
+ * The ticks of the Ruler of the Root above, or of `view` for a component outside the Root, for the times that show.
+ * The component renders again when they change.
+ */
+export function useTicks(view?: View): readonly Tick[] {
+  return useValue(useViewOr(view, 'useTicks').state.ticks);
 }
 
 /** The current time, updated ten times a second while playing. `useTimeline().now()` is exact. */
@@ -170,6 +190,7 @@ export function useTime(): number {
   return useValue(useTimeline().state.time);
 }
 
+/** Whether the Clock of the Timeline above is playing. The component renders again when it starts or stops. */
 export function usePlaying(): boolean {
   return useValue(useTimeline().state.playing);
 }

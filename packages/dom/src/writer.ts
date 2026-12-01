@@ -1,7 +1,7 @@
 import type { AnyItem, Preview, Readable, View } from '@timelined/core';
-import type { Cleanup } from './cleanup';
+import { type Cleanup, combine } from './cleanup';
 import { writeWhilePlaying } from './playing';
-import type { Registry } from './registry';
+import { firstItem, type Registry } from './registry';
 
 const EMPTY_PREVIEW: Pick<Preview, 'items' | 'removed'> = { items: new Map(), removed: new Set() };
 
@@ -50,10 +50,15 @@ function setStyle(element: HTMLElement, name: 'transform' | 'width', value: stri
 
 /** Writes the state of the View and its Timeline to the registered elements. */
 export interface Writer {
+  /** Writes the state, the place and the overlap of an Item element now. */
   item(id: string, element: HTMLElement): void;
+  /** Writes the place of a tick now. */
   tick(time: number, element: HTMLElement): void;
+  /** Writes the pan offset to a content element now. */
   content(element: HTMLElement): void;
+  /** Writes every registered Playhead now. */
   playheads(): void;
+  /** Writes every registered snap guide now. */
   snapGuides(): void;
   /** Writes every registered element now, and again when what it shows changes. */
   start(): Cleanup;
@@ -82,11 +87,11 @@ export function createWriter(view: View, registry: Registry): Writer {
     // An Item that the Preview removes keeps its element only while it has the Focus. The app can hide it.
     setAttribute(element, 'data-removed', timeline.state.preview.get()?.removed.has(id) ? '' : null);
     // One Item element is a stop of the Tab key: the one with the Focus, or else the first that registered.
-    const tabStop = focusedId === undefined ? registry.items.keys().next().value === id : focusedId === id;
+    const tabStop = focusedId === undefined ? firstItem(registry)?.id === id : focusedId === id;
     setAttribute(element, 'tabindex', tabStop ? '0' : '-1');
   }
 
-  // The Previews as a list, made once for all the Items of a pass.
+  // The Items of the Preview as a list, made once for all the Items of a pass.
   let previewList: { from: Preview | null; list: AnyItem[] } | null = null;
 
   /**
@@ -145,7 +150,7 @@ export function createWriter(view: View, registry: Registry): Writer {
     setStyle(element, 'transform', `translateX(${view.state.offset.get()}px)`);
   }
 
-  const forItems = (write: (id: string, element: HTMLElement) => void) => (): void => {
+  const forItems = (write: (id: string, element: HTMLElement) => void): void => {
     for (const [id, { element }] of registry.items) {
       write(id, element);
     }
@@ -182,11 +187,6 @@ export function createWriter(view: View, registry: Registry): Writer {
         writeOverlap(id, element);
       }
     }
-  };
-  // A Focus that comes or goes moves the Tab stop to or from the first registered Item.
-  const firstRegistered = (): string[] => {
-    const first = registry.items.keys().next();
-    return first.done ? [] : [first.value];
   };
   const writeTicks = (): void => {
     for (const [element, { time }] of registry.ticks) {
@@ -241,13 +241,15 @@ export function createWriter(view: View, registry: Registry): Writer {
           const after = new Set(next.ids);
           forIds(writeState, [...next.ids.filter(id => !before.has(id)), ...previous.ids.filter(id => !after.has(id))]);
         }),
-        withPrevious(timeline.state.focus, (next, previous) =>
+        withPrevious(timeline.state.focus, (next, previous) => {
+          // A Focus that comes or goes moves the Tab stop to or from the first registered Item.
+          const first = next && previous ? undefined : firstItem(registry);
           forIds(writeState, [
             ...(next ? [next.id] : []),
             ...(previous ? [previous.id] : []),
-            ...(next && previous ? [] : firstRegistered()),
-          ]),
-        ),
+            ...(first ? [first.id] : []),
+          ]);
+        }),
         withPrevious(timeline.state.items, (next, previous) => {
           const ids = changedIds(next, previous);
           forIds(writeGeometry, ids);
@@ -255,7 +257,7 @@ export function createWriter(view: View, registry: Registry): Writer {
           writeOverlapOn([...ids].flatMap(id => [previous.get(id), next.get(id)]));
         }),
         // The Item options, such as `selectable`, can change with an option or a Plugin.
-        timeline.state.config.subscribe(forItems(writeState)),
+        timeline.state.config.subscribe(() => forItems(writeState)),
         withPrevious(timeline.state.preview, (next, previous) => {
           const { items: nextItems, removed: nextRemoved } = next ?? EMPTY_PREVIEW;
           const { items: previousItems, removed: previousRemoved } = previous ?? EMPTY_PREVIEW;
@@ -269,7 +271,7 @@ export function createWriter(view: View, registry: Registry): Writer {
             ...[...ids, ...removed].map(id => timeline.getItem(id)),
           ]);
         }),
-        view.state.layout.subscribe(forItems(writeGeometry)),
+        view.state.layout.subscribe(() => forItems(writeGeometry)),
         view.state.layout.subscribe(writeTicks),
         view.state.offset.subscribe(writeOffsets),
         view.state.viewport.subscribe(writePlayheads),
@@ -279,18 +281,14 @@ export function createWriter(view: View, registry: Registry): Writer {
         view.state.snap.subscribe(writeSnapGuides),
         view.state.viewport.subscribe(writeSnapGuides),
       ];
-      forItems(writeState)();
-      forItems(writeGeometry)();
-      forItems(writeOverlap)();
+      forItems(writeState);
+      forItems(writeGeometry);
+      forItems(writeOverlap);
       writeTicks();
       writeOffsets();
       writePlayheads();
       writeSnapGuides();
-      return () => {
-        for (const unsubscribe of subscriptions) {
-          unsubscribe();
-        }
-      };
+      return combine(subscriptions);
     },
   };
 }

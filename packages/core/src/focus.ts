@@ -1,4 +1,4 @@
-import type { AnyItem, VisibleTrack } from './records';
+import { type AnyItem, endOf, type VisibleTrack } from './records';
 
 /** Where the Focus moves: to the Item before or after in time, or to a Track above or below. */
 export type FocusDirection = 'previous' | 'next' | 'up' | 'down';
@@ -24,9 +24,7 @@ export function neighbourOf<TItem extends AnyItem>(
   const own = visibleTracks.findIndex(visibleTrack => visibleTrack.trackId === current.trackId);
   for (let index = own + step; own >= 0 && visibleTracks[index]; index += step) {
     const candidates = itemsOf(visibleTracks[index]?.trackId);
-    const atSameTime = candidates.findLast(
-      item => item.start <= current.start && item.start + (item.duration ?? 0) >= current.start,
-    );
+    const atSameTime = candidates.findLast(item => item.start <= current.start && endOf(item) >= current.start);
     const closest = candidates.reduce<TItem | undefined>(
       (best, item) =>
         best && Math.abs(best.start - current.start) <= Math.abs(item.start - current.start) ? best : item,

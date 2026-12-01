@@ -13,7 +13,7 @@ export type {
   CommandFunctions,
   NoCommands,
 } from './commands';
-export type { Constraint, ConstraintContext, Proposal } from './constraints';
+export type { Constraint, ConstraintContext, Proposal, ProposalOf } from './constraints';
 export { boundsConstraint, defaultConstraints, durationConstraint, tracksConstraint } from './constraints';
 export { constrain, itemsTaking, writeChange } from './edit-rules';
 export type { TimelinedErrorCode } from './errors';
@@ -37,7 +37,7 @@ export type { ItemOptions, ItemPatch, ItemTypeDef, PartialItemOptions } from './
 export { defaultItemOptions } from './item-options';
 export type { OrderKey } from './order';
 export { orderBetween, orderKey } from './order';
-export { overwrite } from './overwrite';
+export { overwritePlugin } from './overwrite';
 export type {
   AnyPlugin,
   BindableCommands,

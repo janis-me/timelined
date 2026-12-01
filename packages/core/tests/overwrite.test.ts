@@ -1,4 +1,4 @@
-import { type AnyItem, createTimeline, overwrite, type TimelineOptions } from '@timelined/core';
+import { type AnyItem, createTimeline, overwritePlugin, type TimelineOptions } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 /** `long` from 0 to 1000 on `t1`, `short` from 2000 to 2100 on `t1`, and `other` from 0 to 1000 on `t2`. */
@@ -13,7 +13,7 @@ function setup(options: Omit<TimelineOptions, 'plugins'> = {}) {
     createId: context => (context.kind === 'item' ? 'right' : 'transaction'),
     ...options,
   });
-  timeline.use(overwrite());
+  timeline.use(overwritePlugin());
   const spans = () =>
     [...timeline.state.items.get().values()]
       .filter(item => item.trackId === 't1')
@@ -111,7 +111,7 @@ describe('the overwrite hook', () => {
         { id: 'c', start: 5000, duration: 100 },
       ],
     });
-    timeline.use(overwrite());
+    timeline.use(overwritePlugin());
 
     timeline.transact(tx => tx.updateItem('c', { start: 100 }));
 

@@ -4,6 +4,7 @@ import {
   type CommandsOf,
   editorPreset,
   Timeline,
+  type TimelineInstance,
   useCreateView,
   usePlaying,
   useSelection,
@@ -16,8 +17,8 @@ import { type ReactNode, useState } from 'react';
 // Made once, outside of a render: new Plugin objects would set up again and start over.
 const plugins = editorPreset();
 
-/** The Commands of the Timeline of the page, for the components below its Provider. */
-type BasicsCommands = CommandsOf<typeof plugins>;
+/** The Timeline of the page, with the Commands of its Plugins, for the components below its Provider. */
+type BasicsTimeline = TimelineInstance<AnyItem, CommandsOf<typeof plugins>>;
 
 const tracks: AnyTrack[] = [{ id: 'video' }, { id: 'audio' }, { id: 'music', parentId: 'audio' }];
 
@@ -39,7 +40,7 @@ const itemComponents = { marker: Marker };
 
 /** Lives outside the Root and still reads and changes the Timeline, through the Provider. */
 function Toolbar(): ReactNode {
-  const timeline = useTimeline<BasicsCommands>();
+  const timeline = useTimeline<BasicsTimeline>();
   const { ids } = useSelection();
   const playing = usePlaying();
 
@@ -109,7 +110,7 @@ function ViewControls({ view }: { view: View }): ReactNode {
 }
 
 function Header({ track, level }: { track: AnyTrack; level: number }): ReactNode {
-  const timeline = useTimeline<BasicsCommands>();
+  const timeline = useTimeline<BasicsTimeline>();
   const hasChildren = tracks.some(other => other.parentId === track.id);
   return (
     <Timeline.TrackHeader style={{ paddingInlineStart: level * 12 }}>

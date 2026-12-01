@@ -8,8 +8,11 @@ import type { AnyItem } from '../records';
 export interface PlaybackCommands {
   /** Moves the Clock to a time, in the unit of the TimeModel. */
   seek: { time: number };
+  /** Starts the Clock. */
   play: undefined;
+  /** Stops the Clock where it is. */
   pause: undefined;
+  /** Pauses the Clock while it plays, and else plays it. */
   togglePlay: undefined;
 }
 

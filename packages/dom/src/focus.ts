@@ -1,5 +1,5 @@
 import type { FocusCommands, View } from '@timelined/core';
-import { type Cleanup, listen } from './cleanup';
+import { type Cleanup, combine, listen } from './cleanup';
 import type { Registry } from './registry';
 
 /** Keeps the focus of the browser on the element of the Item that has the Focus of the Timeline. */
@@ -11,6 +11,7 @@ export interface FocusFollower {
   follow(): void;
   /** For an Item element that unregisters. The browser drops the focus of a removed element to the body. */
   removed(element: HTMLElement): void;
+  /** Follows the Focus of the Timeline and the focus of the browser inside `root`, until the cleanup runs. */
   listen(root: HTMLElement): Cleanup;
 }
 
@@ -41,7 +42,7 @@ export function createFocusFollower(view: View, registry: Registry): FocusFollow
     },
     listen(root) {
       activeRoot = root;
-      const cleanups = [
+      return combine([
         // The focus of the browser can arrive on an Item element by itself: with the Tab key, or with a press on it.
         listen(root, 'focusin', event => {
           lost = false;
@@ -77,12 +78,7 @@ export function createFocusFollower(view: View, registry: Registry): FocusFollow
           activeRoot = null;
           lost = false;
         },
-      ];
-      return () => {
-        for (const cleanup of cleanups) {
-          cleanup();
-        }
-      };
+      ]);
     },
   };
 }

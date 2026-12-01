@@ -1,4 +1,4 @@
-import type { AnyItem } from '../records';
+import type { AnyItem, GrabPart } from '../records';
 import type { TimelineInstance } from '../timeline';
 import type { View } from '../view';
 
@@ -8,10 +8,6 @@ export const arrows = { ArrowLeft: 'previous', ArrowRight: 'next', ArrowUp: 'up'
 /** Whether an id may be selected: an Item whose options allow it, or an id that is not an Item yet. */
 export const isSelectable = (timeline: TimelineInstance, id: string): boolean =>
   timeline.getItem(id) === undefined || timeline.getItemOptions(id).selectable;
-
-export function selectedItems(timeline: TimelineInstance): AnyItem[] {
-  return timeline.state.selection.get().ids.flatMap(id => timeline.getItem(id) ?? []);
-}
 
 /** The time one key step away: from the View of the key, or without one by the fixed step of the TimeModel or 1. */
 export function keyStepFrom(
@@ -30,3 +26,18 @@ export function keyStepFrom(
 
 /** A time as screen readers get it: in the format of the TimeModel, cut to a whole unit. */
 export const formatTime = (timeline: TimelineInstance, at: number): string => timeline.timeModel.format(Math.trunc(at));
+
+/**
+ * Says a step of keys: where the stepped part of `item`, the one the step is said about, is now, and on which visible
+ * Track it is.
+ */
+export function announceStep(
+  timeline: TimelineInstance,
+  step: { items: readonly AnyItem[]; part: GrabPart; item: AnyItem; time: number; trackChanged: boolean },
+): void {
+  const { items, part, item, time, trackChanged } = step;
+  const trackIndex = timeline.state.visibleTracks
+    .get()
+    .findIndex(visibleTrack => visibleTrack.trackId === item.trackId);
+  timeline.announce('step', { items, part, time, formatted: formatTime(timeline, time), trackIndex, trackChanged });
+}
