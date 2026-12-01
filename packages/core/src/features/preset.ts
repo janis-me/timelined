@@ -60,7 +60,7 @@ export type EditorPreset<TOptions extends EditorPresetOptions = Record<never, ne
  * The Plugins of an editable Timeline, in this order: selection, focus, editing, grab, playback and snapping. They keep
  * their state per Timeline, so one list serves several Timelines. Each call makes new Plugin objects, which a Timeline
  * sets up again, so call it once, outside of a render. An app adds its own Plugins after it:
- * `plugins: [...editorPreset({ grab: false }), history()]`.
+ * `plugins: [...editorPreset({ grab: false }), historyPlugin()]`.
  */
 export function editorPreset<const TOptions extends EditorPresetOptions = Record<never, never>>(
   options?: TOptions,

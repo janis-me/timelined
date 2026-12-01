@@ -28,7 +28,7 @@ export interface HistoryCommands {
   redo: undefined;
 }
 
-/** The options of `history()`. */
+/** The options of `historyPlugin()`. */
 export interface HistoryOptions {
   /** The most steps that can be undone. The oldest step goes when a new one would pass it. 100 without it. */
   limit?: number | undefined;
@@ -104,11 +104,11 @@ const changes = (diffs: Diffs): boolean => touchedIds(diffs).size > 0;
  * `TItem` is the Item type of that Timeline.
  *
  * ```ts
- * const undo = history();
+ * const undo = historyPlugin();
  * const timeline = createTimeline({ plugins: [...editorPreset(), undo] });
  * ```
  */
-export function history<TItem extends AnyItem = AnyItem>(options: HistoryOptions = {}): HistoryPlugin<TItem> {
+export function historyPlugin<TItem extends AnyItem = AnyItem>(options: HistoryOptions = {}): HistoryPlugin<TItem> {
   const { limit = 100, groupWithin = 500, bindings = true } = options;
   const done: Step<TItem>[] = [];
   const undone: Step<TItem>[] = [];

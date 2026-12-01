@@ -1,4 +1,4 @@
-import { history } from '@timelined/history';
+import { historyPlugin } from '@timelined/history';
 import {
   type AnyItem,
   type AnyTrack,
@@ -10,7 +10,7 @@ import {
   editorPreset,
   frames,
   type KeyMode,
-  overwrite,
+  overwritePlugin,
   type Plugin,
   type SelectionCommands,
   Timeline,
@@ -81,7 +81,7 @@ const constraints = (defaults: readonly Constraint[]): Constraint[] => [
 ];
 
 /** Made once for the page: a new Plugin object would be a new history, with an empty stack. */
-const undo = history();
+const undo = historyPlugin();
 
 type Tool = 'select' | 'razor';
 
@@ -165,7 +165,7 @@ function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap:
   const { canUndo, canRedo } = useValue(undo.state);
   const [overwriting, setOverwriting] = useState(false);
   // A clip that is dropped on others cuts them, as the overwrite of an editor does.
-  useEffect(() => (overwriting ? timeline.use(overwrite()) : undefined), [timeline, overwriting]);
+  useEffect(() => (overwriting ? timeline.use(overwritePlugin()) : undefined), [timeline, overwriting]);
   const playing = usePlaying();
   const { ids } = useSelection();
   const current = useSyncExternalStore(tool.subscribe, () => tool.current);

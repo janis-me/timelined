@@ -52,10 +52,10 @@ function cut<TItem extends AnyItem>(
  * the cut.
  *
  * ```ts
- * const stop = timeline.use(overwrite());
+ * const stop = timeline.use(overwritePlugin());
  * ```
  */
-export function overwrite<TItem extends AnyItem = AnyItem>(): Plugin<TItem> {
+export function overwritePlugin<TItem extends AnyItem = AnyItem>(): Plugin<TItem> {
   return { name: 'overwrite', beforeCommit: overwriteCovered };
 }
 

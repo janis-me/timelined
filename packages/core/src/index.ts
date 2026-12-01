@@ -37,7 +37,7 @@ export type { ItemOptions, ItemPatch, ItemTypeDef, PartialItemOptions } from './
 export { defaultItemOptions } from './item-options';
 export type { OrderKey } from './order';
 export { orderBetween, orderKey } from './order';
-export { overwrite } from './overwrite';
+export { overwritePlugin } from './overwrite';
 export type {
   AnyPlugin,
   BindableCommands,
