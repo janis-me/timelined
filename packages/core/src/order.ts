@@ -12,8 +12,18 @@ export type OrderKey = string & { readonly [orderKeyBrand]: true };
 // biome-ignore lint/security/noSecrets: the alphabet of the keys, not a secret.
 const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 
+/** The digit with this value. */
+const digitAt = (value: number): string => DIGITS.charAt(value);
+
+/** The value of the first digit of a key. */
+function digitOf(key: string): number {
+  // The cast: a key is not empty.
+  return DIGITS.indexOf(key[0] as string);
+}
+
+/** Digits only, and not ending with the lowest digit, which adds nothing to the value of a key. */
 const isKey = (text: string): boolean =>
-  text.length > 0 && !text.endsWith(DIGITS[0] as string) && [...text].every(digit => DIGITS.includes(digit));
+  text.length > 0 && !text.endsWith(digitAt(0)) && [...text].every(digit => DIGITS.includes(digit));
 
 /** Checks that a stored text is a key, and gives it the type of one. */
 export function orderKey(text: string): OrderKey {
@@ -29,46 +39,46 @@ function midpoint(low: string, high: string | null): string {
   if (high !== null) {
     // The digits that both have stay, and the key is made of what follows them.
     let same = 0;
-    while ((low[same] ?? DIGITS[0]) === high[same]) {
+    while ((low[same] ?? digitAt(0)) === high[same]) {
       same += 1;
     }
     if (same > 0) {
       return high.slice(0, same) + midpoint(low.slice(same), high.slice(same));
     }
   }
-  const lowDigit = low ? DIGITS.indexOf(low[0] as string) : 0;
-  const highDigit = high === null ? DIGITS.length : DIGITS.indexOf(high[0] as string);
+  const lowDigit = low ? digitOf(low) : 0;
+  const highDigit = high === null ? DIGITS.length : digitOf(high);
   if (highDigit - lowDigit > 1) {
-    return DIGITS[Math.round((lowDigit + highDigit) / 2)] as string;
+    return digitAt(Math.round((lowDigit + highDigit) / 2));
   }
   // The first digits are next to each other: the key starts with the higher one when that is not the whole of `high`,
   // or else with the lower one, followed by a key after the rest of `low`.
   if (high !== null && high.length > 1) {
     return high.slice(0, 1);
   }
-  return DIGITS[lowDigit] + midpoint(low.slice(1), null);
+  return digitAt(lowDigit) + midpoint(low.slice(1), null);
 }
 
-const digitOf = (key: string): number => DIGITS.indexOf(key[0] as string);
-
-// At an end of a list a key is one digit up or down from the last one, not halfway to the limit: a list made by
-// adding at its end grows by one digit every 30 keys, not every 5.
-
+/**
+ * A key after `key`, for the end of a list. It is one digit up from `key`, not halfway to the limit: a list made by
+ * adding at its end grows by one digit every 30 keys, not every 5.
+ */
 function stepUp(key: string): string {
   const digit = digitOf(key);
   if (digit + 1 < DIGITS.length) {
-    return DIGITS[digit + 1] as string;
+    return digitAt(digit + 1);
   }
   return key[0] + (key.length > 1 ? stepUp(key.slice(1)) : midpoint('', null));
 }
 
+/** A key before `key`, for the start of a list: one digit down from `key`, as `stepUp`. */
 function stepDown(key: string): string {
   const digit = digitOf(key);
   if (digit > 1) {
-    return DIGITS[digit - 1] as string;
+    return digitAt(digit - 1);
   }
   // A key that starts with the lowest digit has more after it, as no key ends with that digit.
-  return DIGITS[0] + (digit === 0 ? stepDown(key.slice(1)) : midpoint('', null));
+  return digitAt(0) + (digit === 0 ? stepDown(key.slice(1)) : midpoint('', null));
 }
 
 /** A key after `before` and before `after`. Without one of them, there is no limit on that side. */
