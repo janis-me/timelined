@@ -130,7 +130,8 @@ const dragHandler: PointerHandler<AnyItem, PluginCommands<EditingCommands, Editi
       return null;
     }
     const { id } = target;
-    // Only the selection Plugin selects: without it, a drag on another Item would drag the selected ones.
+    // Without a `select` Command, which the selection Plugin brings, a drag on an Item that is not selected would drag
+    // the selected ones, so it starts no drag.
     if (!(timeline.state.selection.get().ids.includes(id) || 'select' in timeline.commands)) {
       return null;
     }
