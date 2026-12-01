@@ -1,8 +1,10 @@
-import type { AnyItem, GestureChange } from './records';
+import { type AnyItem, endOf, type GestureChange } from './records';
 import type { TimelineInstance } from './timeline';
 import type { TimeRange, View } from './view';
 
+/** What a snap source gets to give its times. New fields may be added to the context. */
 export interface SnapContext<TItem extends AnyItem = AnyItem> {
+  /** The Timeline of the drag. */
   timeline: TimelineInstance<TItem>;
   /** The View of the drag. Its zoom decides how far in time the reach in px is. */
   view: View;
@@ -14,7 +16,9 @@ export interface SnapContext<TItem extends AnyItem = AnyItem> {
 
 /** Where a drag snapped: the time where the edge is, and the key of the source of that time. */
 export interface Snap {
+  /** Where the edge that snapped is, after the snap. */
   time: number;
+  /** The `key` of the snap source that gave the time. */
   source: string;
 }
 
@@ -27,6 +31,7 @@ export interface SnapSource<TItem extends AnyItem = AnyItem> {
    * reach. 0 without it. The grid has -1, so it counts only when no edge or Playhead is within reach.
    */
   priority?: number;
+  /** The times to snap to, in the unit of the TimeModel. Times outside `context.range` are ignored. */
   candidates(context: SnapContext<TItem>): readonly number[];
 }
 
@@ -53,7 +58,7 @@ export function itemsSnap(): SnapSource {
         timeline
           .queryRange(trackId, range.start, range.end)
           .filter(item => !moving.has(item.id))
-          .flatMap(item => (item.duration === undefined ? [item.start] : [item.start, item.start + item.duration])),
+          .flatMap(item => (item.duration === undefined ? [item.start] : [item.start, endOf(item)])),
       );
     },
   };
@@ -64,13 +69,17 @@ export function playheadSnap(): SnapSource {
   return { key: 'playhead', candidates: ({ timeline }) => [timeline.now()] };
 }
 
-/** Of two times with the same priority that are equally close, the one from the earlier source wins. */
+/**
+ * The snap sources of the snapping Plugin, in this order: the edges of other Items (`itemsSnap()`), the Playhead
+ * (`playheadSnap()`) and the grid (`gridSnap()`). Of two times with the same priority that are equally close, the one
+ * from the earlier source wins.
+ */
 export const defaultSnapSources: readonly SnapSource[] = [itemsSnap(), playheadSnap(), gridSnap()];
 
 /** The times of the edges that a change moves, after the change. */
 function movingEdges(items: readonly AnyItem[], change: GestureChange): number[] {
   return items.flatMap(item => {
-    const end = item.duration === undefined ? [] : [item.start + item.duration];
+    const end = item.duration === undefined ? [] : [endOf(item)];
     if (change.kind === 'move') {
       return [item.start, ...end].map(time => time + change.delta);
     }

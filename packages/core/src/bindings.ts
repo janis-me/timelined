@@ -2,9 +2,11 @@ import type { AnyCommands, CommandCall } from './commands';
 import type { TimelineInstance } from './timeline';
 import type { View } from './view';
 
-/** What the mode of a Binding gets to decide whether it is active: the Timeline and the View of the key. */
+/** What the mode of a Binding gets to decide whether it is active. */
 export interface KeyModeContext {
+  /** The Timeline of the Bindings. */
   timeline: TimelineInstance;
+  /** The View that the key came through. */
   view: View;
 }
 
@@ -18,10 +20,12 @@ export interface KeyModeContext {
  *
  * A mode is compared by identity, so make it once, not in a render. `active` runs on key presses, an exclusive one on
  * every press, so it must be cheap and change nothing; an error in it goes to the caller of the key input, as one in a
- * Command does. The context only grows.
+ * Command does. New fields may be added to the context.
  */
 export interface KeyMode {
+  /** Whether the mode is on now. */
   active(context: KeyModeContext): boolean;
+  /** Whether the mode has the keys while it is active. */
   exclusive?: boolean | undefined;
 }
 
@@ -43,6 +47,7 @@ export interface KeyMode {
  * `Binding<SelectionCommands & Pick<FocusCommands, 'focusNext'>>`.
  */
 export type Binding<TCommands extends object = AnyCommands> = CommandCall<TCommands> & {
+  /** The key, with the modifier keys before it, such as `Mod+a`. */
   key: string;
   /** The mode it applies in. */
   when?: KeyMode | undefined;
@@ -56,7 +61,9 @@ export interface KeyPress {
   key: string;
   /** As `KeyboardEvent.code`. Without it, a press matches no place on the keyboard. */
   code?: string | undefined;
+  /** Whether Shift is held. */
   shift: boolean;
+  /** Whether Alt, Option on Apple devices, is held. */
   alt: boolean;
   /** The Command key on Apple devices and Ctrl elsewhere. */
   mod: boolean;
@@ -104,7 +111,7 @@ function matches(binding: Binding, press: KeyPress): boolean {
   // The plus sign separates the parts, so a key that is itself a plus is the end of the string.
   const isPlus = binding.key.endsWith('+');
   const parts = (isPlus ? binding.key.slice(0, -1) : binding.key).split('+');
-  const last = isPlus ? '+' : (parts.pop() as string);
+  const last = isPlus ? '+' : (parts.pop() ?? '');
   const key = last === 'Space' ? ' ' : last;
   // Punctuation and symbols of every script, such as ? or £, and not letters, digits or the space bar.
   // Some layouts need Shift for them, so a symbol that does not name Shift matches either way.

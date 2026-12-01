@@ -9,10 +9,11 @@ import { arrows, isSelectable } from './shared';
 
 /** The Commands of the selection Plugin. */
 export interface SelectionCommands {
-  /** Selects these Items alone. One Item is the anchor of the next range. */
+  /** Selects these Items alone. When it selects one Item, that Item is the anchor of the next range. */
   select: { ids: readonly string[] };
+  /** Selects nothing. The next range has no anchor. */
   clearSelection: undefined;
-  /** Selects every Item. */
+  /** Selects every Item. The next range has no anchor. */
   selectAll: undefined;
   /**
    * Adds the Item with the Focus to the Selection, or takes it out when it is selected. An Item that it adds is the
@@ -30,10 +31,12 @@ export interface SelectionCommands {
 /** The Commands of the focus Plugin that the selection Plugin runs, when it is there. */
 type SelectionUses = Pick<FocusCommands, 'focus' | 'focusNext'>;
 
+type SelectionBinding = Binding<SelectionCommands & SelectionUses>;
+
 /** Shift and an arrow key extend the Selection from the anchor. Enter toggles, Shift+Enter selects to the Focus. */
-const selectionBindings: readonly Binding<SelectionCommands & SelectionUses>[] = [
+const selectionBindings: readonly SelectionBinding[] = [
   ...Object.entries(arrows).map(
-    ([key, direction]): Binding<SelectionCommands & SelectionUses> => ({
+    ([key, direction]): SelectionBinding => ({
       key: `Shift+${key}`,
       command: 'focusNext',
       args: { direction, extend: true },
@@ -113,8 +116,10 @@ export const defaultSelectionRange: SelectionRange = ({ from, to, timeline }) =>
     return [from.id];
   }
   const visible = timeline.state.visibleTracks.get();
-  const indexOf = (item: AnyItem) => visible.findIndex(visibleTrack => visibleTrack.trackId === item.trackId);
-  const [first, last] = [indexOf(from), indexOf(to)].sort((x, y) => x - y) as [number, number];
+  const fromIndex = visible.findIndex(visibleTrack => visibleTrack.trackId === from.trackId);
+  const toIndex = visible.findIndex(visibleTrack => visibleTrack.trackId === to.trackId);
+  const first = Math.min(fromIndex, toIndex);
+  const last = Math.max(fromIndex, toIndex);
   if (first === -1) {
     return [from.id, to.id];
   }
@@ -140,7 +145,6 @@ export function selectionPlugin({
 }: {
   range?: SelectionRange;
 } = {}): Plugin<AnyItem, SelectionCommands, SelectionUses> {
-  // Where the next range starts, for each Timeline.
   const anchors: Anchors = new WeakMap();
   const rangeOf = (timeline: TimelineInstance, from: AnyItem, to: AnyItem): string[] =>
     selectable(timeline, range({ from, to, timeline }));

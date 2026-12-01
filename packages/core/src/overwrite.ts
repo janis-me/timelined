@@ -4,6 +4,16 @@ import { type AnyItem, endOf } from './records';
 import type { BeforeCommitContext } from './timeline';
 import type { TransactionWriter } from './transaction';
 
+/** Writes new times into an Item. */
+function setTimes<TItem extends AnyItem>(
+  tx: TransactionWriter<TItem>,
+  id: string,
+  times: Partial<Pick<AnyItem, 'start' | 'duration'>>,
+): void {
+  // The cast: a patch of the times, which every Item has.
+  tx.updateItem(id, times as Partial<Omit<TItem, 'id'>>);
+}
+
 /** Cuts the part of an Item from `start` to `end` out of it, as far as its options allow. */
 function cut<TItem extends AnyItem>(
   tx: TransactionWriter<TItem>,
@@ -16,19 +26,18 @@ function cut<TItem extends AnyItem>(
   const after = endOf(item) > end;
   const trimEnd = options.resizable === 'both' || options.resizable === 'end';
   const trimStart = options.resizable === 'both' || options.resizable === 'start';
-  // The casts: a patch of the times, which every Item has.
   if (before && after) {
     // The right part starts where the cut ends, and the left part is trimmed to where it starts.
     if (options.splittable && tx.splitItem(item.id, end)) {
-      tx.updateItem(item.id, { duration: start - item.start } as Partial<Omit<TItem, 'id'>>);
+      setTimes(tx, item.id, { duration: start - item.start });
     }
   } else if (before) {
     if (trimEnd) {
-      tx.updateItem(item.id, { duration: start - item.start } as Partial<Omit<TItem, 'id'>>);
+      setTimes(tx, item.id, { duration: start - item.start });
     }
   } else if (after) {
     if (trimStart) {
-      tx.updateItem(item.id, { start: end, duration: endOf(item) - end } as Partial<Omit<TItem, 'id'>>);
+      setTimes(tx, item.id, { start: end, duration: endOf(item) - end });
     }
   } else if (options.removable) {
     tx.removeItem(item.id);
