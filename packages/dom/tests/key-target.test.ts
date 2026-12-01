@@ -47,6 +47,63 @@ describe('without a key target', () => {
     expect(timeline.state.playing.get()).toBe(true);
   });
 
+  it('a key pressed on a focusable element around the root runs its Command after a press inside the root focused it', () => {
+    const { timeline, root, lane } = mountRegistered();
+    // A press on a part of the root that takes no focus gives it to the closest ancestor that does, as a tab panel.
+    const panel = document.createElement('div');
+    panel.tabIndex = 0;
+    root.replaceWith(panel);
+    panel.append(root);
+    press(lane);
+
+    panel.focus();
+    space(panel);
+
+    expect(timeline.state.playing.get()).toBe(true);
+  });
+
+  it('a key pressed on a focusable element around the root does nothing after the focus went there from an Item', () => {
+    const { timeline, root, a } = mountRegistered();
+    const panel = document.createElement('div');
+    panel.tabIndex = 0;
+    root.replaceWith(panel);
+    panel.append(root);
+    a.focus();
+
+    // As Shift+Tab out of the Timeline does.
+    panel.focus();
+    space(panel);
+
+    expect(timeline.state.playing.get()).toBe(false);
+  });
+
+  it('a key pressed on a focusable element around the root does nothing after a press on that element', () => {
+    const { timeline, root, lane } = mountRegistered();
+    const panel = document.createElement('div');
+    panel.tabIndex = 0;
+    root.replaceWith(panel);
+    panel.append(root);
+    press(lane);
+
+    press(panel);
+    space(panel);
+
+    expect(timeline.state.playing.get()).toBe(false);
+  });
+
+  it('a key pressed on a focusable element around the root does nothing when the focus went there first', () => {
+    const { timeline, root } = mountRegistered();
+    const panel = document.createElement('div');
+    panel.tabIndex = 0;
+    root.replaceWith(panel);
+    panel.append(root);
+
+    panel.focus();
+    space(panel);
+
+    expect(timeline.state.playing.get()).toBe(false);
+  });
+
   it('a key pressed outside the root does nothing after a press outside the root', () => {
     const { timeline, lane } = mountRegistered();
     press(lane);
