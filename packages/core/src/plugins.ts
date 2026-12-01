@@ -96,8 +96,8 @@ type BroughtBy<TPlugin> = TPlugin extends Plugin<infer _TItem, infer TCommands, 
 /**
  * The Commands that a list of Plugins brings: the type of `timeline.commands` of a Timeline with that list. Name it
  * once for the app, `type AppCommands = CommandsOf<typeof plugins>`, and use it where the Timeline comes without its
- * list, such as in a component that gets it from a context: `useTimeline<AppCommands>()`. A Plugin typed as
- * `AnyPlugin` adds none, as its Commands are not known: run them with their interface named.
+ * list, such as in a component that gets it from a context: `useTimeline<TimelineInstance<Clip, AppCommands>>()`.
+ * A Plugin typed as `AnyPlugin` adds none, as its Commands are not known: run them with their interface named.
  */
 export type CommandsOf<TPlugins extends readonly unknown[]> = UnionToIntersection<BroughtBy<Typed<TPlugins>>> & {};
 

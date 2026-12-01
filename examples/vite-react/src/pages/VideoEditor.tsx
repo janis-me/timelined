@@ -14,6 +14,7 @@ import {
   type Plugin,
   type SelectionCommands,
   Timeline,
+  type TimelineInstance,
   useCreateTimeline,
   useCreateView,
   usePlaying,
@@ -156,11 +157,11 @@ const tools: Plugin<AnyItem, ToolCommands, Pick<SelectionCommands, 'select'> & P
 
 const plugins = [...editorPreset(), undo, tools];
 
-/** The Commands of the Timeline of the page, for the components below its Provider. */
-type EditorCommands = CommandsOf<typeof plugins>;
+/** The Timeline of the page, with the Commands of its Plugins, for the components below its Provider. */
+type EditorTimeline = TimelineInstance<AnyItem, CommandsOf<typeof plugins>>;
 
 function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap: boolean) => void }): ReactNode {
-  const timeline = useTimeline<EditorCommands>();
+  const timeline = useTimeline<EditorTimeline>();
   const { canUndo, canRedo } = useValue(undo.state);
   const [overwriting, setOverwriting] = useState(false);
   // A clip that is dropped on others cuts them, as the overwrite of an editor does.

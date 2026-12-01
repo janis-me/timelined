@@ -1,6 +1,9 @@
 import {
   type AnyItem,
+  type AnyPlugin,
   type AnyTrack,
+  type BindableCommands,
+  type CheckPlugins,
   createTimeline,
   createView,
   type Tick as TickData,
@@ -8,12 +11,11 @@ import {
   type TimelineOptions,
   type View,
   type ViewOptions,
-  type VisibleTrack,
 } from '@timelined/core';
 import { createViewDom, followTime } from '@timelined/dom';
 import {
   type ComponentProps,
-  type ContextType,
+  type Context,
   memo,
   type ReactNode,
   type Ref,
@@ -35,7 +37,7 @@ import {
   ViewContext,
   VisibleTrackContext,
 } from './context';
-import { useItemOf, useSetOptions, useTicks, useTimeline, useValue } from './hooks';
+import { useItemOf, useMount, useSetOptions, useTicks, useTimeline, useValue } from './hooks';
 
 type DivProps = ComponentProps<'div'>;
 
@@ -105,37 +107,66 @@ function setRef<TElement>(ref: Ref<TElement> | undefined, element: TElement): ()
   return nothing;
 }
 
-function useViewContext(part: string): NonNullable<ContextType<typeof ViewContext>> {
-  const context = use(ViewContext);
-  if (!context) {
-    throw new Error(`<Timeline.${part}> must be rendered inside a <Timeline.Root>.`);
+/** The value of a context that the Part `parent` gives. Throws when the Part `part` is not rendered inside it. */
+function useInside<T>(context: Context<T | null>, part: string, parent: string): T {
+  const value = use(context);
+  if (value === null) {
+    throw new Error(`<Timeline.${part}> must be rendered inside a <Timeline.${parent}>.`);
   }
-  return context;
+  return value;
 }
 
-export type ProviderProps = { children?: ReactNode } & (
-  | { timeline: TimelineInstance }
-  | (TimelineOptions & { timeline?: undefined })
-);
+/** The props of a Provider that provides a Timeline made elsewhere, such as with `useCreateTimeline`. */
+export interface ProviderTimelineProps {
+  children?: ReactNode;
+  /** The Timeline for everything below the Provider. */
+  timeline: TimelineInstance;
+}
 
-/** Creates the Timeline for everything below it from its options, or provides the one from `timeline`. Renders no element. */
-export function Provider({ children, timeline: external, ...options }: ProviderProps): ReactNode {
+/**
+ * The props of a Provider that creates its Timeline: the options of `createTimeline`, typed by the list of Plugins in
+ * the same way.
+ */
+export type ProviderOptionsProps<
+  TItem extends AnyItem = AnyItem,
+  TPlugins extends readonly AnyPlugin<TItem>[] = readonly AnyPlugin<TItem>[],
+> = Omit<TimelineOptions<TItem, BindableCommands<TPlugins>>, 'plugins'> & {
+  children?: ReactNode;
+  plugins?: TPlugins | undefined;
+  timeline?: undefined;
+};
+
+/** The props of a Provider: a Timeline, or the options to create one from. */
+export type ProviderProps<
+  TItem extends AnyItem = AnyItem,
+  TPlugins extends readonly AnyPlugin<TItem>[] = readonly AnyPlugin<TItem>[],
+> = ProviderTimelineProps | (ProviderOptionsProps<TItem, TPlugins> & CheckPlugins<TPlugins>);
+
+/**
+ * Provides the Timeline of `timeline` to everything below it, or creates one from its options, which it gets in every
+ * render. The options are typed as those of `createTimeline`: a list of Plugins that disagree on a Command does not
+ * compile, and the Bindings name the Commands of the list. The Provider mounts the Timeline while it is on the page.
+ * Renders no element.
+ */
+export function Provider<
+  TItem extends AnyItem = AnyItem,
+  const TPlugins extends readonly AnyPlugin<TItem>[] = readonly AnyPlugin<TItem>[],
+>(props: ProviderProps<TItem, TPlugins>): ReactNode {
+  // The cast: the props were checked against the list of Plugins, and the Timeline reads them as plain options.
+  const {
+    children,
+    timeline: external,
+    ...options
+  } = props as { children?: ReactNode } & (ProviderTimelineProps | (TimelineOptions & { timeline?: undefined }));
   const [own] = useState(() => (external ? null : createTimeline(options)));
   useSetOptions(own, options);
   const timeline = external ?? own;
-  // Each user mounts it, so the setups of its Plugins run while one of them is on the page.
-  useEffect(() => timeline?.mount(), [timeline]);
+  useMount(timeline);
   return <TimelineContext value={timeline}>{children}</TimelineContext>;
 }
 
-type WithoutViewOptions = { [TName in keyof ViewOptions]?: undefined };
-
-/**
- * The Root makes its own View from the View options, or uses the one in `view`, which then has the options.
- * Its Timeline is the one of that View, or else `timeline`, or else the one of the `Provider` above.
- * Without any of them, the Root creates its own Timeline.
- */
-export type RootProps = DivProps & {
+/** What every Root takes, whichever way it gets its View. */
+export interface RootBaseProps extends DivProps {
   /** The component for each Item type. An Item without a type has the type `default`. */
   itemComponents?: Record<string, ItemComponent>;
   /**
@@ -145,11 +176,35 @@ export type RootProps = DivProps & {
    * are left to it.
    */
   keyTarget?: HTMLElement | Document | null | undefined;
-} & (
-    | (ViewOptions & { view?: undefined; timeline?: TimelineInstance })
-    /** A View from `useCreateView`, for components outside the Root that need it. */
-    | (WithoutViewOptions & { view: View; timeline?: undefined })
-  );
+}
+
+/**
+ * The props of a Root that makes its own View from the View options. `defaultViewport` is read once, the other options
+ * in every render. A View option that is removed goes back to its default.
+ */
+export interface RootOptionsProps extends RootBaseProps, ViewOptions {
+  view?: undefined;
+  /**
+   * The Timeline of the View. Without it, the one of the Provider above, or else a Timeline that the Root creates.
+   * It has to stay the same: give the Root a key to start over with another.
+   */
+  timeline?: TimelineInstance;
+}
+
+type WithoutViewOptions = { [TName in keyof ViewOptions]?: undefined };
+
+/** The props of a Root that renders a View made elsewhere. That View has the View options, so the Root takes none. */
+export interface RootViewProps extends RootBaseProps, WithoutViewOptions {
+  /**
+   * A View from `useCreateView`, for components outside the Root that need it. The Timeline of the Root is the one of
+   * this View. It has to stay the same.
+   */
+  view: View;
+  timeline?: undefined;
+}
+
+/** The props of a Root: the View options, or a View. */
+export type RootProps = RootOptionsProps | RootViewProps;
 
 const noItemComponents: Record<string, ItemComponent> = {};
 
@@ -181,7 +236,9 @@ function splitViewOptions(props: Record<string, unknown>): { viewOptions: ViewOp
 }
 
 /**
- * One View. `defaultViewport` is read once.
+ * The element of one View, which the Parts that show the View, such as `TrackLane` and `Ruler`, are rendered inside.
+ * It makes its own View, or renders the one of `view`. Its Timeline is the one of that View, or else `timeline`, or else the one of the
+ * Provider above, or else one that the Root creates. It mounts its Timeline while it is on the page.
  * Items and ticks render once the lanes have a width, so a Root that is not displayed renders none.
  */
 export function Root({
@@ -198,20 +255,20 @@ export function Root({
   const [own] = useState(() => (externalView || external || provided ? null : createTimeline()));
   const timeline = externalView?.timeline ?? external ?? provided ?? own;
   if (!timeline) {
-    throw new Error('<Timeline.Root> lost its Timeline: the timeline prop or the Provider was removed.');
+    throw new Error('<Timeline.Root> lost its Timeline: its timeline prop or the Provider above it was removed.');
   }
-  useEffect(() => timeline.mount(), [timeline]);
+  useMount(timeline);
 
   const [instances] = useState(() => {
     const view = externalView ?? createView(timeline, viewOptions);
     return { view, ownsView: !externalView, dom: createViewDom(view) };
   });
   if (externalView ? externalView !== instances.view : !instances.ownsView) {
-    throw new Error('<Timeline.Root> got another View: its view prop has to stay the same.');
+    throw new Error('<Timeline.Root> got another View: its view prop must stay the same.');
   }
   if (timeline !== instances.view.timeline) {
     throw new Error(
-      '<Timeline.Root> got another Timeline: its View is of the first one. Give the Root a key to start over with another.',
+      '<Timeline.Root> got another Timeline: its View belongs to the first one. Give the Root a key to start over with another.',
     );
   }
   // After every render, so the View has the controlled Viewport, the callback and the other options of this render.
@@ -240,6 +297,7 @@ export function Root({
   );
 }
 
+/** The props of `Tracks`: those of a div, with a function as children. */
 export interface TracksProps extends Omit<DivProps, 'children'> {
   /** Renders one visible Track. Without it, each is a `Track` with a `TrackLane`. `track` is undefined for the implicit Track of a Timeline without Tracks. */
   children?: (props: { track: AnyTrack | undefined; level: number }) => ReactNode;
@@ -253,7 +311,7 @@ function defaultTrack(): ReactNode {
   );
 }
 
-/** Holds the Tracks and renders each one. */
+/** Holds the Tracks that are not below a collapsed one, in display order, and renders each one. */
 export function Tracks({ children = defaultTrack, ...divProps }: TracksProps): ReactNode {
   const timeline = useTimeline();
   const visibleTracks = useValue(timeline.state.visibleTracks);
@@ -272,24 +330,17 @@ export function Tracks({ children = defaultTrack, ...divProps }: TracksProps): R
   );
 }
 
-function useVisibleTrack(part: string): VisibleTrack {
-  const visibleTrack = use(VisibleTrackContext);
-  if (!visibleTrack) {
-    throw new Error(`<Timeline.${part}> must be rendered inside a <Timeline.Tracks>.`);
-  }
-  return visibleTrack;
-}
-
-/** One Track. */
+/** The row of one Track, with its level in the tree of Tracks. It holds a `TrackHeader` and a `TrackLane`. */
 export function Track(divProps: DivProps): ReactNode {
-  const visibleTrack = useVisibleTrack('Track');
+  const visibleTrack = useInside(VisibleTrackContext, 'Track', 'Tracks');
   // biome-ignore lint/a11y/useSemanticElements: a Track holds Items that are positioned in time, which a table row cannot do
   // biome-ignore lint/a11y/useFocusableInteractive: a Track is a container, its cells take focus
   return <div role="row" aria-level={visibleTrack.level} {...divProps} data-timelined="track" />;
 }
 
+/** The header of a Track, for its name and the controls of the app, such as a mute button. */
 export function TrackHeader(divProps: DivProps): ReactNode {
-  useVisibleTrack('TrackHeader');
+  useInside(VisibleTrackContext, 'TrackHeader', 'Tracks');
   // biome-ignore lint/a11y/useSemanticElements: see Track
   // biome-ignore lint/a11y/useFocusableInteractive: a header holds the app's own controls, which take focus themselves
   return <div role="rowheader" {...divProps} data-timelined="track-header" />;
@@ -301,7 +352,7 @@ function DefaultItem({ item }: { item: AnyItem }): ReactNode {
 
 /** One Item of a lane. It renders again when its Item changes, not when the lane does or another Item changes. */
 const LaneItem = memo(function ItemOfLane({ id }: { id: string }): ReactNode {
-  const { view, itemComponents } = useViewContext('TrackLane');
+  const { view, itemComponents } = useInside(ViewContext, 'TrackLane', 'Root');
   const item = useItemOf(view.timeline, id);
   if (!item) {
     return null;
@@ -314,12 +365,14 @@ const LaneItem = memo(function ItemOfLane({ id }: { id: string }): ReactNode {
   );
 });
 
-/** Holds the Items of its Track and renders each one, inside an element that a pan moves. */
+/**
+ * Holds the Items of its Track that the View renders, which are those in its window and the ones that the Focus or a
+ * Preview needs, and renders each one with the component for its type, inside an element that a pan moves.
+ */
 export function TrackLane({ ref: forwarded, ...divProps }: Omit<DivProps, 'children'>): ReactNode {
-  const { view, dom } = useViewContext('TrackLane');
-  const visibleTrack = useVisibleTrack('TrackLane');
-  const ids = useValue(view.visibleItems(visibleTrack.trackId));
-  const { trackId } = visibleTrack;
+  const { view, dom } = useInside(ViewContext, 'TrackLane', 'Root');
+  const { trackId } = useInside(VisibleTrackContext, 'TrackLane', 'Tracks');
+  const ids = useValue(view.visibleItems(trackId));
   const own = useCallback((element: HTMLDivElement) => dom.trackLane(trackId, element), [dom, trackId]);
   const ref = useComposedRef(own, forwarded);
   const contentRef = useCallback((element: HTMLDivElement) => dom.content(element), [dom]);
@@ -334,23 +387,24 @@ export function TrackLane({ ref: forwarded, ...divProps }: Omit<DivProps, 'child
   );
 }
 
-/** The element of one Item. The DOM package writes its state attributes. */
+/**
+ * The element of one Item, which an Item component renders. The DOM package places it and writes its state
+ * attributes, its tabindex and its ARIA attributes. A Point gets `data-point`.
+ */
 export function Item({ ref: forwarded, ...divProps }: DivProps): ReactNode {
-  const { dom } = useViewContext('Item');
-  const item = use(ItemContext);
-  if (!item) {
-    throw new Error('<Timeline.Item> must be rendered inside a <Timeline.TrackLane>.');
-  }
-  const { id } = item;
+  const { dom } = useInside(ViewContext, 'Item', 'Root');
+  const { id, duration } = useInside(ItemContext, 'Item', 'TrackLane');
   const own = useCallback((element: HTMLDivElement) => dom.item(id, element), [dom, id]);
   const ref = useComposedRef(own, forwarded);
-  const point = item.duration === undefined ? '' : undefined;
+  const point = duration === undefined ? '' : undefined;
   // biome-ignore lint/a11y/useSemanticElements: an Item is positioned in time, which a table cell cannot be
   // biome-ignore lint/a11y/useFocusableInteractive: the tabindex is not a prop of this Part, the DOM package owns it
   return <div role="gridcell" {...divProps} data-timelined="item" data-point={point} ref={ref} />;
 }
 
+/** The props of `ResizeHandle`: those of a div, and the edge it resizes. */
 export interface ResizeHandleProps extends DivProps {
+  /** The edge of the Item that a drag of the handle moves. */
   edge: 'start' | 'end';
 }
 
@@ -360,11 +414,8 @@ export interface ResizeHandleProps extends DivProps {
  * A pointer is its only user: the `resize` Command is the way for keys and assistive technology.
  */
 export function ResizeHandle({ edge, ref: forwarded, ...divProps }: ResizeHandleProps): ReactNode {
-  const { view, dom } = useViewContext('ResizeHandle');
-  const item = use(ItemContext);
-  if (!item) {
-    throw new Error('<Timeline.ResizeHandle> must be rendered inside a <Timeline.Item>.');
-  }
+  const { view, dom } = useInside(ViewContext, 'ResizeHandle', 'Root');
+  const item = useInside(ItemContext, 'ResizeHandle', 'Item');
   const own = useCallback((element: HTMLDivElement) => dom.resizeHandle(edge, element), [dom, edge]);
   const ref = useComposedRef(own, forwarded);
   // Read for the render: the Item options can change with an option, a Plugin or the Track of the Item.
@@ -378,6 +429,7 @@ export function ResizeHandle({ edge, ref: forwarded, ...divProps }: ResizeHandle
   return <div aria-hidden="true" {...divProps} data-timelined="resize-handle" data-edge={edge} ref={ref} />;
 }
 
+/** The props of `Ruler`: those of a div, with a function as children. */
 export interface RulerProps extends Omit<DivProps, 'children'> {
   /** Has to render a `Tick`, which is what positions itself at the time of the tick. */
   children?: (tick: TickData) => ReactNode;
@@ -387,7 +439,7 @@ export interface RulerProps extends Omit<DivProps, 'children'> {
 
 /** The time scale. A click or a drag on it moves the Clock there. Hidden from assistive technology, which gets times from the Items. */
 export function Ruler({ children, seekOnDrag, ref: forwarded, ...divProps }: RulerProps): ReactNode {
-  const { dom } = useViewContext('Ruler');
+  const { dom } = useInside(ViewContext, 'Ruler', 'Root');
   const ticks = useTicks();
   const own = useCallback((element: HTMLDivElement) => dom.ruler(element, { seekOnDrag }), [dom, seekOnDrag]);
   const ref = useComposedRef(own, forwarded);
@@ -405,13 +457,10 @@ export function Ruler({ children, seekOnDrag, ref: forwarded, ...divProps }: Rul
   );
 }
 
-/** The element of one tick. Without children it shows the label of a major tick. */
+/** The element of one tick, which the DOM package places at its time. Without children it shows the label of a major tick. */
 export function Tick({ children, ref: forwarded, ...divProps }: DivProps): ReactNode {
-  const { dom } = useViewContext('Tick');
-  const tick = use(TickContext);
-  if (!tick) {
-    throw new Error('<Timeline.Tick> must be rendered inside a <Timeline.Ruler>.');
-  }
+  const { dom } = useInside(ViewContext, 'Tick', 'Root');
+  const tick = useInside(TickContext, 'Tick', 'Ruler');
   const { time } = tick;
   const own = useCallback((element: HTMLDivElement) => dom.tick(time, element), [dom, time]);
   const ref = useComposedRef(own, forwarded);
@@ -424,9 +473,13 @@ export function Tick({ children, ref: forwarded, ...divProps }: DivProps): React
   );
 }
 
-/** The line at the current time, over the lanes of the Root. Hidden from assistive technology until it can be moved with keys. */
+/**
+ * The line at the current time, over the lanes of the Root. The DOM package moves it in every frame while the Clock
+ * is playing, so this Part does not render again for it. Hidden from assistive technology until it can be moved with
+ * keys.
+ */
 export function Playhead({ ref: forwarded, ...divProps }: DivProps): ReactNode {
-  const { dom } = useViewContext('Playhead');
+  const { dom } = useInside(ViewContext, 'Playhead', 'Root');
   const own = useCallback((element: HTMLDivElement) => dom.playhead(element), [dom]);
   const ref = useComposedRef(own, forwarded);
   return <div aria-hidden="true" {...divProps} data-timelined="playhead" ref={ref} />;
@@ -434,7 +487,7 @@ export function Playhead({ ref: forwarded, ...divProps }: DivProps): ReactNode {
 
 /** The line at the time that a drag snapped to, over the lanes of the Root. It is a visual cue only. */
 export function SnapGuide({ ref: forwarded, ...divProps }: DivProps): ReactNode {
-  const { dom } = useViewContext('SnapGuide');
+  const { dom } = useInside(ViewContext, 'SnapGuide', 'Root');
   const own = useCallback((element: HTMLDivElement) => dom.snapGuide(element), [dom]);
   const ref = useComposedRef(own, forwarded);
   return <div aria-hidden="true" {...divProps} data-timelined="snap-guide" ref={ref} />;
@@ -442,7 +495,7 @@ export function SnapGuide({ ref: forwarded, ...divProps }: DivProps): ReactNode 
 
 /**
  * The current time as text, in the format of the TimeModel. The DOM package writes the text, in every frame while
- * the Clock is playing, so this Part does not render again for it.
+ * the Clock is playing, so this Part does not render again for it. It needs a Timeline above, from a Provider or a Root.
  */
 export function Time({ ref: forwarded, ...spanProps }: Omit<ComponentProps<'span'>, 'children'>): ReactNode {
   const timeline = useTimeline();
