@@ -1,14 +1,18 @@
 import type { AnyItem, GrabPart } from './records';
 
-/** What a message about a step of a grab gets. `time` is where the grabbed part of the Item with the Focus is now. */
+/** What the message about a step of keys gets, in a grab or a nudge. */
 export interface StepMessageContext<TItem extends AnyItem = AnyItem> {
+  /** The Items that the step moves. */
   items: readonly TItem[];
+  /** The part of the Items that the step moves. A nudge moves the whole Items. */
   part: GrabPart;
+  /** Where the moved part of the Item with the Focus is now. */
   time: number;
   /** The time in the format of the TimeModel. */
   formatted: string;
   /** The index of the visible Track of the Item with the Focus, from 0. */
   trackIndex: number;
+  /** Whether the step went to another Track. */
   trackChanged: boolean;
 }
 
@@ -21,9 +25,11 @@ export interface Messages<TItem extends AnyItem = AnyItem> {
   grab(context: { items: readonly TItem[]; name: string; part: GrabPart }): string;
   /** Another part of the grabbed Items was picked. */
   part(context: { part: GrabPart; time: number; formatted: string }): string;
+  /** Keys moved the grabbed part, or nudged the selected Items, by a step. */
   step(context: StepMessageContext<TItem>): string;
   /** A step changed nothing, because a Constraint or the last Track stopped it. Said once until a step succeeds. */
   limit(): string;
+  /** Keys dropped the grabbed Items, which commits the grab. */
   drop(context: { items: readonly TItem[] }): string;
   /** The grab was cancelled. The time is where the grabbed part is again. */
   cancel(context: { time: number; formatted: string }): string;
@@ -31,6 +37,7 @@ export interface Messages<TItem extends AnyItem = AnyItem> {
 
 const PART_NAMES: Record<GrabPart, string> = { start: 'Start edge', end: 'End edge', item: 'Whole item' };
 
+/** The messages in English, which the `messages` option of a Timeline replaces one by one. */
 export const defaultMessages: Messages = {
   grab: ({ items, name }) =>
     `Grabbed ${name}${items.length > 1 ? ` and ${items.length - 1} more` : ''}. ` +

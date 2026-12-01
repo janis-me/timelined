@@ -1,13 +1,16 @@
 import { checkAtMost, checkFinite, checkPositive, checkPositiveInteger } from './check';
 import { TimelinedError } from './errors';
 
+/** A line of the grid of a Ruler. */
 export interface Tick {
   time: number;
+  /** A major tick has a label, a minor one does not. */
   level: 'major' | 'minor';
   /** Only on a major tick. */
   label?: string;
 }
 
+/** What `TimeModel.ticks` gets. */
 export interface TickRequest {
   /** The range of times to return ticks for, both ends included. */
   start: number;
@@ -22,6 +25,7 @@ export interface TickRequest {
 
 /** Defines the unit of the times of a Timeline, and how they show on a Ruler. */
 export interface TimeModel {
+  /** The ticks of a range of times, in time order, no closer to each other than the request allows. */
   ticks(request: TickRequest): Tick[];
   /** `time` is a whole number, as every stored time is. */
   format(time: number): string;
@@ -33,8 +37,10 @@ export interface TimeModel {
   readonly steps?: { small: number; large: number } | undefined;
 }
 
+/** A request for more ticks than this is a mistake, as a wrong range or zoom, and throws. */
 const MAX_TICKS = 10_000;
 
+/** The steps between two ticks, in seconds, that read well on a clock. */
 const SECONDS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21_600, 43_200, 86_400];
 
 /** The smallest step of the ladder that is enough, or else ten times its largest step, as often as needed. */

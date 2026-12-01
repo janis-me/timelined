@@ -37,21 +37,28 @@ export interface TransactionData {
 export interface TransactionMeta {
   /**
    * `api` without it, or the source of the Command that runs `transact`: `user` when it runs with a View. A `transact`
-   * after an `await` in a Command no longer runs inside it.
+   * after an `await` in a Command runs outside the Command.
    */
   source?: TransactionSource | undefined;
   /** The name of the change, such as the Command that made it. The name of the Command that runs `transact` without it. */
   command?: string | undefined;
+  /** Data of the app or a package about the Transaction. */
   meta?: TransactionData | undefined;
 }
 
 /** One committed change of the document. */
 export interface Transaction<TItem extends AnyItem = AnyItem> {
+  /** From `createId` of the Timeline, or else a random UUID. */
   id: string;
+  /** Where the Transaction came from. */
   source: TransactionSource;
+  /** The name of the change, such as the Command that made it. */
   command?: string;
+  /** Data of the app or a package about the Transaction, from `TransactionMeta.meta`. */
   meta?: TransactionData;
+  /** The changes to the Items. */
   items: RecordsDiff<TItem>;
+  /** The changes to the Tracks. */
   tracks: RecordsDiff<AnyTrack>;
   /**
    * The Selection before the Transaction, and after it: with what `tx.setSelection` set, and without the Items that
@@ -79,12 +86,23 @@ export interface TransactionWriter<TItem extends AnyItem = AnyItem> {
    * inside the Item. The Constraints do not run. A `createId` that gives the same id twice makes a second split throw.
    */
   splitItem(id: string, at: number): string | null;
+  /** Adds an Item. Throws for an id that another Item has. */
   addItem(item: TItem): void;
+  /** Changes the fields of the patch on an Item. Throws for an Item that does not exist. */
   updateItem(id: string, patch: Partial<Omit<TItem, 'id'>>): void;
   /** Sets the whole Item: replaces the one with its id, which keeps its place in the order, or adds it. */
   putItem(item: TItem): void;
+  /** Removes an Item, if it exists. */
   removeItem(id: string): void;
+  /**
+   * Adds a Track. Throws for an id that another Track has. A Track without an order key gets one after its siblings,
+   * unless a sibling has none.
+   */
   addTrack(track: AnyTrack): void;
+  /**
+   * Changes the fields of the patch on a Track. Throws for a Track that does not exist. A Track that moves to another
+   * parent goes after its new siblings, unless the patch sets `order`.
+   */
   updateTrack(id: string, patch: Partial<Omit<AnyTrack, 'id'>>): void;
   /** Sets the whole Track: replaces the one with its id, which keeps its place in the order, or adds it. */
   putTrack(track: AnyTrack): void;
@@ -93,7 +111,7 @@ export interface TransactionWriter<TItem extends AnyItem = AnyItem> {
   /**
    * Sets the Selection when the Transaction commits, together with its records, so a change can select what it made,
    * such as the part of a split or the Items of a paste. Without a change of a record it sets the Selection alone:
-   * `transact` returns `null` and emits no Transaction. It does nothing in the Preview of a Gesture.
+   * `transact` returns `null` and emits no Transaction. It does nothing in the draft of a Preview.
    */
   setSelection(selection: Selection): void;
 }
@@ -106,11 +124,14 @@ interface DraftResult<TItem extends AnyItem> {
   transaction: Pick<Transaction<TItem>, 'items' | 'tracks'>;
 }
 
+/** The changes of a running Transaction, before it commits. */
 export interface Draft<TItem extends AnyItem> {
+  /** What the function of `transact` and the hooks write with. */
   writer: TransactionWriter<TItem>;
   /** Starts a round of hooks. `roundChanged` then says whether a record differs from how the round found it. */
   startRound(): void;
   roundChanged(): boolean;
+  /** Whether the writer aborted the Transaction. */
   aborted(): boolean;
   /** What `setSelection` set last, or `null`. */
   selection(): Selection | null;
@@ -258,11 +279,13 @@ function createRecords<TRecord extends { id: string }>(base: ReadonlyMap<string,
 
 /** What a draft needs from its Timeline: the Items of a Track as they were, and how to cut one. */
 export interface DraftContext<TItem extends AnyItem> {
+  /** The Items of a Track that overlap a range of times in the records that the draft starts from. */
   queryBase(trackId: string | undefined, start: number, end: number): TItem[];
   /** The two parts of a split, before `at` and from `at` on. */
   splitParts(item: TItem, at: number): [left: Partial<Omit<TItem, 'id'>>, right: TItem];
 }
 
+/** A draft that collects changes against the Items and Tracks it starts from, and leaves them as they are. */
 export function createDraft<TItem extends AnyItem>(
   baseItems: ReadonlyMap<string, TItem>,
   baseTracks: ReadonlyMap<string, AnyTrack>,

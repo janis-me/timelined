@@ -10,7 +10,9 @@ export interface AnyItem {
   trackId?: string;
   /** Integer time in the unit of the TimeModel. */
   start: number;
+  /** Integer time in the unit of the TimeModel. Without one, the Item is a Point. */
   duration?: number;
+  /** The name of the Item for people, such as in what a screen reader says. */
   label?: string;
   /** What may happen to this Item. It wins over its type, its Track and the Timeline. */
   options?: PartialItemOptions;
@@ -34,6 +36,7 @@ export function byTime(a: AnyItem, b: AnyItem): number {
 /** The loose base type of a Track. Tracks form a tree through `parentId`. */
 export interface AnyTrack {
   id: string;
+  /** The Track that this one is below. Without one, the Track is at the top level. */
   parentId?: string;
   /** A collapsed Track hides every Track below it. */
   collapsed?: boolean;
@@ -62,8 +65,9 @@ export interface Selection {
 }
 
 /**
- * What a Gesture would change, as the Command of the same name does. A move takes the selected Items by `delta` in time
- * and by `trackDelta` Tracks. A resize moves one edge of each selected Item that has a duration by `delta`.
+ * A move or a resize of the selected Items, as the Commands of the same names do. A move takes the selected Items by
+ * `delta` in time and by `trackDelta` Tracks. A resize moves one edge of each selected Item that has a duration by
+ * `delta`.
  */
 export type GestureChange =
   | { kind: 'move'; delta: number; trackDelta: number }

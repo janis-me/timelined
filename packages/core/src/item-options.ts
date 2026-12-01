@@ -7,18 +7,22 @@ export interface ItemOptions {
    * the Selection, so an Item that is not selectable is never moved, resized, split or removed by input.
    */
   selectable: boolean;
+  /** Whether a move can take it to another time or Track. */
   movable: boolean;
   /** Whether a move can take it to another Track. Without it, it moves in time only, while the rest of its group can change Track. */
   trackChangeable: boolean;
   /** Which edges a resize can move. */
   resizable: 'both' | 'start' | 'end' | 'none';
+  /** Whether the remove Command can remove it. */
   removable: boolean;
+  /** Whether the split Command can cut it into two. */
   splittable: boolean;
 }
 
 /** Options of one level. An undefined option falls back to the next level. */
 export type PartialItemOptions = { [Key in keyof ItemOptions]?: ItemOptions[Key] | undefined };
 
+/** The options of an Item that no level sets: everything is allowed. */
 export const defaultItemOptions: Readonly<ItemOptions> = {
   selectable: true,
   movable: true,

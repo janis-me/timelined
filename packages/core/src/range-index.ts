@@ -5,6 +5,7 @@ import type { RecordsDiff } from './transaction';
 export interface RangeIndex<TItem extends AnyItem> {
   /** Both ends of the range count. The result is in time order, and Items with the same start are in the order of their ids. */
   query(trackId: string | undefined, start: number, end: number): TItem[];
+  /** Replaces every Item. The index is built again on the next query. */
   reset(items: Iterable<TItem>): void;
   /** Follows a diff. `items` is every Item after it, for a diff too large to follow one change at a time. */
   apply(diff: RecordsDiff<TItem>, items: Iterable<TItem>): void;
@@ -95,6 +96,7 @@ function remove<TItem extends AnyItem>(index: TrackIndex<TItem>, item: TItem): v
   }
 }
 
+/** An empty range index. */
 export function createRangeIndex<TItem extends AnyItem>(): RangeIndex<TItem> {
   let source: Iterable<TItem> = [];
   // Built by the first query, so Items that are replaced as a whole and never queried cost nothing.

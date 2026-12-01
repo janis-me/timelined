@@ -6,9 +6,13 @@ import type { TimeModel } from './time-model';
 export interface Clock {
   /** Seconds, with fractions. */
   now(): number;
+  /** Whether the time passes. */
   readonly playing: boolean;
+  /** Lets the time pass from where it is. */
   play(): void;
+  /** Stops the time where it is. */
   pause(): void;
+  /** Moves the time to `seconds`, and keeps playing if it was. */
   seek(seconds: number): void;
   /** The listener is called for a play, a pause and a seek, and not while time passes. Returns the function that stops it. */
   subscribe(listener: () => void): () => void;
@@ -81,11 +85,13 @@ const TIME_STATE_MS = 100;
 export interface ClockState {
   /** The current time, updated ten times a second while playing. */
   readonly time: Readable<number>;
+  /** Whether the Clock is playing. */
   readonly playing: Readable<boolean>;
   /** The exact current time, with fractions. */
   now(): number;
 }
 
+/** The state of a Clock, in the unit of a TimeModel. Its listener on the Clock is never removed. */
 export function followClock(clock: Clock, timeModel: TimeModel): ClockState {
   // Seconds and back is not exact: 1001 ms would come back as 1000.9999999999999. A millionth of a unit is.
   const now = (): number => Math.round(timeModel.fromSeconds(clock.now()) * 1e6) / 1e6;
