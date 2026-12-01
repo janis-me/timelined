@@ -13,7 +13,7 @@ export type {
   CommandFunctions,
   NoCommands,
 } from './commands';
-export type { Constraint, ConstraintContext, Proposal } from './constraints';
+export type { Constraint, ConstraintContext, Proposal, ProposalOf } from './constraints';
 export { boundsConstraint, defaultConstraints, durationConstraint, tracksConstraint } from './constraints';
 export { constrain, itemsTaking, writeChange } from './edit-rules';
 export type { TimelinedErrorCode } from './errors';
