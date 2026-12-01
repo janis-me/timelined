@@ -2,17 +2,17 @@ import type { Binding } from '../bindings';
 import { checkFinite, checkInteger } from '../check';
 import type { CommandDef } from '../commands';
 import { defaultConstraints } from '../constraints';
-import { constrain, itemsTaking, writeChange } from '../edit-rules';
+import { constrain, itemsTaking, selectedItems, startChange, writeChange } from '../edit-rules';
 import type { Plugin, PluginCommands } from '../plugins';
 import type { PointerHandler } from '../pointer';
 import { batch } from '../reactive';
-import type { AnyItem, GestureChange } from '../records';
+import { type AnyItem, endOf, type GestureChange } from '../records';
 import { snapped } from '../snapping';
 import type { TimelineInstance } from '../timeline';
 import type { Transaction } from '../transaction';
 import type { FocusCommands } from './focus';
 import type { SelectionCommands } from './selection';
-import { formatTime, keyStepFrom, selectedItems } from './shared';
+import { announceStep, keyStepFrom } from './shared';
 
 /** The Commands of the editing Plugin. */
 export interface EditingCommands {
@@ -51,7 +51,13 @@ export interface EditingCommands {
 /** The Commands of other Plugins that a drag runs, when they are there. */
 type EditingUses = Pick<FocusCommands, 'focus'> & Pick<SelectionCommands, 'select'>;
 
-/** Makes a move or a resize of the selected Items at once, after the Constraints, as the commit of a drag would. */
+const ids = (items: readonly AnyItem[]): string[] => items.map(item => item.id);
+
+/**
+ * Makes a move or a resize of the selected Items at once, after the Constraints, as the commit of a drag would. Returns
+ * `false` when no selected Item can take the change, `null` when the Constraints rejected it or left nothing to change,
+ * and else the Transaction.
+ */
 function commitChange(timeline: TimelineInstance, change: GestureChange): Transaction | null | false {
   const items = itemsTaking(timeline, change);
   if (items.length === 0) {
@@ -64,9 +70,18 @@ function commitChange(timeline: TimelineInstance, change: GestureChange): Transa
   return timeline.transact(writeChange(timeline, ids(items), next));
 }
 
-const ids = (items: readonly AnyItem[]): string[] => items.map(item => item.id);
+/** The selected Items whose options allow an edit: the option of that edit, and `selectable`. */
+function selectedAllowing(timeline: TimelineInstance, option: 'removable' | 'splittable'): AnyItem[] {
+  return selectedItems(timeline).filter(item => {
+    const options = timeline.getItemOptions(item.id);
+    return options[option] && options.selectable;
+  });
+}
 
-/** Ends the Preview without a change: of a drag, or one of the app. */
+/** Whether a time is inside a Span, and not on one of its edges. */
+const isInside = (item: AnyItem, time: number): boolean =>
+  item.duration !== undefined && item.start < time && time < endOf(item);
+
 const cancel: CommandDef<undefined, AnyItem, EditingCommands> = {
   run({ timeline }) {
     if (!timeline.state.preview.get()) {
@@ -119,15 +134,18 @@ const dragHandler: PointerHandler<AnyItem, PluginCommands<EditingCommands, Editi
     if (!(timeline.state.selection.get().ids.includes(id) || 'select' in timeline.commands)) {
       return null;
     }
-    const start: GestureChange =
-      target.kind === 'item'
-        ? { kind: 'move', delta: 0, trackDelta: 0 }
-        : { kind: 'resize', edge: target.edge, delta: 0 };
+    const start = startChange(target.kind === 'item' ? 'item' : target.edge);
     const command = start.kind;
     let items: AnyItem[] = [];
     let shown: GestureChange | null = null;
     // The write that this drag showed last, so it knows its Preview from one that replaced it.
     let shownWrite: unknown = null;
+    function show(change: GestureChange): void {
+      const write = writeChange(timeline, ids(items), change);
+      timeline.setPreview({ ids: ids(items), write, meta: { source: 'user', command } });
+      // After setPreview, which throws for a write that throws and keeps the Preview before.
+      shownWrite = write;
+    }
     batch(() => {
       if ('focus' in timeline.commands) {
         timeline.run({ command: 'focus', args: { id } }, view);
@@ -145,20 +163,16 @@ const dragHandler: PointerHandler<AnyItem, PluginCommands<EditingCommands, Editi
     if (!shown) {
       return null;
     }
-    function show(change: GestureChange): void {
-      const write = writeChange(timeline, ids(items), change);
-      timeline.setPreview({ ids: ids(items), write, meta: { source: 'user', command } });
-      // After setPreview, which throws for a write that throws and keeps the Preview before.
-      shownWrite = write;
-    }
     const ours = (): boolean => timeline.state.preview.get()?.write === shownWrite;
-    // The start is kept as a time, so a pan or a zoom during the drag does not move the grab.
+    // The Track delta of the last move over a Track: a move over no Track keeps it.
     let trackDelta = 0;
     return {
       move(at) {
         if (!ours()) {
           return false;
         }
+        // From the time of the press and not its x, so the grabbed point stays under the pointer when the View pans or
+        // zooms.
         const delta = Math.round(at.time - time);
         let change: GestureChange;
         if (target.kind === 'itemEdge') {
@@ -221,7 +235,7 @@ export function editingPlugin(): Plugin<AnyItem, EditingCommands, EditingUses> {
       },
       nudge: {
         run({ timeline, view }, { direction, large = false }) {
-          const group = itemsTaking(timeline, { kind: 'move', delta: 0, trackDelta: 0 });
+          const group = itemsTaking(timeline, startChange('item'));
           const focused = timeline.state.focus.get()?.id;
           const reference = group.find(item => item.id === focused) ?? group[0];
           if (!reference) {
@@ -232,16 +246,11 @@ export function editingPlugin(): Plugin<AnyItem, EditingCommands, EditingUses> {
           // Said from the Transaction and not from the Items, which an owner of controlled Items passes back later.
           const moved = done ? done.items.updated[reference.id] : undefined;
           if (moved && moved[1].start !== moved[0].start) {
-            const at = moved[1].start;
-            const trackIndex = timeline.state.visibleTracks
-              .get()
-              .findIndex(visibleTrack => visibleTrack.trackId === reference.trackId);
-            timeline.announce('step', {
+            announceStep(timeline, {
               items: group,
               part: 'item',
-              time: at,
-              formatted: formatTime(timeline, at),
-              trackIndex,
+              item: reference,
+              time: moved[1].start,
               trackChanged: false,
             });
           } else {
@@ -253,17 +262,12 @@ export function editingPlugin(): Plugin<AnyItem, EditingCommands, EditingUses> {
       split: {
         run({ timeline }, { at = timeline.now() }) {
           checkFinite('The time of a split', at);
-          const inside = (time: number) => (item: AnyItem) =>
-            item.duration !== undefined && item.start < time && time < item.start + item.duration;
-          const group = selectedItems(timeline).filter(item => {
-            const { splittable, selectable } = timeline.getItemOptions(item.id);
-            return inside(at)(item) && splittable && selectable;
-          });
+          const group = selectedAllowing(timeline, 'splittable').filter(item => isInside(item, at));
           if (group.length === 0) {
             return false;
           }
           const next = constrain(timeline, { kind: 'split', at, items: group });
-          const cut = next ? group.filter(inside(next.at)) : [];
+          const cut = next ? group.filter(item => isInside(item, next.at)) : [];
           if (next && cut.length > 0) {
             timeline.transact(tx => {
               for (const item of cut) {
@@ -276,10 +280,7 @@ export function editingPlugin(): Plugin<AnyItem, EditingCommands, EditingUses> {
       },
       remove: {
         run({ timeline }) {
-          const removable = selectedItems(timeline).filter(item => {
-            const { removable: canRemove, selectable } = timeline.getItemOptions(item.id);
-            return canRemove && selectable;
-          });
+          const removable = selectedAllowing(timeline, 'removable');
           if (removable.length === 0) {
             return false;
           }

@@ -1,19 +1,26 @@
 import { changed, takesChange } from './change';
 import { checkFinite, checkInteger } from './check';
-import { constrained, limitedTrackDelta } from './constraints';
-import type { AnyItem, GestureChange, SplitChange } from './records';
+import { constrained, groupTrackDelta, type ProposalOf } from './constraints';
+import type { AnyItem, GestureChange, GrabPart, SplitChange } from './records';
 import type { TimelineInstance } from './timeline';
 import type { TransactionWriter } from './transaction';
+
+/** The Items of the Selection, in its order. An id that is not an Item, or not yet, is left out. */
+export function selectedItems(timeline: TimelineInstance): AnyItem[] {
+  return timeline.state.selection.get().ids.flatMap(id => timeline.getItem(id) ?? []);
+}
 
 /**
  * The selected Items whose options let them take a move or a resize: the group of that change. Every Gesture and
  * Command that moves or resizes the selected Items starts from it, so they agree on which Items change.
  */
 export function itemsTaking(timeline: TimelineInstance, change: GestureChange): AnyItem[] {
-  return timeline.state.selection
-    .get()
-    .ids.flatMap(id => timeline.getItem(id) ?? [])
-    .filter(item => takesChange(item, timeline.getItemOptions(item.id), change));
+  return selectedItems(timeline).filter(item => takesChange(item, timeline.getItemOptions(item.id), change));
+}
+
+/** The change that a Gesture on a part of the Items starts from: a move of the whole Items, or a resize of an edge. */
+export function startChange(part: GrabPart): GestureChange {
+  return part === 'item' ? { kind: 'move', delta: 0, trackDelta: 0 } : { kind: 'resize', edge: part, delta: 0 };
 }
 
 /**
@@ -23,7 +30,7 @@ export function itemsTaking(timeline: TimelineInstance, change: GestureChange): 
  */
 export function constrain<TChange extends GestureChange | SplitChange>(
   timeline: TimelineInstance,
-  proposal: TChange & { readonly items: readonly AnyItem[] },
+  proposal: ProposalOf<TChange>,
 ): TChange | null {
   if (proposal.kind !== 'split') {
     checkFinite('The delta of a change', proposal.delta);
@@ -35,12 +42,21 @@ export function constrain<TChange extends GestureChange | SplitChange>(
   if (next?.kind !== 'move' || next.trackDelta === 0) {
     return next;
   }
-  const trackDelta = limitedTrackDelta(
-    timeline.state.visibleTracks.get(),
-    proposal.items.filter(item => timeline.getItemOptions(item.id).trackChangeable),
-    next.trackDelta,
-  );
+  const trackDelta = groupTrackDelta(timeline, proposal.items, next.trackDelta);
   return trackDelta === next.trackDelta ? next : { ...next, trackDelta };
+}
+
+/**
+ * The change of a group for one of its Items: an Item whose options keep it on its Track moves in time only. An id that
+ * only the owner of controlled Items knows yet has the options of every Item, so it takes the whole change.
+ */
+export function changeForItem(timeline: TimelineInstance, id: string, change: GestureChange): GestureChange {
+  return change.kind === 'move' &&
+    change.trackDelta !== 0 &&
+    timeline.getItem(id) !== undefined &&
+    !timeline.getItemOptions(id).trackChangeable
+    ? { ...change, trackDelta: 0 }
+    : change;
 }
 
 /**
@@ -58,15 +74,7 @@ export function writeChange(
     for (const id of ids) {
       const item = tx.getItem(id);
       if (item) {
-        const own =
-          // An Item that only the owner of controlled Items knows yet has the options of every Item.
-          change.kind === 'move' &&
-          change.trackDelta !== 0 &&
-          timeline.getItem(id) !== undefined &&
-          !timeline.getItemOptions(id).trackChangeable
-            ? { ...change, trackDelta: 0 }
-            : change;
-        tx.updateItem(id, changed(visibleTracks, item, own));
+        tx.updateItem(id, changed(visibleTracks, item, changeForItem(timeline, id, change)));
       }
     }
   };
