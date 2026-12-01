@@ -3,6 +3,7 @@ import {
   type AnyTrack,
   type Constraint,
   durationConstraint,
+  editorPreset,
   type ItemTypeDef,
   Timeline,
   useCreateTimeline,
@@ -10,6 +11,9 @@ import {
 } from '@timelined/react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { TryThis } from '../TryThis';
+
+// Made once, outside of a render: new Plugin objects would set up again and start over.
+const plugins = editorPreset();
 
 const tracks: AnyTrack[] = [{ id: 'video' }, { id: 'voice' }, { id: 'music' }];
 
@@ -137,7 +141,7 @@ export function Rules(): ReactNode {
     ],
     [rules],
   );
-  const timeline = useCreateTimeline({ defaultItems: items, defaultTracks: tracks, constraints, itemTypes });
+  const timeline = useCreateTimeline({ defaultItems: items, defaultTracks: tracks, constraints, itemTypes, plugins });
 
   return (
     <main>

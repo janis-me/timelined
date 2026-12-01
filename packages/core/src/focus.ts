@@ -1,5 +1,7 @@
-import type { BaselineCommands } from './commands';
 import type { AnyItem, VisibleTrack } from './records';
+
+/** Where the Focus moves: to the Item before or after in time, or to a Track above or below. */
+export type FocusDirection = 'previous' | 'next' | 'up' | 'down';
 
 /**
  * The Item that the Focus moves to from `current`, or undefined when there is none in that direction.
@@ -9,7 +11,7 @@ export function neighbourOf<TItem extends AnyItem>(
   visibleTracks: readonly VisibleTrack[],
   itemsOf: (trackId: string | undefined) => TItem[],
   current: TItem | undefined,
-  direction: BaselineCommands['focusNext']['direction'],
+  direction: FocusDirection,
 ): TItem | undefined {
   if (!current) {
     return visibleTracks.map(visibleTrack => itemsOf(visibleTrack.trackId)[0]).find(first => first !== undefined);

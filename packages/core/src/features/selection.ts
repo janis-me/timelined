@@ -1,8 +1,84 @@
-import { selectionBindings } from '../bindings';
-import type { Plugin } from '../plugins';
+import type { Binding } from '../bindings';
+import type { Plugin, PluginCommands } from '../plugins';
+import type { PointerHandler } from '../pointer';
+import { batch } from '../reactive';
 import type { AnyItem } from '../records';
 import type { TimelineInstance } from '../timeline';
-import { isSelectable } from './shared';
+import type { FocusCommands } from './focus';
+import { arrows, isSelectable } from './shared';
+
+/** The Commands of the selection Plugin. */
+export interface SelectionCommands {
+  /** Selects these Items alone. One Item is the anchor of the next range. */
+  select: { ids: readonly string[] };
+  clearSelection: undefined;
+  /** Selects every Item. */
+  selectAll: undefined;
+  /**
+   * Adds the Item with the Focus to the Selection, or takes it out when it is selected. An Item that it adds is the
+   * anchor of the next range.
+   */
+  toggleSelection: undefined;
+  /**
+   * Selects the range from the anchor to an Item, the Item with the Focus without `to`, in place of the range that went
+   * from the same anchor before. The anchor is the Item that a plain click, a plain arrow key or `toggleSelection` last
+   * selected. Without one, it selects the Item alone. The range comes from the `range` option of `selectionPlugin`.
+   */
+  selectRange: { to?: string };
+}
+
+/** The Commands of the focus Plugin that the selection Plugin runs, when it is there. */
+type SelectionUses = Pick<FocusCommands, 'focus' | 'focusNext'>;
+
+/** Shift and an arrow key extend the Selection from the anchor. Enter toggles, Shift+Enter selects to the Focus. */
+const selectionBindings: readonly Binding<SelectionCommands & SelectionUses>[] = [
+  ...Object.entries(arrows).map(
+    ([key, direction]): Binding<SelectionCommands & SelectionUses> => ({
+      key: `Shift+${key}`,
+      command: 'focusNext',
+      args: { direction, extend: true },
+      repeat: true,
+    }),
+  ),
+  { key: 'Enter', command: 'toggleSelection' },
+  { key: 'Shift+Enter', command: 'selectRange', args: {} },
+  { key: 'Mod+a', command: 'selectAll' },
+];
+
+/**
+ * A click on an Item selects it alone, with Mod it toggles it, and with Shift it selects the range from the anchor to
+ * it. It also moves the Focus there. A click on empty space clears the Selection, unless Shift or Mod is held.
+ */
+const selectionPointer: PointerHandler<AnyItem, PluginCommands<SelectionCommands, SelectionUses>> = {
+  click({ target, shift, mod }, { timeline, view }) {
+    if (target.kind === 'empty') {
+      if (!(shift || mod)) {
+        timeline.run({ command: 'clearSelection' }, view);
+      }
+      return true;
+    }
+    if (target.kind !== 'item' && target.kind !== 'itemEdge') {
+      return false;
+    }
+    const { id } = target;
+    // The Item can be gone by now, for example when its element is still on the page for a moment.
+    if (timeline.getItem(id)) {
+      batch(() => {
+        if ('focus' in timeline.commands) {
+          timeline.run({ command: 'focus', args: { id } }, view);
+        }
+        if (shift) {
+          timeline.run({ command: 'selectRange', args: { to: id } }, view);
+        } else if (mod) {
+          timeline.run({ command: 'toggleSelection' }, view);
+        } else {
+          timeline.run({ command: 'select', args: { ids: [id] } }, view);
+        }
+      });
+    }
+    return true;
+  },
+};
 
 /** The Item that the next range starts from, and the range that last went from it. */
 interface Anchor {
@@ -59,7 +135,11 @@ export const defaultSelectionRange: SelectionRange = ({ from, to, timeline }) =>
  * Selecting Items: one, every one, a toggle and a range, with the keys for them. `range` gives the Items of a range,
  * `defaultSelectionRange` without it. Each Timeline gets its own anchor, also from one Plugin object.
  */
-export function selectionPlugin({ range = defaultSelectionRange }: { range?: SelectionRange } = {}): Plugin {
+export function selectionPlugin({
+  range = defaultSelectionRange,
+}: {
+  range?: SelectionRange;
+} = {}): Plugin<AnyItem, SelectionCommands, SelectionUses> {
   // Where the next range starts, for each Timeline.
   const anchors: Anchors = new WeakMap();
   const rangeOf = (timeline: TimelineInstance, from: AnyItem, to: AnyItem): string[] =>
@@ -130,5 +210,6 @@ export function selectionPlugin({ range = defaultSelectionRange }: { range?: Sel
       },
     },
     bindings: selectionBindings,
+    pointerHandlers: [selectionPointer],
   };
 }

@@ -10,16 +10,16 @@ export type Target =
 /**
  * A neutral input event: an input that is already recognized, such as a click, with what it hit.
  * A positive `px` of a pan moves the Viewport to later times.
- * The `x` of a click is where the pointer was, in px from the left edge of the Viewport. A click on the Ruler moves the Clock
- * to the time there. A click on an Item selects it alone, with `mod` it toggles it, and with `shift` it selects the range
- * from the anchor to it. A click on empty space clears the Selection, unless `shift` or `mod` is held.
- * A drag starts where the pointer went down. Its `x` is in px from the left edge of the Viewport, and its `trackIndex` is the index
- * of the Track under the pointer, or `null` when it is over none. `dragStart` returns whether a drag started: the moves
- * and the end are for that drag. A drag on the Ruler moves the Clock with the pointer, from its start on. A drag on an Item
- * selects it, unless it is selected already, and is a Gesture that moves the selected Items: it commits when the drag ends,
- * and changes nothing when the drag ends cancelled. A drag on an edge of an Item is the same, with a Gesture that resizes
- * the selected Items at that edge. A click on an edge is a click on its Item. Both drags snap when the View snaps, and
- * `mod`, the Command key on Apple devices and Ctrl elsewhere, held during a move turns that around while it is held.
+ * The `x` of a click is where the pointer was, in px from the left edge of the Viewport. A drag starts where the pointer
+ * went down. Its `x` is in px from the left edge of the Viewport, and its `trackIndex` is the index of the Track under
+ * the pointer, or `null` when it is over none. `mod` is the Command key on Apple devices and Ctrl elsewhere.
+ * A click and the start of a drag go to the pointer handlers of the Plugins, the last Plugin first, and the View maps
+ * nothing itself. `click` returns whether a handler took it, and `dragStart` whether a drag started: the moves and the
+ * end are for that drag. The Plugins of `editorPreset`: a click or a drag on the Ruler moves the Clock (playback); a
+ * click on an Item selects it alone, with `mod` toggles it and with `shift` selects the range from the anchor, and a
+ * click on empty space clears the Selection unless `shift` or `mod` is held (selection); a drag on an Item moves the
+ * selected Items and one on an edge resizes them, both snapping when the View snaps, with `mod` turning that around
+ * (editing).
  * The `delta` of a zoom is in px of a wheel, and a negative value zooms in. Its `x` is in px from the left edge of the Viewport.
  */
 export type ViewInput =

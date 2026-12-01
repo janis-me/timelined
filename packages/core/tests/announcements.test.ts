@@ -1,11 +1,13 @@
-import { createTimeline, frames, type TimelineOptions } from '@timelined/core';
+import { createTimeline, editorPreset, frames } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
+import type { PresetOptions } from './fixtures/options';
+import { showChange } from './fixtures/preview';
 
 /**
  * Frames at 30 per second. Two Tracks; `a` ("Interview") is on the first from 30 to 60, selected and with the Focus,
  * `b` on the second.
  */
-function setup(options: TimelineOptions = {}) {
+function setup({ plugins = editorPreset(), ...options }: PresetOptions = {}) {
   const timeline = createTimeline({
     timeModel: frames({ fps: 30 }),
     defaultTracks: [{ id: 't1' }, { id: 't2' }],
@@ -15,6 +17,7 @@ function setup(options: TimelineOptions = {}) {
     ],
     defaultSelection: { kind: 'item', ids: ['a'] },
     ...options,
+    plugins,
   });
   timeline.commands.focus({ id: 'a' });
   const messages: string[] = [];
@@ -25,6 +28,7 @@ function setup(options: TimelineOptions = {}) {
 describe('the times in announcements', () => {
   it('are whole times of the TimeModel, also for an Item at a time with a fraction', () => {
     const timeline = createTimeline({
+      plugins: editorPreset(),
       defaultItems: [{ id: 'a', start: 130.25, duration: 100 }],
       defaultSelection: { kind: 'item', ids: ['a'] },
     });
@@ -33,7 +37,7 @@ describe('the times in announcements', () => {
     timeline.on('announce', ({ message }) => messages.push(message));
     timeline.commands.grab({});
 
-    timeline.commands.cancel();
+    timeline.commands.cancelGrab();
 
     expect(messages.at(-1)).toMatch(/at 0:00\.130\.$/);
   });
@@ -117,14 +121,52 @@ describe('the announcements of a grab', () => {
     const { timeline, messages } = setup();
     timeline.commands.grab({});
 
-    timeline.commands.cancel();
+    timeline.commands.cancelGrab();
 
     expect(messages.at(-1)).toBe('Cancelled, back at 0:00:01:00.');
   });
 
-  it('say nothing when a Gesture of a drag is cancelled', () => {
+  it('say that the grab was cancelled when its Preview ends otherwise, as the DOM package ends it on Tab', () => {
     const { timeline, messages } = setup();
-    timeline.setGesture({ kind: 'move', delta: 5, trackDelta: 0 });
+    timeline.mount();
+    timeline.commands.grab({});
+    timeline.commands.grabStep({ direction: 'later' });
+
+    timeline.setPreview(null);
+
+    expect(messages.at(-1)).toBe('Cancelled, back at 0:00:01:00.');
+  });
+
+  it('say no cancel when code commits the Preview of the grab', () => {
+    const { timeline, messages } = setup();
+    timeline.mount();
+    timeline.commands.grab({});
+    timeline.commands.grabStep({ direction: 'later' });
+    const before = messages.length;
+
+    timeline.commitPreview();
+
+    expect(messages.slice(before)).toEqual([]);
+  });
+
+  it('say a drop, a cancel and a step of a mounted Timeline once', () => {
+    const { timeline, messages } = setup({
+      messages: { step: () => 'step', drop: () => 'drop', cancel: () => 'cancel' },
+    });
+    timeline.mount();
+    timeline.commands.grab({});
+
+    timeline.commands.grabStep({ direction: 'later' });
+    timeline.commands.drop();
+    timeline.commands.grab({});
+    timeline.commands.cancelGrab();
+
+    expect(messages.filter(message => message !== messages[0])).toEqual(['step', 'drop', 'cancel']);
+  });
+
+  it('say nothing when a Preview that is not a grab is cancelled', () => {
+    const { timeline, messages } = setup();
+    showChange(timeline, { kind: 'move', delta: 5, trackDelta: 0 });
 
     timeline.commands.cancel();
 

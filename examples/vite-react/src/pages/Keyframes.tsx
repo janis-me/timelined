@@ -1,6 +1,8 @@
 import {
   type AnyItem,
   type AnyTrack,
+  type CommandsOf,
+  editorPreset,
   frames,
   Timeline,
   type TimelineInstance,
@@ -12,6 +14,12 @@ import {
 } from '@timelined/react';
 import type { ReactNode } from 'react';
 import { TryThis } from '../TryThis';
+
+// Made once, outside of a render: new Plugin objects would set up again and start over.
+const plugins = editorPreset();
+
+/** The Commands of the Timeline of the page, for the components below its Provider. */
+type KeyframesCommands = CommandsOf<typeof plugins>;
 
 const FPS = 30;
 
@@ -84,7 +92,7 @@ const itemComponents = { default: KeyframeItem };
 
 /** The name of the property, its value at the playhead, and a button that adds a keyframe there with that value. */
 function PropertyHeader({ trackId }: { trackId: string }): ReactNode {
-  const timeline = useTimeline();
+  const timeline = useTimeline<KeyframesCommands>();
   const time = useTime();
   // Read for the render: the value changes when a keyframe moves, too.
   useItems();
@@ -118,7 +126,7 @@ function PropertyHeader({ trackId }: { trackId: string }): ReactNode {
 }
 
 function Transport(): ReactNode {
-  const timeline = useTimeline();
+  const timeline = useTimeline<KeyframesCommands>();
   const playing = usePlaying();
   return (
     <div className="toolbar">
@@ -135,11 +143,12 @@ function Transport(): ReactNode {
 
 /** Five seconds of animation at 30 frames per second, with one Track per property of a layer. */
 export function Keyframes(): ReactNode {
-  const timeline = useCreateTimeline<Keyframe>({
+  const timeline = useCreateTimeline({
     timeModel: frames({ fps: FPS }),
     defaultItems: keyframes,
     defaultTracks: tracks,
     itemOptions,
+    plugins,
   });
   return (
     <main>

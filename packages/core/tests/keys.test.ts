@@ -1,15 +1,28 @@
-import { type Binding, createTimeline, createView, defaultBindings, type TimelineOptions } from '@timelined/core';
+import {
+  type Binding,
+  type CommandsOf,
+  createTimeline,
+  createView,
+  type EditorPreset,
+  editorPreset,
+  type FocusCommands,
+  type KeyMode,
+  type KeyModeContext,
+  type PlaybackCommands,
+} from '@timelined/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PresetOptions } from './fixtures/options';
 
 const noMods = { shift: false, alt: false, mod: false, repeat: false };
 
-function setup(options: TimelineOptions = {}) {
+function setup({ plugins = editorPreset(), ...options }: PresetOptions = {}) {
   const timeline = createTimeline({
     defaultItems: [
       { id: 'a', start: 0, duration: 50 },
       { id: 'b', start: 500, duration: 50 },
     ],
     ...options,
+    plugins,
   });
   const view = createView(timeline, { defaultViewport: { zoom: 1 } });
   view.setWidth(100);
@@ -118,7 +131,7 @@ describe('the default Binding of the Space key', () => {
 });
 
 describe('the bindings option', () => {
-  const next: Binding = { key: 'j', command: 'focusNext', args: { direction: 'next' } };
+  const next: Binding<FocusCommands> = { key: 'j', command: 'focusNext', args: { direction: 'next' } };
 
   it('replaces the default Bindings when it is a list', () => {
     const { press } = setup({ bindings: [next] });
@@ -133,8 +146,8 @@ describe('the bindings option', () => {
   });
 
   it('lets a later Binding win over an earlier one with the same key', () => {
-    const play: Binding = { key: 'ArrowRight', command: 'play' };
-    const { timeline, press } = setup({ bindings: [...defaultBindings, play] });
+    const play: Binding<PlaybackCommands> = { key: 'ArrowRight', command: 'play' };
+    const { timeline, press } = setup({ bindings: defaults => [...defaults, play] });
     timeline.commands.focus({ id: 'a' });
 
     press('ArrowRight');
@@ -192,7 +205,7 @@ describe('a key that repeats because it is held', () => {
 
 describe('the bindings option as a function', () => {
   it('is called once for several key presses', () => {
-    const bindings = vi.fn((defaults: readonly Binding[]) => defaults);
+    const bindings = vi.fn((defaults: readonly Binding<CommandsOf<EditorPreset>>[]) => defaults);
     const { press } = setup({ bindings });
 
     press('ArrowRight');
@@ -298,5 +311,124 @@ describe('a Binding for a symbol', () => {
     const { press } = setup({ bindings: [{ key: 'Mod+?', command: 'play' }] });
 
     expect(press('?', { shift: true })).toBe(false);
+  });
+});
+
+describe('a Binding with a mode in when', () => {
+  const app = { razor: false };
+  const razorOn: KeyMode = { active: () => app.razor };
+
+  it('applies while its mode is active', () => {
+    app.razor = true;
+    const { press } = setup({ bindings: defaults => [...defaults, { key: 'x', command: 'play', when: razorOn }] });
+
+    expect(press('x')).toBe(true);
+  });
+
+  it('does not apply while its mode is not active', () => {
+    app.razor = false;
+    const { press } = setup({ bindings: defaults => [...defaults, { key: 'x', command: 'play', when: razorOn }] });
+
+    expect(press('x')).toBe(false);
+  });
+
+  it('leaves the Bindings without a mode in effect while a mode that is not exclusive is active', () => {
+    app.razor = true;
+    const { timeline, press } = setup({
+      bindings: defaults => [...defaults, { key: 'x', command: 'play', when: razorOn }],
+    });
+    timeline.commands.focus({ id: 'a' });
+
+    press('ArrowRight');
+
+    expect(timeline.state.focus.get()?.id).toBe('b');
+  });
+
+  it('gets the Timeline and the View of the key', () => {
+    const active = vi.fn((_context: KeyModeContext) => true);
+    const { timeline, view, press } = setup({
+      bindings: defaults => [...defaults, { key: 'x', command: 'play', when: { active } }],
+    });
+
+    press('x');
+
+    expect(active.mock.calls[0]?.[0]).toEqual({ timeline, view });
+  });
+});
+
+describe('an exclusive mode', () => {
+  const app = { stepping: true };
+  const stepping: KeyMode = { active: () => app.stepping, exclusive: true };
+  const stepBinding: Binding<PlaybackCommands> = { key: 's', command: 'play', when: stepping };
+
+  it('keeps every Binding without its mode from applying while it is active', () => {
+    app.stepping = true;
+    const { timeline, press } = setup({ bindings: defaults => [...defaults, stepBinding] });
+    timeline.commands.focus({ id: 'a' });
+
+    press('ArrowRight');
+
+    expect(timeline.state.focus.get()?.id).toBe('a');
+  });
+
+  it('leaves a key that it does not bind to the page', () => {
+    app.stepping = true;
+    const { press } = setup({ bindings: defaults => [...defaults, stepBinding] });
+
+    expect(press('ArrowRight')).toBe(false);
+  });
+
+  it('runs its own Bindings', () => {
+    app.stepping = true;
+    const { press } = setup({ bindings: defaults => [...defaults, stepBinding] });
+
+    expect(press('s')).toBe(true);
+  });
+
+  it('keeps the other Bindings while it is not active', () => {
+    app.stepping = false;
+    const { timeline, press } = setup({ bindings: defaults => [...defaults, stepBinding] });
+    timeline.commands.focus({ id: 'a' });
+
+    press('ArrowRight');
+
+    expect([timeline.state.focus.get()?.id, press('s')]).toEqual(['b', false]);
+  });
+
+  it('wins over another active exclusive mode when its Binding comes later in the list', () => {
+    app.stepping = true;
+    const other: KeyMode = { active: () => true, exclusive: true };
+    const { press } = setup({
+      bindings: defaults => [...defaults, { key: 'o', command: 'play', when: other }, stepBinding],
+    });
+
+    expect([press('s'), press('o')]).toEqual([true, false]);
+  });
+});
+
+describe('the modes of the Bindings', () => {
+  it('keep the keys for an exclusive mode whose Bindings run Commands that no Plugin has', () => {
+    const tool: KeyMode = { active: () => true, exclusive: true };
+    // Without the playback Plugin, so no Plugin has the play Command.
+    const { timeline, press } = setup({
+      plugins: editorPreset({ playback: false }),
+      bindings: defaults => [...defaults, { key: 'z', command: 'play', when: tool }],
+    });
+    timeline.commands.focus({ id: 'a' });
+
+    press('ArrowRight');
+
+    expect(timeline.state.focus.get()?.id).toBe('a');
+  });
+
+  it('ask a mode that is not exclusive only for a key that one of its Bindings has', () => {
+    const active = vi.fn(() => true);
+    const { press } = setup({
+      bindings: defaults => [...defaults, { key: 'x', command: 'play', when: { active } }],
+    });
+
+    press('ArrowRight');
+
+    expect(active).not.toHaveBeenCalled();
   });
 });

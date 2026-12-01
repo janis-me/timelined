@@ -1,5 +1,15 @@
-import { type AnyItem, type AnyTrack, Timeline, type TimelineInstance, useTimeline } from '@timelined/react';
+import {
+  type AnyItem,
+  type AnyTrack,
+  editorPreset,
+  Timeline,
+  type TimelineInstance,
+  useTimeline,
+} from '@timelined/react';
 import { type ReactNode, useEffect, useState } from 'react';
+
+// Made once, outside of a render: new Plugin objects would set up again and start over.
+const plugins = editorPreset();
 
 const sizes = [
   { label: '10,000 Items on 20 Tracks', tracks: 20, itemsPerTrack: 500 },
@@ -102,7 +112,7 @@ function StressTimeline({ size, controlled }: { size: Size; controlled: boolean 
   const [items, setItems] = useState(data.items);
   const itemProps = controlled ? { items, onItemsChange: setItems } : { defaultItems: data.items };
   return (
-    <Timeline.Provider {...itemProps} defaultTracks={data.tracks}>
+    <Timeline.Provider {...itemProps} defaultTracks={data.tracks} plugins={plugins}>
       <EditButtons size={size} />
       <Timeline.Root className="timeline" defaultViewport={{ zoom: 0.05 }}>
         <Timeline.Ruler />

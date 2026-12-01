@@ -1,10 +1,11 @@
-import { overwrite, Timeline, type View } from '@timelined/react';
+import { editorPreset, overwrite, Timeline, type View } from '@timelined/react';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { ExposeView } from './fixtures/components';
+import { showChange } from './fixtures/preview';
 import { itemElements, render } from './fixtures/render';
 
-describe('a lane during a Gesture', () => {
+describe('a lane during a Preview', () => {
   it('renders the part that a beforeCommit hook adds in the Preview, and the Items it removes go', async () => {
     let view: View | undefined;
     const container = await render(
@@ -15,7 +16,7 @@ describe('a lane during a Gesture', () => {
           { id: 'short', start: 900, duration: 50 },
         ]}
         defaultSelection={{ kind: 'item', ids: ['cutter'] }}
-        plugins={defaults => [...defaults, overwrite()]}
+        plugins={[...editorPreset(), overwrite()]}
       >
         <Timeline.Root style={{ width: 1000 }} defaultViewport={{ zoom: 1 }}>
           <Timeline.Tracks>
@@ -30,9 +31,9 @@ describe('a lane during a Gesture', () => {
       </Timeline.Provider>,
     );
 
-    act(() => view?.timeline.setGesture({ kind: 'move', delta: 400, trackDelta: 0 }));
+    act(() => view && showChange(view.timeline, { kind: 'move', delta: 400, trackDelta: 0 }));
     const during = itemElements(container).map(element => element.style.transform);
-    act(() => view?.timeline.setGesture({ kind: 'move', delta: 850, trackDelta: 0 }));
+    act(() => view && showChange(view.timeline, { kind: 'move', delta: 850, trackDelta: 0 }));
     const over = itemElements(container).map(element => element.style.transform);
 
     expect([during, over]).toEqual([

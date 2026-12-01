@@ -2,12 +2,15 @@ import {
   type Constraint,
   type ConstraintContext,
   createTimeline,
+  createView,
   defaultConstraints,
+  editorPreset,
   type Proposal,
   type TimelineOptions,
   tracksConstraint,
 } from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
+import { showChange } from './fixtures/preview';
 
 const invalid = expect.objectContaining({ code: 'invalid-argument' });
 
@@ -25,6 +28,7 @@ const rejectAll: Constraint = { key: 'reject', apply: () => null };
 /** Three Tracks, with `a` and `b` on the first and `c` on the second. `a` and `b` are selected. */
 function setup(constraints?: TimelineOptions['constraints']) {
   const timeline = createTimeline({
+    plugins: editorPreset(),
     defaultTracks: [{ id: 't1' }, { id: 't2' }, { id: 't3' }],
     defaultItems: [
       { id: 'a', trackId: 't1', start: 100, duration: 100 },
@@ -179,47 +183,56 @@ describe('tracksConstraint', () => {
   });
 });
 
-describe('a Gesture', () => {
+describe('a Preview of a move', () => {
   it('is narrowed by the Constraints', () => {
     const { timeline } = setup(defaults => [...defaults, notBeforeZero]);
 
-    timeline.setGesture({ kind: 'move', delta: -300, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: -300, trackDelta: 0 });
 
-    expect(timeline.state.gesture.get()).toEqual({ kind: 'move', ids: ['a', 'b'], delta: -100, trackDelta: 0 });
-  });
-
-  it('keeps its last change when a Constraint rejects the next one', () => {
-    const rules: { reject: boolean } = { reject: false };
-    const { timeline } = setup([{ key: 'switch', apply: proposal => (rules.reject ? null : proposal) }]);
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
-
-    rules.reject = true;
-    timeline.setGesture({ kind: 'move', delta: 80, trackDelta: 0 });
-
-    expect(timeline.state.gesture.get()?.delta).toBe(50);
-  });
-
-  it('does not start when a Constraint rejects its first change', () => {
-    const { timeline } = setup([rejectAll]);
-
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
-
-    expect(timeline.state.gesture.get()).toBeNull();
+    const shown = timeline.state.preview.get()?.items;
+    expect([shown?.get('a')?.start, shown?.get('b')?.start]).toEqual([0, 400]);
   });
 
   it('commits the narrowed change', () => {
     const { timeline, startOf } = setup(defaults => [...defaults, notBeforeZero]);
-    timeline.setGesture({ kind: 'move', delta: -300, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: -300, trackDelta: 0 });
 
-    timeline.commitGesture();
+    timeline.commitPreview();
 
     expect([startOf('a'), startOf('b')]).toEqual([0, 400]);
+  });
+});
+
+describe('a drag', () => {
+  it('keeps its last change when a Constraint rejects the next one', () => {
+    const rules: { reject: boolean } = { reject: false };
+    const { timeline } = setup([{ key: 'switch', apply: proposal => (rules.reject ? null : proposal) }]);
+    const view = createView(timeline, { defaultViewport: { zoom: 1 }, snap: false });
+    view.setWidth(1000);
+    view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 150, trackIndex: 0 });
+    view.input({ type: 'dragMove', x: 200, trackIndex: 0 });
+
+    rules.reject = true;
+    view.input({ type: 'dragMove', x: 230, trackIndex: 0 });
+
+    expect(timeline.state.preview.get()?.items.get('a')?.start).toBe(150);
+  });
+
+  it('does not start when a Constraint rejects its first change', () => {
+    const { timeline } = setup([rejectAll]);
+    const view = createView(timeline, { defaultViewport: { zoom: 1 }, snap: false });
+    view.setWidth(1000);
+
+    const started = view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 150, trackIndex: 0 });
+
+    expect([started, timeline.state.preview.get()]).toEqual([false, null]);
   });
 });
 
 describe('a move without the tracks Constraint', () => {
   it('still stops at the last Track, as the Items of a group cannot leave the Tracks', () => {
     const timeline = createTimeline({
+      plugins: editorPreset(),
       defaultTracks: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
       defaultItems: [{ id: 'x', trackId: 'a', start: 0, duration: 10 }],
       defaultSelection: { kind: 'item', ids: ['x'] },

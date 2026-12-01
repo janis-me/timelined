@@ -2,6 +2,7 @@ import {
   type BeforeCommitHook,
   createTimeline,
   createView,
+  editorPreset,
   type TimelineInstance,
   type Transaction,
 } from '@timelined/core';
@@ -18,6 +19,7 @@ function addHook(timeline: TimelineInstance, beforeCommit: BeforeCommitHook): ()
 /** `a` from 0 to 100 and `b` from 200 to 300, on the Track `t1`. */
 function setup() {
   const timeline = createTimeline({
+    plugins: editorPreset(),
     defaultTracks: [{ id: 't1' }],
     defaultItems: [
       { id: 'a', trackId: 't1', start: 0, duration: 100 },

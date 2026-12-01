@@ -1,5 +1,6 @@
-import { createTimeline, createView, type TimelineOptions } from '@timelined/core';
+import { createTimeline, createView, editorPreset, type SelectionRange, selectionPlugin } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
+import type { PresetOptions } from './fixtures/options';
 
 const noMods = { shift: false, alt: false, mod: false, repeat: false };
 
@@ -7,7 +8,7 @@ const noMods = { shift: false, alt: false, mod: false, repeat: false };
  * Three Tracks. On `t1`: `before` from 0 to 100, `a` from 100 to 200, `a2` from 200 to 300 and `late` from 600 to 700.
  * On `t2`: `b` from 150 to 250 and the Point `p` at 400. On `t3`: `c` from 250 to 450.
  */
-function setup(options: TimelineOptions = {}) {
+function setup({ plugins = editorPreset(), ...options }: PresetOptions = {}) {
   const timeline = createTimeline({
     defaultTracks: [{ id: 't1' }, { id: 't2' }, { id: 't3' }],
     defaultItems: [
@@ -20,6 +21,7 @@ function setup(options: TimelineOptions = {}) {
       { id: 'c', trackId: 't3', start: 250, duration: 200 },
     ],
     ...options,
+    plugins,
   });
   const view = createView(timeline);
   const click = (id: string, mods: { shift?: boolean; mod?: boolean } = {}) =>
@@ -269,8 +271,10 @@ describe('the selectRange Command', () => {
     expect(timeline.commands.selectRange({})).toBe(false);
   });
 
-  it('takes its range from the selectionRange option', () => {
-    const { click, selected } = setup({ selectionRange: ({ from, to }) => [from.id, to.id] });
+  it('takes its range from the range option of selectionPlugin', () => {
+    const { click, selected } = setup({
+      plugins: editorPreset({ selection: selectionPlugin({ range: ({ from, to }) => [from.id, to.id] }) }),
+    });
     click('a');
 
     click('c', { shift: true });
@@ -278,14 +282,13 @@ describe('the selectRange Command', () => {
     expect(selected()).toEqual(['a', 'c']);
   });
 
-  it('gives the selectionRange option the two Items', () => {
+  it('gives the range function the two Items', () => {
     const pairs: string[][] = [];
-    const { click } = setup({
-      selectionRange: ({ from, to }) => {
-        pairs.push([from.id, to.id]);
-        return [];
-      },
-    });
+    const range: SelectionRange = ({ from, to }) => {
+      pairs.push([from.id, to.id]);
+      return [];
+    };
+    const { click } = setup({ plugins: editorPreset({ selection: selectionPlugin({ range }) }) });
     click('a');
 
     click('c', { shift: true });

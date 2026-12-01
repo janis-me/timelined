@@ -4,14 +4,19 @@ import {
   createTimeline,
   createView,
   defaultItemOptions,
-  type TimelineOptions,
+  editorPreset,
 } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
+import type { PresetOptions } from './fixtures/options';
+import { showChange } from './fixtures/preview';
 
 const unknownItem = expect.objectContaining({ code: 'unknown-item' });
 
 /** `inner` is a Track inside `outer`. `a` is on `inner`, `b` on `outer`, both 100 long and selected. */
-function setup(options: TimelineOptions = {}, overrides: { a?: Partial<AnyItem>; tracks?: AnyTrack[] } = {}) {
+function setup(
+  { plugins = editorPreset(), ...options }: PresetOptions = {},
+  overrides: { a?: Partial<AnyItem>; tracks?: AnyTrack[] } = {},
+) {
   const timeline = createTimeline({
     defaultTracks: overrides.tracks ?? [{ id: 'outer' }, { id: 'inner', parentId: 'outer' }],
     defaultItems: [
@@ -20,6 +25,7 @@ function setup(options: TimelineOptions = {}, overrides: { a?: Partial<AnyItem>;
     ],
     defaultSelection: { kind: 'item', ids: ['a', 'b'] },
     ...options,
+    plugins,
   });
   const spanOf = (id: string) => {
     const item = timeline.getItem(id);
@@ -148,12 +154,12 @@ describe('an Item that is not movable', () => {
     ]);
   });
 
-  it('is not part of a Gesture', () => {
+  it('is not part of a Preview of a move', () => {
     const { timeline } = setup({}, { a: { options: { movable: false } } });
 
-    timeline.setGesture({ kind: 'move', delta: 50, trackDelta: 0 });
+    showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
 
-    expect(timeline.state.gesture.get()?.ids).toEqual(['b']);
+    expect(timeline.state.preview.get()?.ids).toEqual(['b']);
   });
 
   it('stays where it is in a drag that starts on it, while the other selected Items move', () => {
@@ -162,7 +168,7 @@ describe('an Item that is not movable', () => {
 
     view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 10, trackIndex: 0 });
 
-    expect(timeline.state.gesture.get()?.ids).toEqual(['b']);
+    expect(timeline.state.preview.get()?.ids).toEqual(['b']);
   });
 
   it('starts no drag when it is the only one that would move', () => {
@@ -209,15 +215,15 @@ describe('an Item that cannot change its Track', () => {
     expect(spanOf('b')).toEqual(['inner', 300, 100]);
   });
 
-  it('stays on its Track in the Preview of a Gesture', () => {
+  it('stays on its Track in the Preview of a move', () => {
     const { timeline } = setup(
       {},
       { a: { options: { trackChangeable: false } }, tracks: [{ id: 'outer' }, { id: 'inner' }, { id: 'below' }] },
     );
 
-    timeline.setGesture({ kind: 'move', delta: 0, trackDelta: 1 });
+    showChange(timeline, { kind: 'move', delta: 0, trackDelta: 1 });
 
-    expect(timeline.state.previews.get().get('a')?.trackId).toBe('inner');
+    expect(timeline.state.preview.get()?.items.get('a')?.trackId).toBe('inner');
   });
 });
 

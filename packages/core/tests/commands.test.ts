@@ -1,12 +1,37 @@
-import { type CommandCall, createTimeline, createView, defaultBindings } from '@timelined/core';
+import {
+  type AnyItem,
+  type CommandCall,
+  type CommandDef,
+  createTimeline,
+  createView,
+  type EditingCommands,
+  editorPreset,
+  type NoCommands,
+  type PlaybackCommands,
+  type Plugin,
+  type PluginCommands,
+  type SelectionCommands,
+} from '@timelined/core';
 import { describe, expect, it, vi } from 'vitest';
 
-declare module '@timelined/core' {
-  interface Commands {
-    /** A Command of this test. */
-    selectFirst: { count: number };
-    notRegistered: undefined;
-  }
+/** The Commands of the app of these tests. */
+interface AppCommands {
+  selectFirst: { count: number };
+}
+
+/** A Plugin of the app with the Command `selectFirst`, which runs the select Command of the selection Plugin. */
+function app(
+  run: CommandDef<
+    AppCommands['selectFirst'],
+    AnyItem,
+    PluginCommands<AppCommands, Pick<SelectionCommands, 'select'>>
+  >['run'],
+) {
+  const plugin: Plugin<AnyItem, AppCommands, Pick<SelectionCommands, 'select'>> = {
+    name: 'app',
+    commands: { selectFirst: { run } },
+  };
+  return plugin;
 }
 
 function timelineWithTwoItems() {
@@ -15,23 +40,12 @@ function timelineWithTwoItems() {
       { id: 'a', start: 0, duration: 1000 },
       { id: 'b', start: 2000, duration: 1000 },
     ],
-    plugins: defaults => [
-      ...defaults,
-      {
-        name: 'app',
-        commands: {
-          selectFirst: {
-            run({ timeline }, { count }) {
-              const ids = [...timeline.state.items.get().keys()].slice(0, count);
-              if (ids.length === 0) {
-                return false;
-              }
-              timeline.commands.select({ ids });
-              return true;
-            },
-          },
-        },
-      },
+    plugins: [
+      ...editorPreset(),
+      app(({ timeline }, { count }) => {
+        const ids = [...timeline.state.items.get().keys()].slice(0, count);
+        return ids.length > 0 && timeline.run({ command: 'select', args: { ids } });
+      }),
     ],
   });
 }
@@ -45,7 +59,7 @@ describe('a Command', () => {
 
   it('runs from a call that is data', () => {
     const timeline = timelineWithTwoItems();
-    const call: CommandCall = { command: 'select', args: { ids: ['b'] } };
+    const call: CommandCall<SelectionCommands> = { command: 'select', args: { ids: ['b'] } };
 
     timeline.run(call);
 
@@ -71,7 +85,7 @@ describe('a Command of the app', () => {
   it('gets no View when it is called from code', () => {
     const run = vi.fn();
     const timeline = createTimeline({
-      plugins: defaults => [...defaults, { name: 'app', commands: { selectFirst: { run } } }],
+      plugins: [...editorPreset(), app(run)],
     });
 
     timeline.commands.selectFirst({ count: 1 });
@@ -82,7 +96,7 @@ describe('a Command of the app', () => {
   it('gets the View that it is run with', () => {
     const run = vi.fn();
     const timeline = createTimeline({
-      plugins: defaults => [...defaults, { name: 'app', commands: { selectFirst: { run } } }],
+      plugins: [...editorPreset(), app(run)],
     });
     const view = createView(timeline);
 
@@ -91,11 +105,15 @@ describe('a Command of the app', () => {
     expect(run).toHaveBeenCalledWith({ timeline, view }, { count: 1 });
   });
 
-  it('replaces the Command of the core with its name', () => {
+  it('replaces the Command of an earlier Plugin with its name', () => {
+    const keep: Plugin<AnyItem, Pick<SelectionCommands, 'clearSelection'>> = {
+      name: 'keep',
+      commands: { clearSelection: { run: () => false } },
+    };
     const timeline = createTimeline({
       defaultSelection: { kind: 'item', ids: ['a'] },
       defaultItems: [{ id: 'a', start: 0 }],
-      plugins: defaults => [...defaults, { name: 'app', commands: { clearSelection: { run: () => false } } }],
+      plugins: [...editorPreset(), keep],
     });
 
     timeline.commands.clearSelection();
@@ -108,7 +126,7 @@ describe('a Command that is not registered', () => {
   it('throws when it is run', () => {
     const timeline = createTimeline();
 
-    expect(() => timeline.run({ command: 'notRegistered' })).toThrow(
+    expect(() => timeline.run<{ notRegistered: undefined }>({ command: 'notRegistered' })).toThrow(
       expect.objectContaining({ code: 'unknown-command' }),
     );
   });
@@ -120,7 +138,7 @@ describe('a Command that a key runs', () => {
   it('gets the View that the key came through', () => {
     const run = vi.fn();
     const timeline = createTimeline({
-      plugins: defaults => [...defaults, { name: 'app', commands: { selectFirst: { run } } }],
+      plugins: [...editorPreset(), app(run)],
       bindings: [{ key: 'f', command: 'selectFirst', args: { count: 1 } }],
     });
     const view = createView(timeline);
@@ -132,7 +150,7 @@ describe('a Command that a key runs', () => {
 
   it('leaves the key to the page when it returns false', () => {
     const timeline = createTimeline({
-      plugins: defaults => [...defaults, { name: 'app', commands: { selectFirst: { run: () => false } } }],
+      plugins: [...editorPreset(), app(() => false)],
       bindings: [{ key: 'f', command: 'selectFirst', args: { count: 1 } }],
     });
 
@@ -141,8 +159,20 @@ describe('a Command that a key runs', () => {
 });
 
 describe('the Bindings of the config', () => {
-  it('gives the default Bindings without the option', () => {
-    expect(createTimeline().state.config.get().bindings).toEqual(defaultBindings);
+  it('gives the Bindings of the Plugins in list order without the option', () => {
+    const one: Plugin<AnyItem, NoCommands, Pick<EditingCommands, 'remove'>> = {
+      name: 'one',
+      bindings: [{ key: 'x', command: 'remove' }],
+    };
+    const two: Plugin<AnyItem, NoCommands, Pick<PlaybackCommands, 'play'>> = {
+      name: 'two',
+      bindings: [{ key: 'y', command: 'play' }],
+    };
+    const timeline = createTimeline({
+      plugins: [one, two],
+    });
+
+    expect(timeline.state.config.get().bindings.map(binding => binding.key)).toEqual(['x', 'y']);
   });
 
   it('gives what the function of the option made of the defaults', () => {

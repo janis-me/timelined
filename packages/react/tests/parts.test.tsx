@@ -1,4 +1,4 @@
-import { createTimeline, Timeline } from '@timelined/react';
+import { createTimeline, editorPreset, Timeline } from '@timelined/react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
@@ -245,7 +245,7 @@ describe('the setup of a Plugin in React', () => {
   it('runs while a Provider of its Timeline is on the page, and is undone when it goes', async () => {
     const undo = vi.fn();
     const setup = vi.fn(() => undo);
-    const timeline = createTimeline({ plugins: defaults => [...defaults, { name: 'setup', setup }] });
+    const timeline = createTimeline({ plugins: [...editorPreset(), { name: 'setup', setup }] });
     const container = document.createElement('div');
     document.body.replaceChildren(container);
     const root = createRoot(container);

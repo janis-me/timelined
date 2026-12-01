@@ -1,6 +1,8 @@
 import {
   type AnyItem,
   type AnyTrack,
+  type CommandsOf,
+  editorPreset,
   Timeline,
   useCreateView,
   usePlaying,
@@ -10,6 +12,12 @@ import {
   type View,
 } from '@timelined/react';
 import { type ReactNode, useState } from 'react';
+
+// Made once, outside of a render: new Plugin objects would set up again and start over.
+const plugins = editorPreset();
+
+/** The Commands of the Timeline of the page, for the components below its Provider. */
+type BasicsCommands = CommandsOf<typeof plugins>;
 
 const tracks: AnyTrack[] = [{ id: 'video' }, { id: 'audio' }, { id: 'music', parentId: 'audio' }];
 
@@ -31,7 +39,7 @@ const itemComponents = { marker: Marker };
 
 /** Lives outside the Root and still reads and changes the Timeline, through the Provider. */
 function Toolbar(): ReactNode {
-  const timeline = useTimeline();
+  const timeline = useTimeline<BasicsCommands>();
   const { ids } = useSelection();
   const playing = usePlaying();
 
@@ -101,7 +109,7 @@ function ViewControls({ view }: { view: View }): ReactNode {
 }
 
 function Header({ track, level }: { track: AnyTrack; level: number }): ReactNode {
-  const timeline = useTimeline();
+  const timeline = useTimeline<BasicsCommands>();
   const hasChildren = tracks.some(other => other.parentId === track.id);
   return (
     <Timeline.TrackHeader style={{ paddingInlineStart: level * 12 }}>
@@ -155,7 +163,7 @@ export function Basics(): ReactNode {
         or down arrow moves the selected Items to the Track above or below, Delete removes them, and Space plays and
         pauses. The keys work from a click inside the Timeline until a click outside it.
       </p>
-      <Timeline.Provider items={items} onItemsChange={setItems} defaultTracks={tracks}>
+      <Timeline.Provider items={items} onItemsChange={setItems} defaultTracks={tracks} plugins={plugins}>
         <Toolbar />
         <Editor />
       </Timeline.Provider>

@@ -1,17 +1,20 @@
-import { createTimeline, createView, type TimelineOptions } from '@timelined/core';
+import { createTimeline, createView, editorPreset, type TimelineOptions } from '@timelined/core';
 import { history } from '@timelined/history';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const noMods = { shift: false, alt: false, mod: false, repeat: false };
 
 /** `a` from 0 to 100, selected and with the Focus, with a mounted history Plugin. */
-function setup(options: Parameters<typeof history>[0] = {}, timelineOptions: TimelineOptions = {}) {
+function setup(
+  options: Parameters<typeof history>[0] = {},
+  timelineOptions: Omit<TimelineOptions, 'plugins' | 'bindings'> = {},
+) {
   const plugin = history(options);
   const timeline = createTimeline({
     defaultItems: [{ id: 'a', start: 0, duration: 100 }],
     defaultSelection: { kind: 'item', ids: ['a'] },
-    plugins: defaults => [...defaults, plugin],
     ...timelineOptions,
+    plugins: [...editorPreset(), plugin],
   });
   timeline.commands.focus({ id: 'a' });
   const unmount = timeline.mount();
@@ -463,7 +466,7 @@ describe('the history Plugin and its Timeline', () => {
     const { plugin, timeline, unmount } = setup();
     timeline.commands.move({ delta: 50 });
     unmount();
-    const next = createTimeline({ plugins: defaults => [...defaults, plugin] });
+    const next = createTimeline({ plugins: [...editorPreset(), plugin] });
 
     next.mount();
 
@@ -482,7 +485,7 @@ describe('the history Plugin and its Timeline', () => {
 
   it('cannot undo before the Timeline is mounted', () => {
     const plugin = history();
-    createTimeline({ plugins: defaults => [...defaults, plugin] });
+    createTimeline({ plugins: [...editorPreset(), plugin] });
 
     expect(plugin.undo()).toBe(false);
   });

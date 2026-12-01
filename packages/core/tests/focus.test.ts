@@ -1,9 +1,10 @@
-import { createTimeline, createView } from '@timelined/core';
+import { createTimeline, createView, editorPreset } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 // Three Tracks. The Track of `audio` has no Items.
 function timelineWithTracks() {
   return createTimeline({
+    plugins: editorPreset(),
     defaultTracks: [{ id: 'video' }, { id: 'audio' }, { id: 'music' }],
     defaultItems: [
       { id: 'intro', trackId: 'video', start: 0, duration: 1000 },
@@ -128,6 +129,20 @@ describe('focusNext', () => {
     expect(focusedId(timeline)).toBe('outro');
   });
 
+  it('does not take the key when the Focus cannot move, so it goes to the page', () => {
+    const timeline = timelineWithTracks();
+    timeline.commands.focus({ id: 'outro' });
+
+    expect(timeline.commands.focusNext({ direction: 'next' })).toBe(false);
+  });
+
+  it('takes the key when the Focus moves', () => {
+    const timeline = timelineWithTracks();
+    timeline.commands.focus({ id: 'intro' });
+
+    expect(timeline.commands.focusNext({ direction: 'next' })).toBe(true);
+  });
+
   it('goes down to the Item that is at the same time in the next Track that has Items', () => {
     const timeline = timelineWithTracks();
     timeline.commands.focus({ id: 'intro' });
@@ -243,8 +258,8 @@ describe('focusNext through a View', () => {
         { id: 'intro', trackId: 'video', start: 0, duration: 1000 },
         { id: 'scene', trackId: 'video', start: 1000, duration: 1000 },
       ],
-      plugins: defaults => [
-        ...defaults,
+      plugins: [
+        ...editorPreset(),
         { name: 'app', commands: { select: { run: ({ view: from }) => void views.push(from) } } },
       ],
     });
@@ -264,8 +279,8 @@ describe('focusNext through a View', () => {
         { id: 'intro', trackId: 'video', start: 0, duration: 1000 },
         { id: 'scene', trackId: 'video', start: 1000, duration: 1000 },
       ],
-      plugins: defaults => [
-        ...defaults,
+      plugins: [
+        ...editorPreset(),
         { name: 'app', commands: { selectRange: { run: ({ view: from }) => void views.push(from) } } },
       ],
     });
@@ -305,6 +320,7 @@ describe('the visible Items of a Track with two Items that start together', () =
   it('keep the order of their ids when one of them is there only because it has the Focus', () => {
     // The window starts at 50, after the end of `a`.
     const timeline = createTimeline({
+      plugins: editorPreset(),
       defaultItems: [
         { id: 'b', start: 0, duration: 100 },
         { id: 'a', start: 0, duration: 10 },

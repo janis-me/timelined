@@ -1,4 +1,4 @@
-import { Timeline, type View } from '@timelined/react';
+import { editorPreset, type PlaybackCommands, Timeline, type View } from '@timelined/react';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
@@ -9,7 +9,7 @@ describe('the S key on an Item', () => {
   it('splits it at the Playhead into two Item elements, and the browser focus stays on the left part', async () => {
     let view: View | undefined;
     const container = await render(
-      <Timeline.Provider defaultItems={[{ id: 'a', start: 0, duration: 1000 }]}>
+      <Timeline.Provider defaultItems={[{ id: 'a', start: 0, duration: 1000 }]} plugins={editorPreset()}>
         <Timeline.Root style={{ width: 1000 }} defaultViewport={{ zoom: 0.5 }}>
           <Timeline.Tracks>
             {() => (
@@ -22,7 +22,7 @@ describe('the S key on an Item', () => {
         </Timeline.Root>
       </Timeline.Provider>,
     );
-    act(() => view?.timeline.commands.seek({ time: 400 }));
+    act(() => view?.timeline.run<PlaybackCommands>({ command: 'seek', args: { time: 400 } }));
     const left = itemElements(container)[0] as HTMLElement;
     await click(left, { x: 10, y: 5 });
 

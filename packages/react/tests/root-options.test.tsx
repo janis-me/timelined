@@ -1,4 +1,4 @@
-import { Timeline, type View } from '@timelined/react';
+import { editorPreset, Timeline, type View } from '@timelined/react';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { ExposeView, WithState } from './fixtures/components';
@@ -10,6 +10,7 @@ type RootOptions = { snap?: boolean; snapPx?: number };
 async function renderRoot(initial: RootOptions) {
   let view: View | undefined;
   let setProps: (props: RootOptions) => void = () => undefined;
+  const plugins = editorPreset();
   const container = await render(
     <WithState initial={initial} onSet={set => (setProps = set)}>
       {props => (
@@ -19,6 +20,7 @@ async function renderRoot(initial: RootOptions) {
             { id: 'b', start: 500, duration: 100 },
           ]}
           defaultSelection={{ kind: 'item', ids: ['a'] }}
+          plugins={plugins}
         >
           <Timeline.Root style={{ width: 1000 }} defaultViewport={{ zoom: 1 }} {...props}>
             <ExposeView onView={found => (view = found)} />
@@ -31,11 +33,11 @@ async function renderRoot(initial: RootOptions) {
   return { container, view: view as View, rerender };
 }
 
-/** The delta of a drag of `a` that brings its end 12 px before the start of `b`. */
+/** Where the Preview has the start of `a` after a drag that brings its end 12 px before the start of `b`. */
 function dragNearB(view: View): number | undefined {
   view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 50, trackIndex: 0 });
   view.input({ type: 'dragMove', x: 438, trackIndex: 0 });
-  return view.timeline.state.gesture.get()?.delta;
+  return view.timeline.state.preview.get()?.items.get('a')?.start;
 }
 
 describe('the snapping options of Timeline.Root', () => {

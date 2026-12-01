@@ -1,6 +1,7 @@
 import {
   type AnyItem,
   type AnyTrack,
+  editorPreset,
   Timeline,
   type TimelineInstance,
   type TransactionWriter,
@@ -18,6 +19,7 @@ import {
 } from '@timelined/react';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 import { clipRenders } from './counts';
+import { partElements } from './part-elements';
 
 /** Shows the ids of the Selection as text. */
 function SelectedIds(): ReactNode {
@@ -65,11 +67,14 @@ export function Editor({
   selected?: boolean;
   write?: (tx: TransactionWriter) => void;
 }): ReactNode {
+  // Made once: a new list in each render would be new Plugins, whose setups run again.
+  const [plugins] = useState(() => editorPreset());
   return (
     <Timeline.Provider
       defaultItems={items}
       defaultTracks={tracks ?? []}
       defaultSelection={{ kind: 'item', ids: selected ? ['a'] : [] }}
+      plugins={plugins}
     >
       <SelectedIds />
       {write ? <ChangeButton write={write} /> : null}
@@ -219,7 +224,8 @@ export function RootWithSwappedView(): ReactNode {
 
 /** A Root of 400 px at 0.1 px per ms, with a Ruler, a Playhead and buttons that use the Commands. */
 export function Player({ style, keyTarget }: { style?: CSSProperties; keyTarget?: Document }): ReactNode {
-  const timeline = useCreateTimeline();
+  const [plugins] = useState(() => editorPreset());
+  const timeline = useCreateTimeline({ plugins });
   return (
     <Timeline.Provider timeline={timeline}>
       <button type="button" onClick={() => timeline.commands.seek({ time: 1500 })}>
@@ -306,7 +312,8 @@ export function Clips({
   snapGuide?: boolean;
   timeline?: TimelineInstance;
 }): ReactNode {
-  const provided = timeline ? { timeline } : { defaultItems: items };
+  const [plugins] = useState(() => editorPreset());
+  const provided = timeline ? { timeline } : { defaultItems: items, plugins };
   return (
     <Timeline.Provider {...provided}>
       <Timeline.Root style={{ width: 400 }} itemComponents={{ default: ClipWithHandles }}>
@@ -374,4 +381,57 @@ export function RootWithSwappedTimeline(): ReactNode {
 /** Shows the start of an Item as the Preview has it. */
 export function PreviewStart({ itemId }: { itemId: string }): ReactNode {
   return <output>{usePreviewItem(itemId)?.start}</output>;
+}
+
+const keep =
+  (part: string) =>
+  (element: Element | null): void => {
+    partElements.set(part, element);
+  };
+
+function ClipWithRefs(): ReactNode {
+  return (
+    <Timeline.Item ref={keep('item')}>
+      <Timeline.ResizeHandle edge="end" ref={keep('resize-handle')} />
+    </Timeline.Item>
+  );
+}
+
+/** Every Part that has an element, each with a callback ref that writes to `partElements`. */
+export function AllParts(): ReactNode {
+  return (
+    <Timeline.Provider defaultItems={[{ id: 'a', start: 0, duration: 1000 }]}>
+      <Timeline.Root ref={keep('root')} itemComponents={{ default: ClipWithRefs }}>
+        <Timeline.Ruler ref={keep('ruler')}>
+          {tick => (tick.time === 0 ? <Timeline.Tick ref={keep('tick')} /> : <Timeline.Tick />)}
+        </Timeline.Ruler>
+        <Timeline.Tracks ref={keep('tracks')}>
+          {() => (
+            <Timeline.Track ref={keep('track')}>
+              <Timeline.TrackHeader ref={keep('track-header')} />
+              <Timeline.TrackLane ref={keep('track-lane')} />
+            </Timeline.Track>
+          )}
+        </Timeline.Tracks>
+        <Timeline.Playhead ref={keep('playhead')} />
+        <Timeline.SnapGuide ref={keep('snap-guide')} />
+        <Timeline.Time ref={keep('time')} />
+      </Timeline.Root>
+    </Timeline.Provider>
+  );
+}
+
+/** A Ruler whose own setup and ref both come from props, to change them in one render. */
+export function SeekOnDragRuler({
+  seekOnDrag,
+  rulerRef,
+}: {
+  seekOnDrag: boolean;
+  rulerRef: (element: HTMLDivElement | null) => void;
+}): ReactNode {
+  return (
+    <Timeline.Root>
+      <Timeline.Ruler seekOnDrag={seekOnDrag} ref={rulerRef} />
+    </Timeline.Root>
+  );
 }

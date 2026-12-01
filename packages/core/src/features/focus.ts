@@ -1,10 +1,35 @@
-import { focusBindings } from '../bindings';
-import { neighbourOf } from '../focus';
+import type { Binding } from '../bindings';
+import { type FocusDirection, neighbourOf } from '../focus';
 import type { Plugin } from '../plugins';
 import { batch } from '../reactive';
+import type { AnyItem } from '../records';
+import type { SelectionCommands } from './selection';
+import { arrows } from './shared';
+
+/** The Commands of the focus Plugin. */
+export interface FocusCommands {
+  /** Moves the Focus to an Item. The Selection stays as it is. */
+  focus: { id: string };
+  /**
+   * Moves the Focus to a neighbour of the Item that has it: the Item before or after it in time on its Track,
+   * or the Item at the same time, or else the closest one, in the next Track above or below that has Items.
+   * Without a Focus it goes to the first Item. The Item is selected, unless `select` is false. With `extend`, the
+   * range from the anchor to it is selected, as `selectRange` does. Both select with the selection Plugin only.
+   */
+  focusNext: { direction: FocusDirection; select?: boolean; extend?: boolean };
+}
+
+/** The Commands of the selection Plugin that the focus Plugin runs, when it is there. */
+type FocusUses = Pick<SelectionCommands, 'select' | 'selectRange'>;
+
+/** An arrow key moves the Focus and selects the Item there. With Mod it moves the Focus alone. */
+const focusBindings = Object.entries(arrows).flatMap(([key, direction]): Binding<FocusCommands>[] => [
+  { key, command: 'focusNext', args: { direction }, repeat: true },
+  { key: `Mod+${key}`, command: 'focusNext', args: { direction, select: false }, repeat: true },
+]);
 
 /** Moving the Focus between Items, with the keys for it. */
-export function focusPlugin(): Plugin {
+export function focusPlugin(): Plugin<AnyItem, FocusCommands, FocusUses> {
   return {
     name: 'focus',
     commands: {
@@ -22,18 +47,21 @@ export function focusPlugin(): Plugin {
             focused ? timeline.getItem(focused.id) : undefined,
             direction,
           );
-          if (next) {
-            batch(() => {
-              timeline.setFocus(next.id);
-              // The Selection changes only with the selection Plugin, which has these Commands. With the View of the
-              // key, which a Command of the app may need.
-              if (extend && 'selectRange' in timeline.commands) {
-                timeline.run({ command: 'selectRange', args: { to: next.id } }, view);
-              } else if (select && !extend && 'select' in timeline.commands) {
-                timeline.run({ command: 'select', args: { ids: [next.id] } }, view);
-              }
-            });
+          // At the end of a Track the Focus stays, and the key goes to the page.
+          if (!next || next.id === focused?.id) {
+            return false;
           }
+          batch(() => {
+            timeline.setFocus(next.id);
+            // The Selection changes only with the selection Plugin, which has these Commands. With the View of the
+            // key, which a Command of the app may need.
+            if (extend && 'selectRange' in timeline.commands) {
+              timeline.run({ command: 'selectRange', args: { to: next.id } }, view);
+            } else if (select && !extend && 'select' in timeline.commands) {
+              timeline.run({ command: 'select', args: { ids: [next.id] } }, view);
+            }
+          });
+          return true;
         },
       },
     },

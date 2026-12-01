@@ -16,12 +16,14 @@ declare module '@timelined/core' {
     /** `'ignore'` keeps the Transaction out of the history. */
     history?: 'ignore';
   }
-  interface Commands {
-    /** Undoes the last step of the history Plugin. */
-    undo: undefined;
-    /** Redoes the last step that the history Plugin undid. */
-    redo: undefined;
-  }
+}
+
+/** The Commands of the history Plugin. */
+export interface HistoryCommands {
+  /** Undoes the last step. */
+  undo: undefined;
+  /** Redoes the last step that was undone. */
+  redo: undefined;
 }
 
 export interface HistoryOptions {
@@ -42,7 +44,7 @@ export interface HistoryState {
 }
 
 /** The history Plugin, with its state and its actions, which also work outside of a key or a Command. */
-export interface HistoryPlugin<TItem extends AnyItem = AnyItem> extends Plugin<TItem> {
+export interface HistoryPlugin<TItem extends AnyItem = AnyItem> extends Plugin<TItem, HistoryCommands> {
   readonly state: Readable<HistoryState>;
   /** Returns whether a step was undone. False before the Timeline is mounted. */
   undo(): boolean;
@@ -92,7 +94,7 @@ function changes(diff: Pick<Transaction<AnyItem>, 'items' | 'tracks'>): boolean 
  *
  * ```ts
  * const undo = history();
- * const timeline = createTimeline({ plugins: defaults => [...defaults, undo] });
+ * const timeline = createTimeline({ plugins: [...editorPreset(), undo] });
  * ```
  */
 export function history<TItem extends AnyItem = AnyItem>(options: HistoryOptions = {}): HistoryPlugin<TItem> {

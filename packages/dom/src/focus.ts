@@ -1,4 +1,4 @@
-import type { View } from '@timelined/core';
+import type { FocusCommands, View } from '@timelined/core';
 import { type Cleanup, listen } from './cleanup';
 import type { Registry } from './registry';
 
@@ -53,8 +53,9 @@ export function createFocusFollower(view: View, registry: Registry): FocusFollow
             const id = registry.itemIds.get(element);
             // The Item can be gone while its element is still on the page for a moment.
             if (id !== undefined && timeline.getItem(id)) {
+              // With the focus Plugin only, which moves the Focus.
               if ('focus' in timeline.commands) {
-                timeline.commands.focus({ id });
+                timeline.run<FocusCommands>({ command: 'focus', args: { id } });
               }
               return;
             }

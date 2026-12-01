@@ -16,10 +16,15 @@ import {
   type ContextType,
   memo,
   type ReactNode,
+  type Ref,
+  type RefCallback,
   use,
   useCallback,
   useEffect,
+  useInsertionEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -32,7 +37,73 @@ import {
 } from './context';
 import { useItemOf, useSetOptions, useTicks, useTimeline, useValue } from './hooks';
 
-type DivProps = Omit<ComponentProps<'div'>, 'ref'>;
+type DivProps = ComponentProps<'div'>;
+
+const nothing = (): void => undefined;
+
+/**
+ * Gives the element to the own ref of the Part and to `forwarded`. The own ref sets the element up for the DOM
+ * package. A forwarded ref that changes, as an inline callback does in every render, is swapped on its own, so the
+ * element is not set up again, which would end a drag.
+ */
+function useComposedRef<TElement>(
+  own: (element: TElement) => () => void,
+  forwarded: Ref<TElement> | undefined,
+): RefCallback<TElement> {
+  const slot = useRef<{
+    element: TElement | null;
+    /** The ref that has the element now. */
+    forwarded: Ref<TElement> | undefined;
+    /** The ref of the last render, which a new element gets. */
+    latest: Ref<TElement> | undefined;
+    undo: () => void;
+  }>({ element: null, forwarded, latest: forwarded, undo: nothing });
+  // Before React attaches refs in the same commit, so an element that is set up again gets the ref of this render.
+  useInsertionEffect(() => {
+    slot.current.latest = forwarded;
+  }, [forwarded]);
+  const ref = useCallback(
+    (element: TElement) => {
+      const current = slot.current;
+      const undoOwn = own(element);
+      current.element = element;
+      current.forwarded = current.latest;
+      current.undo = setRef(current.forwarded, element);
+      return () => {
+        current.undo();
+        current.undo = nothing;
+        current.element = null;
+        undoOwn();
+      };
+    },
+    [own],
+  );
+  // After React attached refs in the same commit. A ref that changed alone is swapped here.
+  useLayoutEffect(() => {
+    const current = slot.current;
+    if (current.forwarded === forwarded) {
+      return;
+    }
+    current.undo();
+    current.forwarded = forwarded;
+    current.undo = current.element === null ? nothing : setRef(forwarded, current.element);
+  }, [forwarded]);
+  return ref;
+}
+
+function setRef<TElement>(ref: Ref<TElement> | undefined, element: TElement): () => void {
+  if (typeof ref === 'function') {
+    const cleanup = ref(element);
+    return typeof cleanup === 'function' ? cleanup : () => ref(null);
+  }
+  if (ref) {
+    ref.current = element;
+    return () => {
+      ref.current = null;
+    };
+  }
+  return nothing;
+}
 
 function useViewContext(part: string): NonNullable<ContextType<typeof ViewContext>> {
   const context = use(ViewContext);
@@ -119,6 +190,7 @@ export function Root({
   itemComponents = noItemComponents,
   keyTarget,
   children,
+  ref: forwarded,
   ...props
 }: RootProps): ReactNode {
   const { viewOptions, divProps } = splitViewOptions(props);
@@ -150,7 +222,8 @@ export function Root({
     () => ({ view: instances.view, dom: instances.dom, itemComponents }),
     [instances, itemComponents],
   );
-  const ref = useCallback((element: HTMLDivElement) => instances.dom.root(element), [instances]);
+  const register = useCallback((element: HTMLDivElement) => instances.dom.root(element), [instances]);
+  const ref = useComposedRef(register, forwarded);
   const announcerRef = useCallback((element: HTMLDivElement) => instances.dom.announcer(element), [instances]);
   useEffect(() => (keyTarget ? instances.dom.keys(keyTarget) : undefined), [instances, keyTarget]);
 
@@ -242,12 +315,13 @@ const LaneItem = memo(function ItemOfLane({ id }: { id: string }): ReactNode {
 });
 
 /** Holds the Items of its Track and renders each one, inside an element that a pan moves. */
-export function TrackLane(divProps: Omit<DivProps, 'children'>): ReactNode {
+export function TrackLane({ ref: forwarded, ...divProps }: Omit<DivProps, 'children'>): ReactNode {
   const { view, dom } = useViewContext('TrackLane');
   const visibleTrack = useVisibleTrack('TrackLane');
   const ids = useValue(view.visibleItems(visibleTrack.trackId));
   const { trackId } = visibleTrack;
-  const ref = useCallback((element: HTMLDivElement) => dom.trackLane(trackId, element), [dom, trackId]);
+  const own = useCallback((element: HTMLDivElement) => dom.trackLane(trackId, element), [dom, trackId]);
+  const ref = useComposedRef(own, forwarded);
   const contentRef = useCallback((element: HTMLDivElement) => dom.content(element), [dom]);
   return (
     <div {...divProps} data-timelined="track-lane" ref={ref}>
@@ -261,14 +335,15 @@ export function TrackLane(divProps: Omit<DivProps, 'children'>): ReactNode {
 }
 
 /** The element of one Item. The DOM package writes its state attributes. */
-export function Item(divProps: DivProps): ReactNode {
+export function Item({ ref: forwarded, ...divProps }: DivProps): ReactNode {
   const { dom } = useViewContext('Item');
   const item = use(ItemContext);
   if (!item) {
     throw new Error('<Timeline.Item> must be rendered inside a <Timeline.TrackLane>.');
   }
   const { id } = item;
-  const ref = useCallback((element: HTMLDivElement) => dom.item(id, element), [dom, id]);
+  const own = useCallback((element: HTMLDivElement) => dom.item(id, element), [dom, id]);
+  const ref = useComposedRef(own, forwarded);
   const point = item.duration === undefined ? '' : undefined;
   // biome-ignore lint/a11y/useSemanticElements: an Item is positioned in time, which a table cell cannot be
   // biome-ignore lint/a11y/useFocusableInteractive: the tabindex is not a prop of this Part, the DOM package owns it
@@ -284,13 +359,14 @@ export interface ResizeHandleProps extends DivProps {
  * and nothing for an edge that the options of the Item keep from moving.
  * A pointer is its only user: the `resize` Command is the way for keys and assistive technology.
  */
-export function ResizeHandle({ edge, ...divProps }: ResizeHandleProps): ReactNode {
+export function ResizeHandle({ edge, ref: forwarded, ...divProps }: ResizeHandleProps): ReactNode {
   const { view, dom } = useViewContext('ResizeHandle');
   const item = use(ItemContext);
   if (!item) {
     throw new Error('<Timeline.ResizeHandle> must be rendered inside a <Timeline.Item>.');
   }
-  const ref = useCallback((element: HTMLDivElement) => dom.resizeHandle(edge, element), [dom, edge]);
+  const own = useCallback((element: HTMLDivElement) => dom.resizeHandle(edge, element), [dom, edge]);
+  const ref = useComposedRef(own, forwarded);
   // Read for the render: the Item options can change with an option, a Plugin or the Track of the Item.
   useValue(view.timeline.state.config);
   useValue(view.timeline.state.tracks);
@@ -310,10 +386,11 @@ export interface RulerProps extends Omit<DivProps, 'children'> {
 }
 
 /** The time scale. A click or a drag on it moves the Clock there. Hidden from assistive technology, which gets times from the Items. */
-export function Ruler({ children, seekOnDrag, ...divProps }: RulerProps): ReactNode {
+export function Ruler({ children, seekOnDrag, ref: forwarded, ...divProps }: RulerProps): ReactNode {
   const { dom } = useViewContext('Ruler');
   const ticks = useTicks();
-  const ref = useCallback((element: HTMLDivElement) => dom.ruler(element, { seekOnDrag }), [dom, seekOnDrag]);
+  const own = useCallback((element: HTMLDivElement) => dom.ruler(element, { seekOnDrag }), [dom, seekOnDrag]);
+  const ref = useComposedRef(own, forwarded);
   const contentRef = useCallback((element: HTMLDivElement) => dom.content(element), [dom]);
   return (
     <div aria-hidden="true" {...divProps} data-timelined="ruler" ref={ref}>
@@ -329,14 +406,15 @@ export function Ruler({ children, seekOnDrag, ...divProps }: RulerProps): ReactN
 }
 
 /** The element of one tick. Without children it shows the label of a major tick. */
-export function Tick({ children, ...divProps }: DivProps): ReactNode {
+export function Tick({ children, ref: forwarded, ...divProps }: DivProps): ReactNode {
   const { dom } = useViewContext('Tick');
   const tick = use(TickContext);
   if (!tick) {
     throw new Error('<Timeline.Tick> must be rendered inside a <Timeline.Ruler>.');
   }
   const { time } = tick;
-  const ref = useCallback((element: HTMLDivElement) => dom.tick(time, element), [dom, time]);
+  const own = useCallback((element: HTMLDivElement) => dom.tick(time, element), [dom, time]);
+  const ref = useComposedRef(own, forwarded);
   // `null` as children shows nothing, also for a major tick.
   const content = children === undefined ? tick.label : children;
   return (
@@ -347,16 +425,18 @@ export function Tick({ children, ...divProps }: DivProps): ReactNode {
 }
 
 /** The line at the current time, over the lanes of the Root. Hidden from assistive technology until it can be moved with keys. */
-export function Playhead(divProps: DivProps): ReactNode {
+export function Playhead({ ref: forwarded, ...divProps }: DivProps): ReactNode {
   const { dom } = useViewContext('Playhead');
-  const ref = useCallback((element: HTMLDivElement) => dom.playhead(element), [dom]);
+  const own = useCallback((element: HTMLDivElement) => dom.playhead(element), [dom]);
+  const ref = useComposedRef(own, forwarded);
   return <div aria-hidden="true" {...divProps} data-timelined="playhead" ref={ref} />;
 }
 
 /** The line at the time that a drag snapped to, over the lanes of the Root. It is a visual cue only. */
-export function SnapGuide(divProps: DivProps): ReactNode {
+export function SnapGuide({ ref: forwarded, ...divProps }: DivProps): ReactNode {
   const { dom } = useViewContext('SnapGuide');
-  const ref = useCallback((element: HTMLDivElement) => dom.snapGuide(element), [dom]);
+  const own = useCallback((element: HTMLDivElement) => dom.snapGuide(element), [dom]);
+  const ref = useComposedRef(own, forwarded);
   return <div aria-hidden="true" {...divProps} data-timelined="snap-guide" ref={ref} />;
 }
 
@@ -364,8 +444,9 @@ export function SnapGuide(divProps: DivProps): ReactNode {
  * The current time as text, in the format of the TimeModel. The DOM package writes the text, in every frame while
  * the Clock is playing, so this Part does not render again for it.
  */
-export function Time(spanProps: Omit<ComponentProps<'span'>, 'children'>): ReactNode {
+export function Time({ ref: forwarded, ...spanProps }: Omit<ComponentProps<'span'>, 'children'>): ReactNode {
   const timeline = useTimeline();
-  const ref = useCallback((element: HTMLSpanElement) => followTime(timeline, element), [timeline]);
+  const own = useCallback((element: HTMLSpanElement) => followTime(timeline, element), [timeline]);
+  const ref = useComposedRef(own, forwarded);
   return <span {...spanProps} data-timelined="time" ref={ref} />;
 }
