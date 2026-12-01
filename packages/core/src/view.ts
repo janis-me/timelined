@@ -500,7 +500,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
               listed = [...found, focused];
             }
             // The Items of the Preview are in the lane where it shows them, also when that is outside the window, and
-            // the ones that its commit would remove are not, except the one with the Focus, which must keep its element.
+            // the ones that its commit would remove are not, except the one with the Focus, which keeps its element.
             const preview = timeline.state.preview.get();
             if (preview) {
               const { items: previews, removed } = preview;

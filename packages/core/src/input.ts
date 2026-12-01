@@ -17,7 +17,8 @@ export type ViewInput =
   | { type: 'click'; target: Target; x: number; shift?: boolean | undefined; mod?: boolean | undefined }
   /**
    * The start of a drag, where the pointer went down. `trackIndex` is the index of the Track under the pointer, or
-   * `null` when it is over none. It goes to the handlers until one takes it, and `input` returns whether a drag started.
+   * `null` when it is over none. It goes to the handlers until one takes it, and `input` returns whether a drag
+   * started.
    */
   | { type: 'dragStart'; target: Target; x: number; trackIndex: number | null }
   /** A move of the pointer of the drag that started last. */

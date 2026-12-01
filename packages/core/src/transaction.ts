@@ -355,7 +355,6 @@ export function createDraft<TItem extends AnyItem>(
       updateTrack: (id, patch) => {
         checkTrackOrder(patch);
         const current = tracks.get(id);
-        // A Track that moves to another parent goes after its new siblings, unless the patch says where.
         const moves = current && Object.hasOwn(patch, 'parentId') && patch.parentId !== current.parentId;
         if (!moves || Object.hasOwn(patch, 'order')) {
           tracks.update(id, patch);

@@ -269,8 +269,9 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
    * Shows a change before it commits, in `state.preview`, or ends the one shown with `null`. Nothing changes until
    * `commitPreview`. The core runs `write` at once on a draft, with the `beforeCommit` hooks; an error of `write` throws
    * here and the Preview before stays. The Preview ends by itself when a Transaction or the owner of controlled Items
-   * removes one of its Items or changes its start, duration or Track. A change of another field shows in it. The `write`
-   * identifies the request: a caller keeps the one it passed last, and the Preview is its own while `state.preview` has it.
+   * removes one of its Items or changes its start, duration or Track. A change of another field shows in it. The
+   * `write` identifies the request: a caller keeps the one it passed last, and the Preview is its own while
+   * `state.preview` has it.
    */
   setPreview(request: PreviewRequest<TItem> | null): void;
   /**
@@ -434,7 +435,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
 
   const emitter = createEmitter<TimelineEvents<TItem>>(callSafely);
 
-  /** The Items that a Transaction builds on: the ones last reported to the owner of controlled Items, or else the state. */
+  /** The Items that a Transaction builds on: the ones last reported to the owner of controlled Items, or else `items`. */
   function baseItems(): ReadonlyMap<string, TItem> {
     return reportedItems.get() ?? items.get();
   }
@@ -476,7 +477,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       report(request, error instanceof WriteFailed ? error.cause : error);
       const last = preview.get();
       if (last) {
-        // The Items of the last Preview that worked, with the latest request, so its caller still finds its `write` in it.
+        // The Items of the last Preview that worked, with the latest request, so its caller still finds its `write`.
         previewChanges = withoutHooks(request).changes;
         preview.set({ ...request, items: last.items, removed: last.removed });
         return;
@@ -552,7 +553,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   }
 
   /**
-   * After the Items changed from `before`: drops the ids of the Selection that are no Items any more, takes the Focus
+   * After the Items changed from `before`: drops the ids of the Selection that are not Items, takes the Focus
    * from an Item that is gone, and ends a Preview one of whose Items moved away.
    */
   function followItems(before: ReadonlyMap<string, TItem>): void {
