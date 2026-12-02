@@ -10,7 +10,7 @@ import { listenForNavigator } from './navigator';
 import { listenForPointer } from './pointer';
 import { createRegistry, firstItem } from './registry';
 import { listenForWheel } from './wheel';
-import { createWriter } from './writer';
+import { createWriter, writeRoot } from './writer';
 
 /**
  * The registration functions of one View. The adapter creates the elements, this object reads and writes them. Each
@@ -20,7 +20,8 @@ import { createWriter } from './writer';
 export interface ViewDom {
   /**
    * Receives input and starts everything. Until it registers, nothing listens and nothing is written. While a pointer
-   * drag runs it has `data-drag`: `move`, `resize`, `seek` or `pan`. A drag within 40 px of the left or right edge of
+   * drag runs it has `data-drag`: `move`, `resize`, `seek` or `pan`. It has `aria-multiselectable` while a Plugin
+   * brings the select Command. A drag within 40 px of the left or right edge of
    * the lanes pans the View, faster closer to the edge, as far as its pan bounds.
    */
   root(element: HTMLElement): Cleanup;
@@ -129,6 +130,7 @@ export function createViewDom(view: View): ViewDom {
       listenForWheel(root, registry, frame),
       endKeyModeOnLeave(root, view),
       writeAnnouncements(view.timeline, registry.announcers),
+      writeRoot(root, view.timeline),
       () => {
         keyListener.stop();
         keys = null;

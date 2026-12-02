@@ -59,6 +59,8 @@ export interface VisibleTrack {
   trackId: string | undefined;
   /** 1 for a Track without a parent. */
   level: number;
+  /** For a Track with Tracks below it: whether they are shown, as it is not collapsed. Without them, not there. */
+  expanded?: boolean;
 }
 
 /** The set of things the user has picked to act on. */

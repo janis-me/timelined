@@ -1,4 +1,4 @@
-import type { Item, Preview, Readable, View } from '@timelined/core';
+import type { Item, Preview, Readable, TimelineInstance, View } from '@timelined/core';
 import { type Cleanup, combine } from './cleanup';
 import { writeWhilePlaying } from './playing';
 import { firstItem, type Registry } from './registry';
@@ -46,6 +46,20 @@ function setStyle(element: HTMLElement, name: 'transform' | 'width', value: stri
   if (element.style[name] !== value) {
     element.style[name] = value;
   }
+}
+
+/**
+ * Writes `aria-multiselectable` on the root while a Plugin brings the select Command, which can select several Items,
+ * and takes it away when the cleanup runs.
+ */
+export function writeRoot(root: HTMLElement, timeline: TimelineInstance): Cleanup {
+  const write = (): void => setAttribute(root, 'aria-multiselectable', 'select' in timeline.commands ? 'true' : null);
+  write();
+  const stop = timeline.state.config.subscribe(write);
+  return () => {
+    stop();
+    root.removeAttribute('aria-multiselectable');
+  };
 }
 
 /** Writes the state of the View and its Timeline to the registered elements. */

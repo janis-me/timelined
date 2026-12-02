@@ -166,6 +166,15 @@ describe('a Ruler', () => {
 });
 
 describe('the root', () => {
+  it('has aria-multiselectable while a Plugin brings the select Command, and loses it without', () => {
+    const { timeline, root } = mountRegistered();
+    const before = root.getAttribute('aria-multiselectable');
+
+    timeline.setOptions({ plugins: editorPreset({ selection: false }) });
+
+    expect([before, root.hasAttribute('aria-multiselectable')]).toEqual(['true', false]);
+  });
+
   it('has data-drag="move" while a drag moves Items, and loses it when the drag ends', () => {
     const { root, lane, a } = mountRegistered();
     pointer('pointerdown', a, 10);

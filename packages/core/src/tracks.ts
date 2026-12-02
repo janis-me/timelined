@@ -18,7 +18,8 @@ export function toVisibleTracks(tracks: ReadonlyMap<string, Track>): VisibleTrac
   const visibleTracks: VisibleTrack[] = [];
   const add = (parentId: string | undefined, level: number): void => {
     for (const track of byOrder(children.get(parentId) ?? [])) {
-      visibleTracks.push({ trackId: track.id, level });
+      const parent = children.has(track.id);
+      visibleTracks.push({ trackId: track.id, level, ...(parent && { expanded: !track.collapsed }) });
       if (!track.collapsed) {
         add(track.id, level + 1);
       }
