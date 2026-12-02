@@ -32,7 +32,7 @@ export function HistoryDemo() {
     <div className="demo not-prose">
       <Timeline.Provider defaultItems={items} defaultTracks={tracks} plugins={plugins}>
         <UndoButtons history={history} />
-        <DemoTimeline resizable />
+        <DemoTimeline />
       </Timeline.Provider>
       <Controls>
         <Slider label="limit" value={limit} min={1} max={100} onChange={setLimit} />

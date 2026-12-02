@@ -21,7 +21,7 @@ export function EditingDemo() {
   return (
     <div className="demo not-prose">
       <Timeline.Provider defaultItems={items} defaultTracks={tracks} plugins={plugins} constraints={constraints}>
-        <DemoTimeline resizable />
+        <DemoTimeline />
       </Timeline.Provider>
       <Controls>
         <Slider label="Shortest Item" value={min} min={100} max={1500} step={100} unit=" ms" onChange={setMin} />

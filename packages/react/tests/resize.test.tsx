@@ -1,4 +1,3 @@
-import { createTimeline } from '@timelined/react';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
@@ -25,37 +24,12 @@ describe('Timeline.ResizeHandle', () => {
     expect(handles(container)).toEqual([]);
   });
 
-  it('renders nothing for an edge that the options of the Item do not let a resize move', async () => {
+  it('renders both edges also when the options of the Item keep one in place, which base.css hides', async () => {
     const container = await render(
       <Clips items={[{ id: 'a', start: 0, duration: 1000, options: { resizable: 'end' } }]} />,
     );
 
-    expect(handles(container).map(handle => handle.dataset.edge)).toEqual(['end']);
-  });
-
-  it('goes when a Plugin added later keeps Items from being resized', async () => {
-    const timeline = createTimeline({ defaultItems: [{ id: 'a', start: 0, duration: 1000 }] });
-    const container = await render(<Clips items={[]} timeline={timeline} />);
-
-    await act(() => {
-      timeline.use({ name: 'fixed', itemOptions: { resizable: 'none' } });
-    });
-
-    expect(handles(container)).toEqual([]);
-  });
-
-  it('goes when the options of its Track keep Items from being resized', async () => {
-    const timeline = createTimeline({
-      defaultTracks: [{ id: 't' }],
-      defaultItems: [{ id: 'a', trackId: 't', start: 0, duration: 1000 }],
-    });
-    const container = await render(<Clips items={[]} timeline={timeline} />);
-
-    await act(() => {
-      timeline.transact(tx => tx.updateTrack('t', { itemOptions: { resizable: 'none' } }));
-    });
-
-    expect(handles(container)).toEqual([]);
+    expect(handles(container).map(handle => handle.dataset.edge)).toEqual(['start', 'end']);
   });
 
   it('is hidden from assistive technology: the resize Command is the way without a pointer', async () => {

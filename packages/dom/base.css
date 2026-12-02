@@ -1,5 +1,6 @@
 /*
- * Structure and cursors only: positioning, clipping, and the cursor of what a press does. No colors, borders or fonts.
+ * Structure and cursors only: positioning, clipping, hiding a resize handle that does nothing, and the cursor of what
+ * a press does. No colors, borders or fonts.
  * No margin, padding or border either: the reset of an app, such as the Preflight of Tailwind, sets them on every
  * element, and would win over this layer.
  */
@@ -121,8 +122,19 @@
   }
 
   /*
-   * The cursor says what a press does, from what the DOM package writes: a Plugin brings the Command and the options of
-   * the Item allow it. A drag captures the pointer on the root, which then says what the drag does (`data-drag`).
+   * Hidden at an edge that no resize can move, from `data-resizable` of the editing Plugin, so a press there takes the
+   * Item. `visibility`, as the style of an app sets `display` on a handle more often.
+   */
+  :where([data-timelined="item"]:not([data-resizable="both"], [data-resizable="start"]))
+    [data-timelined="resize-handle"][data-edge="start"],
+  :where([data-timelined="item"]:not([data-resizable="both"], [data-resizable="end"]))
+    [data-timelined="resize-handle"][data-edge="end"] {
+    visibility: hidden;
+  }
+
+  /*
+   * The cursor says what a press does, from the attributes that the Plugins give an Item: `data-selectable` of the
+   * selection Plugin, `data-movable` and `data-resizable` of the editing Plugin. A drag captures the pointer on the root, which then says what the drag does (`data-drag`).
    */
   [data-timelined="item"][data-selectable] {
     cursor: pointer;

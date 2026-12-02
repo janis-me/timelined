@@ -140,10 +140,25 @@ export function selectionPlugin({
   range?: SelectionRange;
 } = {}): Plugin<AnyItem, SelectionCommands, SelectionUses> {
   const anchors: Anchors = new WeakMap();
+  // The ids of each Selection as a set, made once for all its Items.
+  const selectedSets = new WeakMap<readonly string[], ReadonlySet<string>>();
   const rangeOf = (timeline: TimelineInstance, from: AnyItem, to: AnyItem): string[] =>
     selectable(timeline, range({ from, to, timeline }));
   return {
     name: 'selection',
+    itemAttributes(item, timeline) {
+      if (!timeline.getItemOptions(item.id).selectable) {
+        return {};
+      }
+      const { ids } = timeline.state.selection.get();
+      let selected = selectedSets.get(ids);
+      if (!selected) {
+        selected = new Set(ids);
+        selectedSets.set(ids, selected);
+      }
+      // Without aria-selected, a cell of a grid cannot be selected.
+      return { 'data-selectable': '', 'aria-selected': String(selected.has(item.id)) };
+    },
     commands: {
       select: {
         run({ timeline }, { ids }) {

@@ -229,6 +229,26 @@ describe('a ResizeHandle with base.css', () => {
     expect([handleBox.width, handleBox.left >= itemBox.left]).toEqual([3, true]);
   });
 
+  it('is shown at an edge that the Item says a resize can move', () => {
+    const { item, handle } = itemWithHandle('start');
+    item.dataset.resizable = 'start';
+
+    expect(getComputedStyle(handle).visibility).toBe('visible');
+  });
+
+  it('is hidden at an edge that the Item does not say a resize can move, so a press there takes the Item', () => {
+    const { item, handle } = itemWithHandle('start');
+    item.dataset.resizable = 'end';
+
+    expect(getComputedStyle(handle).visibility).toBe('hidden');
+  });
+
+  it('is hidden while the Item says nothing about a resize, as without the editing Plugin', () => {
+    const { handle } = itemWithHandle('end');
+
+    expect(getComputedStyle(handle).visibility).toBe('hidden');
+  });
+
   it('is as wide as --tl-handle-size', () => {
     const { handle } = itemWithHandle('end');
     handle.style.setProperty('--tl-handle-size', '12px');

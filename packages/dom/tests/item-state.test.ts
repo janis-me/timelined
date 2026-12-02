@@ -1,3 +1,4 @@
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 import { mount, mountRegistered } from './fixtures/mount';
 import { showChange } from './fixtures/preview';
@@ -69,6 +70,43 @@ describe('the element of an Item', () => {
     timeline.commands.select({ ids: ['a'] });
 
     expect(a.hasAttribute('data-selected')).toBe(false);
+  });
+});
+
+describe('the attributes that the Plugins give an Item', () => {
+  it('are written to its element', () => {
+    const { timeline, a } = mountRegistered();
+
+    timeline.use({ name: 'kind', itemAttributes: item => ({ 'data-kind': item.id === 'a' ? 'title' : undefined }) });
+
+    expect(a.dataset.kind).toBe('title');
+  });
+
+  it('go when the Plugin that gives them goes', () => {
+    const { timeline, a } = mountRegistered();
+    const remove = timeline.use({ name: 'kind', itemAttributes: () => ({ 'data-kind': 'title' }) });
+
+    remove();
+
+    expect(a.hasAttribute('data-kind')).toBe(false);
+  });
+
+  it('follow the options of the Track of the Item', () => {
+    const { timeline, a } = mountRegistered();
+    timeline.transact(tx => tx.addTrack({ id: 't' }));
+    timeline.transact(tx => tx.updateItem('a', { trackId: 't' }));
+
+    timeline.transact(tx => tx.updateTrack('t', { itemOptions: { resizable: 'none' } }));
+
+    expect(a.hasAttribute('data-resizable')).toBe(false);
+  });
+
+  it('give no aria-selected without a selection Plugin, as nothing can select the Item', () => {
+    const { timeline, a } = mountRegistered();
+
+    timeline.setOptions({ plugins: editorPreset({ selection: false }) });
+
+    expect(a.hasAttribute('aria-selected')).toBe(false);
   });
 });
 

@@ -409,21 +409,16 @@ export interface ResizeHandleProps extends DivProps {
 }
 
 /**
- * The element at the start or the end of an Item that a drag resizes it with. Nothing for a Point, which has no edges,
- * and nothing for an edge that the options of the Item keep from moving.
+ * The element at the start or the end of an Item that a drag resizes it with. Nothing for a Point, which has no edges.
+ * base.css hides it at an edge that no resize can move, from `data-resizable` of the Item.
  * A pointer is its only user: the `resize` Command is the way for keys and assistive technology.
  */
 export function ResizeHandle({ edge, ref: forwarded, ...divProps }: ResizeHandleProps): ReactNode {
-  const { view, dom } = useInside(ViewContext, 'ResizeHandle', 'Root');
+  const { dom } = useInside(ViewContext, 'ResizeHandle', 'Root');
   const item = useInside(ItemContext, 'ResizeHandle', 'Item');
   const own = useCallback((element: HTMLDivElement) => dom.resizeHandle(edge, element), [dom, edge]);
   const ref = useComposedRef(own, forwarded);
-  // Read for the render: the Item options can change with an option, a Plugin or the Track of the Item.
-  useValue(view.timeline.state.config);
-  useValue(view.timeline.state.tracks);
-  // A render can still have an Item that a Transaction removed a moment ago.
-  const resizable = view.timeline.getItem(item.id) ? view.timeline.getItemOptions(item.id).resizable : 'none';
-  if (item.duration === undefined || (resizable !== 'both' && resizable !== edge)) {
+  if (item.duration === undefined) {
     return null;
   }
   return <div aria-hidden="true" {...divProps} data-timelined="resize-handle" data-edge={edge} ref={ref} />;
