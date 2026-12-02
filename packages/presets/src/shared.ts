@@ -1,4 +1,5 @@
 import type { AnyItem, GrabPart, TimelineInstance, View } from '@timelined/core';
+import { itemOptionsOf } from './item-options';
 import type { Messages } from './messages';
 
 /** The arrow keys and the direction of the Focus each one moves it in. */
@@ -6,7 +7,7 @@ export const arrows = { ArrowLeft: 'previous', ArrowRight: 'next', ArrowUp: 'up'
 
 /** Whether an id may be selected: an Item whose options allow it, or an id that is not an Item yet. */
 export const isSelectable = (timeline: TimelineInstance, id: string): boolean =>
-  timeline.getItem(id) === undefined || timeline.getItemOptions(id).selectable;
+  timeline.getItem(id) === undefined || itemOptionsOf(timeline, id).selectable;
 
 /** The time one key step away: from the View of the key, or without one by the fixed step of the TimeModel or 1. */
 export function keyStepFrom(

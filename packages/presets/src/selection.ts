@@ -9,6 +9,7 @@ import {
   type TimelineInstance,
 } from '@timelined/core';
 import type { FocusCommands } from './focus';
+import { itemOptionsOf } from './item-options';
 import { isSelectable } from './shared';
 
 /** The Commands of the selection Plugin. */
@@ -147,7 +148,7 @@ export function selectionPlugin({
   return {
     name: 'selection',
     itemAttributes(item, timeline) {
-      if (!timeline.getItemOptions(item.id).selectable) {
+      if (!itemOptionsOf(timeline, item.id).selectable) {
         return {};
       }
       const { ids } = timeline.state.selection.get();

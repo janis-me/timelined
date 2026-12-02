@@ -11,6 +11,7 @@ import {
   type VisibleTrack,
 } from '@timelined/core';
 import { checkAboveZero, checkAtMost, checkFinite, checkInteger, checkLimit, checkNotNegative } from './check';
+import { itemOptionsOf } from './item-options';
 
 /** The Track delta that keeps a whole group of Items on Tracks. 0 when one of them is on a Track that is not visible. */
 export function limitedTrackDelta(
@@ -40,7 +41,7 @@ export function limitedTrackDelta(
 export function groupTrackDelta(timeline: TimelineInstance, items: readonly AnyItem[], trackDelta: number): number {
   return limitedTrackDelta(
     timeline.state.visibleTracks.get(),
-    items.filter(item => timeline.getItemOptions(item.id).trackChangeable),
+    items.filter(item => itemOptionsOf(timeline, item.id).trackChangeable),
     trackDelta,
   );
 }
