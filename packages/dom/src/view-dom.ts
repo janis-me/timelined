@@ -19,7 +19,8 @@ import { createWriter } from './writer';
 export interface ViewDom {
   /**
    * Receives input and starts everything. Until it registers, nothing listens and nothing is written. While a pointer
-   * drag runs it has `data-drag`: `move`, `resize`, `seek` or `pan`.
+   * drag runs it has `data-drag`: `move`, `resize`, `seek` or `pan`. A drag within 40 px of the left or right edge of
+   * the lanes pans the View, faster closer to the edge, as far as its pan bounds.
    */
   root(element: HTMLElement): Cleanup;
   /**

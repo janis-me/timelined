@@ -1,4 +1,5 @@
 import type { PointerModifiers, Target, View } from '@timelined/core';
+import { createAutoScroll } from './auto-scroll';
 import { type Cleanup, combine, listen } from './cleanup';
 import type { InputFrame } from './frame';
 import { isApple } from './platform';
@@ -97,6 +98,15 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
     return drag.started;
   };
 
+  const autoScroll = createAutoScroll(view, () => {
+    if (active?.kind !== 'drag' || !active.started || active.dropped) {
+      return false;
+    }
+    active.moved = active.last;
+    sendMove();
+    return !active.dropped;
+  });
+
   const sendMove = (): void => {
     if (active?.kind === 'drag' && active.moved) {
       const { moved } = active;
@@ -118,6 +128,7 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
     }
     const ended = active;
     active = null;
+    autoScroll.stop();
     root.removeAttribute('data-drag');
     if (!ended || (ended.kind === 'drag' && !ended.started)) {
       return;
@@ -218,6 +229,7 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
         active.last = event;
         active.keys = keysOf(event);
         frame.schedule(sendMove);
+        autoScroll.follow(xOf(active.hit.area, event), active.hit.area.getBoundingClientRect().width);
       }
     }),
     listen(root, 'pointerup', endOf(false)),
