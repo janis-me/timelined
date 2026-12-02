@@ -383,7 +383,10 @@ describe('the Mod key during a drag', () => {
   });
 
   it('stays held through a zoom during the drag, as with Cmd and the wheel', () => {
-    const { view, dragBy, shownStart } = setup();
+    // A zoom out around the pointer takes the View before time 0, which the default pan bounds would not allow.
+    const { view, dragBy, shownStart } = setup(undefined, {
+      viewOptions: { panBounds: { start: Number.NEGATIVE_INFINITY } },
+    });
     dragBy(295, 'item', true);
 
     // Around the pointer, so the time under it stays, and a little out, so the edge of `b` stays in reach.

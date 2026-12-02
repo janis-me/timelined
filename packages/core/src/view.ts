@@ -2,6 +2,7 @@ import { findBinding, type KeyPress } from './bindings';
 import { checkAboveZero, checkAtMost, checkFinite, checkNotNegative, checkPositive } from './check';
 import type { AnyCommands } from './commands';
 import { createReported } from './controlled';
+import { TimelinedError } from './errors';
 import type { ViewInput } from './input';
 import type { DragSession, PointerContext, PointerHandler, PointerModifiers } from './pointer';
 import { atom, computed, type Readable } from './reactive';
@@ -45,6 +46,13 @@ export interface ViewOptions {
   minZoom?: number | undefined;
   /** In px per time unit. Without it the zoom has no upper limit. */
   maxZoom?: number | undefined;
+  /**
+   * The times that a pan and a zoom keep the Viewport in: its left edge stays at `start` or later, and its right edge at
+   * `end` or before, unless the View shows more than the bounds, when its left edge is at `start`. `start` is 0 without
+   * it, so the View does not go before time 0, and -Infinity lets it. There is no `end` without it. A controlled
+   * `viewport` is shown as the owner gives it.
+   */
+  panBounds?: { start?: number | undefined; end?: number | undefined } | undefined;
   /** The step of a key, in time units. Without it, the fixed step of the TimeModel, or else the next line of the grid. */
   step?: number | undefined;
   /** The large step of a key, as `step`, with the major lines of the grid. */
@@ -192,6 +200,20 @@ function checkOptions(options: ViewOptions): void {
   if (options.minZoom !== undefined && options.maxZoom !== undefined) {
     checkAtMost('minZoom', options.minZoom, 'maxZoom', options.maxZoom);
   }
+  if (options.panBounds) {
+    const { start = 0, end = Number.POSITIVE_INFINITY } = options.panBounds;
+    // -Infinity at the start and Infinity at the end are no bound on that side. The other infinities and NaN leave no
+    // time to show.
+    if (
+      Number.isNaN(start) ||
+      Number.isNaN(end) ||
+      start === Number.POSITIVE_INFINITY ||
+      end === Number.NEGATIVE_INFINITY
+    ) {
+      throw new TimelinedError('invalid-argument', `panBounds from ${start} to ${end} leave no time to show.`);
+    }
+    checkAtMost('The start of panBounds', start, 'its end', end);
+  }
   if (options.overscan !== undefined) {
     checkNotNegative('overscan', options.overscan);
   }
@@ -217,14 +239,30 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     return Math.min(Math.max(zoom, options.minZoom ?? 0), options.maxZoom ?? Number.POSITIVE_INFINITY);
   }
 
-  const viewport = atom<Viewport>(
-    options.viewport ?? {
-      start: options.defaultViewport?.start ?? 0,
-      zoom: limited(options.defaultViewport?.zoom ?? DEFAULT_ZOOM),
-    },
-  );
-
   const width = atom(0);
+
+  /** The start of the Viewport held in `panBounds`, for a zoom. The start bound wins over the end. */
+  function bounded(start: number, zoom: number): number {
+    const { start: low = 0, end: high = Number.POSITIVE_INFINITY } = options.panBounds ?? {};
+    return Math.max(Math.min(start, high - width.get() / zoom), low);
+  }
+
+  /** Moves an uncontrolled Viewport into the pan bounds. A controlled one is as its owner gives it. */
+  function applyBounds(): void {
+    if (options.viewport !== undefined) {
+      return;
+    }
+    const { start, zoom } = viewport.get();
+    const next = bounded(start, zoom);
+    if (next !== start) {
+      change({ start: next, zoom });
+    }
+  }
+
+  const startZoom = limited(options.defaultViewport?.zoom ?? DEFAULT_ZOOM);
+  const viewport = atom<Viewport>(
+    options.viewport ?? { start: bounded(options.defaultViewport?.start ?? 0, startZoom), zoom: startZoom },
+  );
 
   // What the owner of a controlled Viewport was last told. Kept until it passes a Viewport again, and at most
   // until the code that made the change is done: an owner that has not answered by then has rejected it.
@@ -288,15 +326,16 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     const next = limited(zoom * factor);
     checkPositive('The zoom after a zoom', next);
     if (next !== zoom) {
-      change({ start: start + anchor / zoom - anchor / next, zoom: next });
+      change({ start: bounded(start + anchor / zoom - anchor / next, next), zoom: next });
     }
   }
 
   function panBy(px: number): void {
     checkFinite('The px of a pan', px);
     const { start, zoom } = reported.get() ?? viewport.get();
-    if (px !== 0) {
-      change({ start: start + px / zoom, zoom });
+    const next = bounded(start + px / zoom, zoom);
+    if (next !== start) {
+      change({ start: next, zoom });
     }
   }
 
@@ -530,6 +569,8 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       checkNotNegative('The width of a View', px);
       if (px !== width.get()) {
         width.set(px);
+        // How far the right edge reaches depends on the width.
+        applyBounds();
       }
     },
     setTrackOnScreen(trackId, onScreen) {
@@ -552,6 +593,9 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       // Passing a Viewport, changed or not, is the answer of the owner to what it was told.
       if ('viewport' in next) {
         reported.clear();
+      }
+      if ('panBounds' in next) {
+        applyBounds();
       }
       const minTickPx = options.minTickPx ?? DEFAULT_MIN_TICK_PX;
       const minLabelPx = options.minLabelPx ?? DEFAULT_MIN_LABEL_PX;

@@ -42,7 +42,7 @@ describe('the window of a View', () => {
   });
 
   it('moves to the visible times when a pan takes them before its start', () => {
-    const view = measuredView();
+    const view = measuredView({ panBounds: { start: Number.NEGATIVE_INFINITY } });
 
     view.panBy(-101);
 
