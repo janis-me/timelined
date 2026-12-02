@@ -242,7 +242,10 @@ export function editingPlugin({
     // What a drag can do to the Item, for the cursor and the resize handles. Every edit is made to the Selection.
     itemAttributes(item, timeline) {
       const options = itemOptionsOf(timeline, item.id);
-      if (!options.selectable) {
+      // A drag selects the Item first, which needs a select Command when it is not selected yet.
+      const draggable =
+        options.selectable && ('select' in timeline.commands || timeline.state.selection.get().ids.includes(item.id));
+      if (!draggable) {
         return {};
       }
       const resizable = item.duration === undefined ? 'none' : options.resizable;

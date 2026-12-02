@@ -87,4 +87,20 @@ describe('a drag modifier', () => {
       undefined,
     ]);
   });
+
+  it('loses the snap of an earlier modifier when a later one changes the change in place', () => {
+    const snap: DragModifier = { key: 'snap', modify: change => ({ change, snap: { time: 200, source: 'test' } }) };
+    const inPlace: DragModifier = {
+      key: 'in-place',
+      modify: change => {
+        change.delta = 100;
+        return { change };
+      },
+    };
+    const { timeline, dragBy } = setup([snap, inPlace]);
+
+    dragBy(30);
+
+    expect(timeline.state.preview.get()?.snap).toBeUndefined();
+  });
 });

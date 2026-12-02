@@ -62,6 +62,15 @@ describe('the lists of the Plugins', () => {
     expect(timeline.state.config.get().lists.markers).toEqual([outro]);
   });
 
+  it('take a list named like a member of every object, such as toString, also when a Plugin before gives none', () => {
+    // The cast: a package could name a list so, which the test does not declare for every other test of the core.
+    const named = { name: 'named', lists: { toString: [intro] } } as unknown as Plugin;
+
+    const timeline = createTimeline({ plugins: [{ name: 'first' }, named] });
+
+    expect((timeline.state.config.get().lists as Record<string, unknown>).toString).toEqual([intro]);
+  });
+
   it('have no list that nothing gives', () => {
     expect(createTimeline().state.config.get().lists.markers).toBeUndefined();
   });
