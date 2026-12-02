@@ -55,13 +55,23 @@ export function mount(): Fixture {
   return { timeline, view, dom, root, button, lane, content, a, b };
 }
 
-/** The fixture with the root, the lane, its content element and both Items registered. */
-export function mountRegistered(): Fixture {
+/**
+ * The fixture with the root, the lane, its content element and both Items registered. `unregister` runs the cleanups,
+ * for a test that leaves something running, such as a drag.
+ */
+export function mountRegistered(): Fixture & { unregister: () => void } {
   const fixture = mount();
-  fixture.dom.item('a', fixture.a);
-  fixture.dom.item('b', fixture.b);
-  fixture.dom.trackLane(undefined, fixture.lane);
-  fixture.dom.content(fixture.content);
-  fixture.dom.root(fixture.root);
-  return fixture;
+  const cleanups = [
+    fixture.dom.item('a', fixture.a),
+    fixture.dom.item('b', fixture.b),
+    fixture.dom.trackLane(undefined, fixture.lane),
+    fixture.dom.content(fixture.content),
+    fixture.dom.root(fixture.root),
+  ];
+  const unregister = (): void => {
+    for (const cleanup of cleanups.reverse()) {
+      cleanup();
+    }
+  };
+  return { ...fixture, unregister };
 }

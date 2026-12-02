@@ -24,15 +24,21 @@ export function createAutoScroll(view: View, move: () => boolean): AutoScroll {
   let frame: number | null = null;
   let last = 0;
 
-  // The pan bounds stop the pan, and the drag follows the time that is under the pointer now.
+  // The drag first, so one that the View ended pans nothing. A pan moves the drag on, as the time under the pointer
+  // changes. At a pan bound the loop stops, and the next move of the pointer starts it again.
   const step = (now: number): void => {
-    const seconds = Math.min((now - last) / 1000, MAX_FRAME_SECONDS);
+    // The time of a frame can be before the time of the call that asked for it.
+    const seconds = Math.min(Math.max(now - last, 0) / 1000, MAX_FRAME_SECONDS);
     last = now;
-    view.input({ type: 'pan', px: speed * seconds });
     frame = null;
     if (!move()) {
       stop();
-    } else if (speed !== 0) {
+      return;
+    }
+    const before = view.state.viewport.get().start;
+    const px = speed * seconds;
+    view.input({ type: 'pan', px });
+    if (speed !== 0 && (px === 0 || view.state.viewport.get().start !== before)) {
       frame = requestAnimationFrame(step);
     }
   };
