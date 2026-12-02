@@ -125,15 +125,14 @@ function stepped(
   return { ...current, delta: current.delta + Math.round(keyStepFrom(timeline, view, from, direction, large) - from) };
 }
 
-/**
- * Moving and resizing with keys alone: grab a part, step it, and drop or cancel it, with the keys for it. `messages`
- * replaces the texts that it says, in place of the ones of `defaultMessages`.
- */
-export function grabPlugin({
-  messages: own = {},
-}: {
+/** The options of `grabPlugin`. */
+export interface GrabOptions {
+  /** Replaces the texts that a grab says, in place of the ones of `defaultMessages`. */
   messages?: Partial<Messages> | undefined;
-} = {}): Plugin<AnyItem, GrabCommands, GrabUses> {
+}
+
+/** Moving and resizing with keys alone: grab a part, step it, and drop or cancel it, with the keys for it. */
+export function grabPlugin({ messages: own = {} }: GrabOptions = {}): Plugin<AnyItem, GrabCommands, GrabUses> {
   const messages = { ...defaultMessages, ...own };
   // Each grab by the write of its Preview, so it is the grab of a Timeline exactly while that Preview is shown, and one
   // Plugin object serves several Timelines.
@@ -162,7 +161,7 @@ export function grabPlugin({
     // Before setPreview, so a listener of the Preview finds the grab. A write that throws leaves an entry that nothing
     // reads.
     grabs.set(write, next);
-    timeline.setPreview({ ids, write, meta: { source: 'user', command: next.change.kind }, mode: grabMode });
+    timeline.setPreview({ ids, write, meta: { source: 'user', command: next.change.kind }, keyMode: grabMode });
   }
 
   /** Says that a grab was cancelled, with the time of its part where the Items are now. */

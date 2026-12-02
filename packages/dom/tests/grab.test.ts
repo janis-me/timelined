@@ -77,7 +77,7 @@ describe('a Preview that claims a Key mode', () => {
     const { timeline, a } = mountRegistered();
     a.focus();
     const mode = { active: () => true, exclusive: true };
-    timeline.setPreview({ ids: ['a'], write: tx => tx.updateItem('a', { start: 10 }), mode });
+    timeline.setPreview({ ids: ['a'], write: tx => tx.updateItem('a', { start: 10 }), keyMode: mode });
 
     keydown(a, 'Tab');
 

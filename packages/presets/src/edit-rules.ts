@@ -64,7 +64,9 @@ export function changeForItem(timeline: TimelineInstance, id: string, change: Ge
 /**
  * The write of a move or a resize of some Items, for `setPreview` or `transact`. Each Item is read from the draft, so
  * the change builds on the Items as the write finds them, which for controlled Items is what the owner was last told.
- * An Item that may not change its Track moves in time only. It does not check the Constraints: `constrain` first.
+ * An Item that may not change its Track moves in time only. An Item whose options no longer take the change, as when
+ * they changed during a drag, stays as it is: the write runs again for each Preview and for the commit. It does not
+ * check the Constraints: `constrain` first.
  */
 export function writeChange(
   timeline: TimelineInstance,
@@ -75,7 +77,10 @@ export function writeChange(
     const visibleTracks = timeline.state.visibleTracks.get();
     for (const id of ids) {
       const item = tx.getItem(id);
-      if (item) {
+      // The options are known for Items that are committed. An Item that this Transaction added takes the change.
+      const takes =
+        item && (timeline.getItem(id) === undefined || takesChange(item, itemOptionsOf(timeline, id), change));
+      if (takes) {
         tx.updateItem(id, changed(visibleTracks, item, changeForItem(timeline, id, change)));
       }
     }

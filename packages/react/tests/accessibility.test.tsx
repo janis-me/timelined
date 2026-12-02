@@ -1,3 +1,5 @@
+import { Timeline } from '@timelined/react';
+import { editorPreset } from '@timelined/react/presets';
 import axe from 'axe-core';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -44,6 +46,25 @@ describe('a Timeline checked by axe', () => {
   it('has no violation with resize handles and a snap guide', async () => {
     const container = await render(
       <Clips items={[{ id: 'a', start: 0, duration: 1000, label: 'Interview' }]} snapGuide />,
+    );
+
+    expect(await violations(container)).toEqual([]);
+  });
+
+  it('has no violation with a Track without a header and without an Item on screen', async () => {
+    const plugins = editorPreset();
+    const container = await render(
+      <Timeline.Provider defaultItems={items.slice(0, 1)} defaultTracks={tracks} plugins={plugins}>
+        <Timeline.Root>
+          <Timeline.Tracks>
+            {() => (
+              <Timeline.Track>
+                <Timeline.TrackLane />
+              </Timeline.Track>
+            )}
+          </Timeline.Tracks>
+        </Timeline.Root>
+      </Timeline.Provider>,
     );
 
     expect(await violations(container)).toEqual([]);

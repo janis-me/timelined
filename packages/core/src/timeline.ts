@@ -58,7 +58,7 @@ import type { View } from './view';
 export interface TimelineOptions<TItem extends AnyItem = AnyItem, TCommands extends object = AnyCommands> {
   /**
    * The Items, controlled. An Item that did not change should stay the same object from one array to the next: only the
-   * others are looked at again.
+   * others are looked at again. Two Items with one id throw `duplicate-id`, here and in the other arrays of records.
    */
   items?: readonly TItem[] | undefined;
   /** The Items to start with when they are not controlled. Read once, when the Timeline is created. */
@@ -155,9 +155,9 @@ export interface PreviewRequest<TItem extends AnyItem = AnyItem> {
   /**
    * The Key mode of the interaction of keys that shows it, such as `grabMode` for a grab. A mode whose `active` reads it
    * is on exactly while this Preview is shown, whichever Plugin made it, and ends with it. The DOM package ends a
-   * Preview with a mode when the user turns to something else, as a press of a pointer or Tab. A drag has none.
+   * Preview with a Key mode when the user turns to something else, as a press of a pointer or Tab. A drag has none.
    */
-  readonly mode?: KeyMode | undefined;
+  readonly keyMode?: KeyMode | undefined;
   /** Where the change snapped, which the snap guide shows while the Preview is shown, such as after a drag modifier. */
   readonly snap?: Snap | undefined;
 }
@@ -204,7 +204,10 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
      * throws, the error goes to `onError` and the last Preview that worked stays. `null` without a change to show.
      */
     readonly preview: Readable<Preview<TItem> | null>;
-    /** The current time, updated ten times a second while playing. For text such as a timecode. `now()` is exact. */
+    /**
+     * The current time, for text such as a timecode. It follows a play, a pause and a seek at once, and ten times a
+     * second while playing and mounted: an unmounted Timeline runs no timer. `now()` is exact.
+     */
     readonly time: Readable<number>;
     /** Whether the Clock is playing. */
     readonly playing: Readable<boolean>;
@@ -217,8 +220,9 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
   /** Adds a Plugin after the others. Returns the function that removes it. */
   use(plugin: AnyPlugin<TItem>): () => void;
   /**
-   * Runs the `setup` of every Plugin, and of every Plugin added later, until the function it returns is called. It can
-   * run again after that. Several owners can mount one Timeline: the setups are undone when the last one unmounts.
+   * Runs the `setup` of every Plugin, and of every Plugin added later, until the function it returns is called, and
+   * the timer of `state.time` while playing. It can run again after that. Several owners can mount one Timeline: the
+   * setups are undone and the timer stops when the last one unmounts, so a Timeline that is thrown away holds no timer.
    */
   mount(): () => void;
   /**
@@ -281,10 +285,15 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
   isOverlapping(id: string): boolean;
   /** The Items of a Track that overlap a range of times, in time order. `undefined` asks for the Items without a Track. */
   queryRange(trackId: string | undefined, start: number, end: number): TItem[];
-  /** Sets the given options and keeps the others. An option set to `undefined` counts as not given. */
+  /**
+   * Sets the given options and keeps the others. An option set to `undefined` goes back to its default, except `items`
+   * and `tracks`: without them the records are no longer controlled, and the Timeline keeps the ones it has. New
+   * `items` or `tracks` throw `in-transaction` inside a Transaction or its hooks, as its commit would overwrite them.
+   */
   setOptions(options: TimelineOptions<TItem>): void;
   /**
-   * The only way to change Items and Tracks. Returns the committed Transaction, or `null` when nothing changed.
+   * Changes Items and Tracks in one Transaction: every change goes through one, also those of `apply` and
+   * `commitPreview`. Returns the committed Transaction, or `null` when nothing changed.
    * A call inside `write` joins the running Transaction and returns `null`.
    */
   transact(write: (tx: TransactionWriter<TItem>) => void, meta?: TransactionMeta): Transaction<TItem> | null;
@@ -329,7 +338,22 @@ function movedAway(before: AnyItem | undefined, after: AnyItem | undefined): boo
   );
 }
 
-function byId<TRecord extends { id: string }>(records: readonly TRecord[]): ReadonlyMap<string, TRecord> {
+/** Throws for an id that two of the records have, as `addItem` does for an id that is taken. */
+function checkUniqueIds(records: readonly { id: string }[], kind: 'Item' | 'Track'): void {
+  const seen = new Set<string>();
+  for (const { id } of records) {
+    if (seen.has(id)) {
+      throw new TimelinedError('duplicate-id', `Two ${kind}s have the id "${id}".`);
+    }
+    seen.add(id);
+  }
+}
+
+function byId<TRecord extends { id: string }>(
+  records: readonly TRecord[],
+  kind: 'Item' | 'Track',
+): ReadonlyMap<string, TRecord> {
+  checkUniqueIds(records, kind);
   return new Map(records.map(record => [record.id, record]));
 }
 
@@ -358,12 +382,13 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   // The cast: the overloads take the options, typed by the Plugins of their list.
   let options = initialOptions as TimelineOptions<TItem>;
   (options.items ?? options.defaultItems ?? []).forEach(checkItem);
-  const items = atom(byId(options.items ?? options.defaultItems ?? []));
+  const items = atom(byId(options.items ?? options.defaultItems ?? [], 'Item'));
   (options.tracks ?? options.defaultTracks ?? []).forEach(checkTrackOrder);
-  const tracks = atom(byId(options.tracks ?? withOrder(options.defaultTracks ?? [])));
+  const tracks = atom(byId(options.tracks ?? withOrder(options.defaultTracks ?? []), 'Track'));
   const timeModel = options.timeModel ?? milliseconds();
   const clock = options.clock ?? createClock();
-  const { time, playing, now } = followClock(clock, timeModel);
+  const clockState = followClock(clock, timeModel);
+  const { time, playing, now } = clockState;
 
   const rangeIndex = createRangeIndex<TItem>();
   rangeIndex.reset(items.get().values());
@@ -393,7 +418,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       lastConfig !== null &&
       plugins.length === lastConfig.config.plugins.length &&
       plugins.every((plugin, index) => plugin === lastConfig?.config.plugins[index]) &&
-      configKeys.every(key => key === 'plugins' || sameConfigOption(key, current[key], lastConfig?.options[key]));
+      configKeys.every(key => key === 'plugins' || sameConfigOption(current[key], lastConfig?.options[key]));
     if (!(same && lastConfig)) {
       lastConfig = { config: resolveConfig(plugins, current), options: current };
     }
@@ -905,15 +930,24 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       return transaction;
     },
     setOptions(next) {
-      // Only a new array: an adapter passes the same one again after every render.
-      if (next.items !== options.items) {
-        next.items?.forEach(checkItem);
+      if (draft && ((next.items && next.items !== options.items) || (next.tracks && next.tracks !== options.tracks))) {
+        throw new TimelinedError(
+          'in-transaction',
+          'setOptions cannot set items or tracks inside a Transaction or its hooks: the commit would overwrite them.',
+        );
       }
-      if (next.tracks !== options.tracks) {
-        next.tracks?.forEach(checkTrackOrder);
+      // Only a new array: an adapter passes the same one again after every render.
+      // Before anything changes, so records that are not valid change nothing.
+      if (next.items !== options.items && next.items) {
+        next.items.forEach(checkItem);
+        checkUniqueIds(next.items, 'Item');
+      }
+      if (next.tracks !== options.tracks && next.tracks) {
+        next.tracks.forEach(checkTrackOrder);
+        checkUniqueIds(next.tracks, 'Track');
       }
       const previous = options;
-      const changesConfig = configKeys.some(key => key in next && !sameConfigOption(key, next[key], options[key]));
+      const changesConfig = configKeys.some(key => key in next && !sameConfigOption(next[key], options[key]));
       const merged = { ...options, ...next };
       const nextInputs = { ...configInputs.get(), options: merged };
       // Before anything changes, so a mistake in the list of Plugins changes nothing.
@@ -934,14 +968,14 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
           configInputs.set(nextInputs);
         }
         if (options.items !== undefined && options.items !== previous.items) {
-          const nextItems = byId(options.items);
+          const nextItems = byId(options.items, 'Item');
           const before = items.get();
           rangeIndex.apply(diffOf(before, nextItems), nextItems.values());
           items.set(nextItems);
           followItems(before);
         }
         if (options.tracks !== undefined && options.tracks !== previous.tracks) {
-          tracks.set(byId(options.tracks));
+          tracks.set(byId(options.tracks, 'Track'));
         }
         refreshPreview();
       });
@@ -1001,6 +1035,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       if (mounts === 1) {
         mounted = new Map();
         syncSetups();
+        clockState.setActive(true);
       }
       let done = false;
       return () => {
@@ -1012,6 +1047,8 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         if (mounts > 0) {
           return;
         }
+        // Safely, so a listener of the state that throws does not keep the setups below from being undone.
+        callSafely(() => clockState.setActive(false));
         const undos = [...(mounted ?? [])].reverse();
         mounted = null;
         for (const [, undo] of undos) {

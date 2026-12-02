@@ -4,8 +4,15 @@ import type { AnyItem } from './records';
 import type { TimelineInstance } from './timeline';
 import type { View } from './view';
 
-/** Where a pointer went down for a drag, with what it hit. */
-export interface PointerDown {
+/** The modifier keys held with a pointer event. `mod` is the Command key on Apple devices, and Ctrl elsewhere. */
+export interface PointerModifiers {
+  shift: boolean;
+  alt: boolean;
+  mod: boolean;
+}
+
+/** Where a pointer went down for a drag, with what it hit and the modifier keys. */
+export interface PointerDown extends PointerModifiers {
   /** What the pointer went down on. */
   target: Target;
   /** In px from the left edge of the Viewport. */
@@ -16,30 +23,27 @@ export interface PointerDown {
   trackIndex: number | null;
 }
 
-/** Where the pointer of a drag is now. */
-export interface PointerMove {
+/**
+ * Where the pointer of a drag is now, with the modifier keys, which can change while it stands still: a pan, a zoom or
+ * a key sends a move too.
+ */
+export interface PointerMove extends PointerModifiers {
   /** In px from the left edge of the Viewport. */
   x: number;
   /** The time at `x`, which changes also without a move when the View pans or zooms. */
   time: number;
   /** The index of the Track under the pointer, or `null` when it is over none. */
   trackIndex: number | null;
-  /** Whether the Command key on Apple devices, or Ctrl elsewhere, is held. */
-  mod: boolean;
 }
 
-/** A click, with what it hit. */
-export interface PointerClick {
+/** A click, with what it hit and the modifier keys. */
+export interface PointerClick extends PointerModifiers {
   /** What the pointer clicked. */
   target: Target;
   /** In px from the left edge of the Viewport. */
   x: number;
   /** The time at `x`. */
   time: number;
-  /** Whether Shift is held. */
-  shift: boolean;
-  /** Whether the Command key on Apple devices, or Ctrl elsewhere, is held. */
-  mod: boolean;
 }
 
 /** A drag that a handler took. The View calls it until the drag ends. */

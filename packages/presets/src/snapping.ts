@@ -6,19 +6,19 @@ import { defaultSnapSources, type SnapSource, snapped } from './snap-sources';
 /** `px` when the options give none. */
 const DEFAULT_PX = 8;
 
+/** The options of `snappingPlugin`. */
+export interface SnappingOptions {
+  /** Replaces `defaultSnapSources`, or a function gets them and returns the list to use. */
+  sources?: ListOption<SnapSource>;
+  /** How close on screen an edge that moves has to come to a time to snap to it, in px. 8 without it. */
+  px?: number | undefined;
+}
+
 /**
  * Snaps a pointer drag to the times of the snap sources: by default the edges of other Items, the Playhead and the
- * grid. `sources` replaces `defaultSnapSources`, or a function gets them and returns the list to use. `px` is how close
- * on screen an edge that moves has to come to a time to snap to it, 8 without it. The Mod key turns snapping off while
- * it is held.
+ * grid. The Mod key turns snapping off while it is held.
  */
-export function snappingPlugin({
-  sources,
-  px = DEFAULT_PX,
-}: {
-  sources?: ListOption<SnapSource>;
-  px?: number;
-} = {}): Plugin {
+export function snappingPlugin({ sources, px = DEFAULT_PX }: SnappingOptions = {}): Plugin {
   checkNotNegative('px', px);
   const snap: DragModifier = {
     key: 'snap',

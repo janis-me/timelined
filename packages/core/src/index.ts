@@ -38,6 +38,7 @@ export type {
   PointerContext,
   PointerDown,
   PointerHandler,
+  PointerModifiers,
   PointerMove,
 } from './pointer';
 export type { Readable } from './reactive';

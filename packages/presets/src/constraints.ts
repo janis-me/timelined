@@ -96,8 +96,8 @@ export function durationConstraint({
   min = 1,
   max = Number.POSITIVE_INFINITY,
 }: {
-  min?: number;
-  max?: number;
+  min?: number | undefined;
+  max?: number | undefined;
 } = {}): Constraint {
   checkNotNegative('The min of durationConstraint', min);
   // Infinity is no limit, and NaN would make every resize fail later.
@@ -146,8 +146,8 @@ export function boundsConstraint({
   start: startOption = 0,
   end: endOption = Number.POSITIVE_INFINITY,
 }: {
-  start?: number;
-  end?: number;
+  start?: number | undefined;
+  end?: number | undefined;
 } = {}): Constraint {
   // An infinity of either sign is no bound on its side.
   const start = startOption === Number.POSITIVE_INFINITY ? Number.NEGATIVE_INFINITY : startOption;

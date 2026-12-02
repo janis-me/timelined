@@ -287,20 +287,31 @@ function hookOf<TItem extends AnyItem>(plugin: AnyPlugin<TItem>): BeforeCommitHo
 /** The options of a Timeline that its config is made from. */
 export const configKeys = ['plugins', 'bindings', 'lists', 'itemTypes', 'itemOptions'] as const;
 
+const isPlainObject = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
+
 /**
- * Whether two values of an option of the config are the same. `lists` is compared one level deep, so a new object
- * with the same lists, as a render passes it, keeps the config.
+ * Whether two values of an option of the config are the same, compared one level deep: two arrays with the same
+ * entries, or two objects with the same values, are, so a new array or object with the same contents, as a render
+ * passes it, keeps the config. A function is compared as itself.
  */
-export function sameConfigOption(key: (typeof configKeys)[number], a: unknown, b: unknown): boolean {
+export function sameConfigOption(a: unknown, b: unknown): boolean {
   if (a === b) {
     return true;
   }
-  if (key !== 'lists' || typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((entry, index) => entry === b[index]);
+  }
+  // Only plain objects: a Map or an instance of a class has no own keys to compare.
+  if (!(isPlainObject(a) && isPlainObject(b))) {
     return false;
   }
-  const [aLists, bLists] = [a as Record<string, unknown>, b as Record<string, unknown>];
-  const names = Object.keys(aLists);
-  return names.length === Object.keys(bLists).length && names.every(name => aLists[name] === bLists[name]);
+  const [aValues, bValues] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  const keys = Object.keys(aValues);
+  return (
+    keys.length === Object.keys(bValues).length &&
+    keys.every(key => Object.hasOwn(bValues, key) && aValues[key] === bValues[key])
+  );
 }
 
 /** The `lists` option of a Timeline: for each list, a list that replaces what the Plugins give, or a function that gets it. */

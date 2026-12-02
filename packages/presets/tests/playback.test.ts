@@ -147,8 +147,9 @@ describe('the time of the state', () => {
     expect(createTimeline({ plugins: editorPreset() }).state.time.get()).toBe(0);
   });
 
-  it('follows the Clock ten times a second while it is playing', () => {
+  it('follows the Clock ten times a second while it is playing and the Timeline is mounted', () => {
     const timeline = createTimeline({ plugins: editorPreset() });
+    timeline.mount();
     timeline.commands.play();
 
     vi.advanceTimersByTime(250);
@@ -156,8 +157,39 @@ describe('the time of the state', () => {
     expect(timeline.state.time.get()).toBe(200);
   });
 
+  it('runs no timer while the Timeline is not mounted, so a Timeline that is thrown away while playing leaves none', () => {
+    const timeline = createTimeline({ plugins: editorPreset() });
+
+    timeline.commands.play();
+
+    expect([vi.getTimerCount(), timeline.state.playing.get()]).toEqual([0, true]);
+  });
+
+  it('stops its timer when the Timeline unmounts while playing', () => {
+    const timeline = createTimeline({ plugins: editorPreset() });
+    const unmount = timeline.mount();
+    timeline.commands.play();
+
+    unmount();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('is the time of the Clock when the Timeline mounts while playing, and follows it from then on', () => {
+    const timeline = createTimeline({ plugins: editorPreset() });
+    timeline.commands.play();
+    vi.advanceTimersByTime(250);
+
+    timeline.mount();
+    const atMount = timeline.state.time.get();
+    vi.advanceTimersByTime(100);
+
+    expect([atMount, timeline.state.time.get()]).toEqual([250, 350]);
+  });
+
   it('is the time of the pause after a pause', () => {
     const timeline = createTimeline({ plugins: editorPreset() });
+    timeline.mount();
     timeline.commands.play();
     vi.advanceTimersByTime(250);
 
@@ -168,6 +200,7 @@ describe('the time of the state', () => {
 
   it('no longer changes after a pause', () => {
     const timeline = createTimeline({ plugins: editorPreset() });
+    timeline.mount();
     timeline.commands.play();
     vi.advanceTimersByTime(250);
     timeline.commands.pause();
@@ -181,6 +214,7 @@ describe('the time of the state', () => {
 describe('a pause', () => {
   it('leaves no timer running', () => {
     const timeline = createTimeline({ plugins: editorPreset() });
+    timeline.mount();
     timeline.commands.play();
 
     timeline.commands.pause();
@@ -190,10 +224,11 @@ describe('a pause', () => {
 });
 
 describe('a Timeline with a Clock that is already playing', () => {
-  it('follows it with the time of its state', () => {
+  it('follows it with the time of its state once mounted', () => {
     const clock = createClock();
     clock.play();
     const timeline = createTimeline({ plugins: editorPreset(), clock });
+    timeline.mount();
 
     vi.advanceTimersByTime(250);
 

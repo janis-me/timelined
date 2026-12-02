@@ -48,9 +48,9 @@ describe('setPreview', () => {
     const { timeline } = setup();
     const mode = { active: () => false, exclusive: true };
 
-    timeline.setPreview({ ids: ['a'], write: moveA(50), mode });
+    timeline.setPreview({ ids: ['a'], write: moveA(50), keyMode: mode });
 
-    expect(timeline.state.preview.get()?.mode).toBe(mode);
+    expect(timeline.state.preview.get()?.keyMode).toBe(mode);
   });
 
   it('ends the Preview with null', () => {

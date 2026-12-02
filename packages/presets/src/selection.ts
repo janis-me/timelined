@@ -131,15 +131,19 @@ export const defaultSelectionRange: SelectionRange = ({ from, to, timeline }) =>
   return [...new Set([from.id, ...ids, to.id])];
 };
 
+/** The options of `selectionPlugin`. */
+export interface SelectionOptions {
+  /** Gives the Items of a range, `defaultSelectionRange` without it. */
+  range?: SelectionRange | undefined;
+}
+
 /**
- * Selecting Items: one, every one, a toggle and a range, by click and with the keys for them. `range` gives the Items of
- * a range, `defaultSelectionRange` without it. Each Timeline gets its own anchor, also from one Plugin object.
+ * Selecting Items: one, every one, a toggle and a range, by click and with the keys for them. Each Timeline gets its own
+ * anchor, also from one Plugin object.
  */
 export function selectionPlugin({
   range = defaultSelectionRange,
-}: {
-  range?: SelectionRange;
-} = {}): Plugin<AnyItem, SelectionCommands, SelectionUses> {
+}: SelectionOptions = {}): Plugin<AnyItem, SelectionCommands, SelectionUses> {
   const anchors: Anchors = new WeakMap();
   // The ids of each Selection as a set, made once for all its Items.
   const selectedSets = new WeakMap<readonly string[], ReadonlySet<string>>();

@@ -217,19 +217,25 @@ const dragHandler: PointerHandler<AnyItem, PluginCommands<EditingCommands, Editi
   },
 };
 
+/** The options of `editingPlugin`. */
+export interface EditingOptions {
+  /**
+   * Replaces `defaultConstraints`, or a function gets them and returns the list to use. The Constraints of other
+   * Plugins join them by key.
+   */
+  constraints?: ListOption<Constraint>;
+  /** Replaces the texts that a nudge says, in place of the ones of `defaultMessages`. */
+  messages?: Partial<Pick<Messages, 'step' | 'limit'>> | undefined;
+}
+
 /**
  * Moving, resizing, splitting and removing the selected Items, by drag and with the keys for it, as far as the
- * Constraints allow. `constraints` replaces `defaultConstraints`, or a function gets them and returns the list to use.
- * The Constraints of other Plugins join them by key. `messages` replaces the texts that a nudge says, in place of the
- * ones of `defaultMessages`.
+ * Constraints allow.
  */
 export function editingPlugin({
   constraints,
   messages: own = {},
-}: {
-  constraints?: ListOption<Constraint>;
-  messages?: Partial<Pick<Messages, 'step' | 'limit'>> | undefined;
-} = {}): Plugin<AnyItem, EditingCommands, EditingUses> {
+}: EditingOptions = {}): Plugin<AnyItem, EditingCommands, EditingUses> {
   const messages = { ...defaultMessages, ...own };
   return {
     name: 'editing',

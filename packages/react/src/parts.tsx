@@ -365,7 +365,8 @@ const LaneItem = memo(function ItemOfLane({ id }: { id: string }): ReactNode {
 
 /**
  * Holds the Items of its Track that the View renders, which are those in its window and the ones that the Focus or a
- * Preview needs, and renders each one with the component for its type, inside an element that a pan moves.
+ * Preview needs, and renders each one with the component for its type, inside an element that a pan moves. Without
+ * one it renders an empty cell (`data-timelined="empty-cell"`), as a row of the grid needs a cell.
  */
 export function TrackLane({ ref: forwarded, ...divProps }: Omit<DivProps, 'children'>): ReactNode {
   const { view, dom } = useInside(ViewContext, 'TrackLane', 'Root');
@@ -380,6 +381,10 @@ export function TrackLane({ ref: forwarded, ...divProps }: Omit<DivProps, 'child
         {ids.map(id => (
           <LaneItem key={id} id={id} />
         ))}
+        {/* A row of the grid needs a cell, also for a Track without a header and without an Item on screen. */}
+        {/* biome-ignore lint/a11y/useSemanticElements: see Item */}
+        {/* biome-ignore lint/a11y/useFocusableInteractive: an empty cell has nothing to act on */}
+        {ids.length === 0 ? <div role="gridcell" data-timelined="empty-cell" /> : null}
       </div>
     </div>
   );

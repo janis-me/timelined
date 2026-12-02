@@ -1,4 +1,4 @@
-import type { Target, View } from '@timelined/core';
+import type { PointerModifiers, Target, View } from '@timelined/core';
 import { type Cleanup, combine, listen } from './cleanup';
 import type { InputFrame } from './frame';
 import { isApple } from './platform';
@@ -45,10 +45,10 @@ interface Drag {
    * release, so the click that follows it does nothing.
    */
   dropped: boolean;
-  /** The last place of the pointer, sent again when the Mod key changes. */
+  /** The last place of the pointer, sent again when a modifier key changes. */
   last: MouseEvent;
-  /** Whether the Mod key is held, from the last pointer or key event. */
-  mod: boolean;
+  /** The modifier keys that are held, from the last pointer or key event. */
+  keys: PointerModifiers;
 }
 
 /** What the pointer that is down does. `buttonDown` is the bit of its button. */
@@ -63,7 +63,11 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
   const apple = isApple();
   // Unlike the Mod of a key press (keys.ts), Ctrl counts also when it comes from AltGr: that exception is for keys that
   // type a character, and a pointer types none.
-  const modOf = (event: MouseEvent | KeyboardEvent): boolean => (apple ? event.metaKey : event.ctrlKey);
+  const keysOf = (event: MouseEvent | KeyboardEvent): PointerModifiers => ({
+    shift: event.shiftKey,
+    alt: event.altKey,
+    mod: apple ? event.metaKey : event.ctrlKey,
+  });
   // The browser sends a click after a drag, which must not do anything more.
   let skipClick = false;
   let skipTimer: ReturnType<typeof setTimeout> | undefined;
@@ -75,7 +79,12 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
   });
 
   const start = (drag: Drag): boolean => {
-    drag.started = view.input({ type: 'dragStart', target: drag.hit.target, ...placeOf(drag, drag.down) });
+    drag.started = view.input({
+      type: 'dragStart',
+      target: drag.hit.target,
+      ...placeOf(drag, drag.down),
+      ...keysOf(drag.down),
+    });
     if (drag.started) {
       // On the root and not on the element under the pointer, which may leave the page during the drag.
       root.setPointerCapture(drag.pointerId);
@@ -93,7 +102,7 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
       const { moved } = active;
       active.moved = null;
       // The View has no drag after its Gesture was cancelled, for example with a key.
-      if (!view.input({ type: 'dragMove', ...placeOf(active, moved), mod: active.mod })) {
+      if (!view.input({ type: 'dragMove', ...placeOf(active, moved), ...active.keys })) {
         active.dropped = true;
       }
     }
@@ -149,8 +158,7 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
           type: 'click',
           target: hit.target,
           x: xOf(hit.area, event),
-          shift: event.shiftKey,
-          mod: modOf(event),
+          ...keysOf(event),
         });
       }
     }),
@@ -187,7 +195,7 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
           moved: null,
           dropped: false,
           last: event,
-          mod: modOf(event),
+          keys: keysOf(event),
         };
         // A drag on the Ruler starts with the press. A press on an Item can still be a click.
         if (onItem || start(drag)) {
@@ -208,18 +216,22 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
       } else if (!active.dropped && (active.started || startAfter(active, event))) {
         active.moved = event;
         active.last = event;
-        active.mod = modOf(event);
+        active.keys = keysOf(event);
         frame.schedule(sendMove);
       }
     }),
     listen(root, 'pointerup', endOf(false)),
     listen(root, 'pointercancel', endOf(true)),
     listen(root, 'lostpointercapture', endOf(true)),
-    // The Mod key changes the snapping of a drag also while the pointer stands still.
+    // A modifier key changes a drag also while the pointer stands still, as Mod turns snapping off.
     ...(['keydown', 'keyup'] as const).map(type =>
       listen(root.ownerDocument, type, event => {
-        if (active?.kind === 'drag' && active.started && !active.dropped && modOf(event) !== active.mod) {
-          active.mod = modOf(event);
+        const keys = keysOf(event);
+        const changed =
+          active?.kind === 'drag' &&
+          (keys.shift !== active.keys.shift || keys.alt !== active.keys.alt || keys.mod !== active.keys.mod);
+        if (active?.kind === 'drag' && active.started && !active.dropped && changed) {
+          active.keys = keys;
           active.moved = active.last;
           frame.schedule(sendMove);
         }

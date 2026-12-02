@@ -3,7 +3,7 @@ import { checkAboveZero, checkAtMost, checkFinite, checkNotNegative, checkPositi
 import type { AnyCommands } from './commands';
 import { createReported } from './controlled';
 import type { ViewInput } from './input';
-import type { DragSession, PointerContext, PointerHandler } from './pointer';
+import type { DragSession, PointerContext, PointerHandler, PointerModifiers } from './pointer';
 import { atom, computed, type Readable } from './reactive';
 import { type AnyItem, byTime } from './records';
 import type { Tick } from './time-model';
@@ -133,7 +133,7 @@ export interface View {
    * A Track that nothing was reported about counts as on screen.
    */
   setTrackOnScreen(trackId: string | undefined, onScreen: boolean): void;
-  /** Sets the given options and keeps the others. An option set to `undefined` counts as not given. */
+  /** Sets the given options and keeps the others. An option set to `undefined` goes back to its default. */
   setOptions(options: ViewOptions): void;
   /** The entry for neutral input events. Returns whether the input did something, which is false for a key without a Binding. */
   input(event: ViewInput): boolean;
@@ -141,6 +141,13 @@ export interface View {
 
 /** The zoom to start with when the options give none, in px per time unit. */
 const DEFAULT_ZOOM = 0.1;
+
+/** The modifier keys of an input event: a key it does not name is not held. */
+const modifiersOf = ({ shift, alt, mod }: Partial<PointerModifiers>): PointerModifiers => ({
+  shift: shift === true,
+  alt: alt === true,
+  mod: mod === true,
+});
 
 /** `minTickPx` when the options give none. */
 const DEFAULT_MIN_TICK_PX = 8;
@@ -337,7 +344,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   // The session of the drag in progress, from the handler that took it.
   let drag: DragSession | null = null;
   // The last place of the pointer of the drag. A pan or a zoom moves the time under a pointer that stands still.
-  let pointer: { x: number; trackIndex: number | null; mod: boolean } | null = null;
+  let pointer: ({ x: number; trackIndex: number | null } & PointerModifiers) | null = null;
 
   // One object for every handler, made on first use because it holds the View, which is created below.
   let pointerContext: PointerContext | null = null;
@@ -378,9 +385,10 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       drag = null;
       before?.cancel();
       const { target, x, trackIndex } = event;
-      const start = { target, x, time: pxToTime(x), trackIndex };
+      const keys = modifiersOf(event);
+      const start = { target, x, time: pxToTime(x), trackIndex, ...keys };
       drag = firstTaker(handler => handler.drag?.(start, contextOfPointer()));
-      pointer = drag ? { x, trackIndex, mod: false } : null;
+      pointer = drag ? { x, trackIndex, ...keys } : null;
       return drag !== null;
     }
     if (!drag) {
@@ -397,7 +405,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       }
       return true;
     }
-    pointer = { x: event.x, trackIndex: event.trackIndex, mod: event.mod === true };
+    pointer = { x: event.x, trackIndex: event.trackIndex, ...modifiersOf(event) };
     return moveDrag();
   }
 
@@ -563,8 +571,8 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       } else if (event.type === 'zoom') {
         zoomBy(2 ** (-event.delta * ZOOM_PER_WHEEL_PX), event.x);
       } else {
-        const { target, x, shift = false, mod = false } = event;
-        const click = { target, x, time: pxToTime(x), shift, mod };
+        const { target, x } = event;
+        const click = { target, x, time: pxToTime(x), ...modifiersOf(event) };
         return firstTaker(handler => handler.click?.(click, contextOfPointer())) ?? false;
       }
       return true;

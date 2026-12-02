@@ -407,3 +407,35 @@ describe('the onSplit hook of an Item type', () => {
     ]);
   });
 });
+
+describe('options that change during a drag', () => {
+  /** A drag of `a` by 50 px at 1 px per time unit, with `a` and `b` selected. Snapping is off. */
+  function dragging(tracks?: AnyTrack[]) {
+    const { timeline } = setup({ plugins: editorPreset({ snapping: false }) }, tracks ? { tracks } : {});
+    const view = createView(timeline, { defaultViewport: { zoom: 1 } });
+    view.setWidth(1000);
+    view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 150, trackIndex: 1 });
+    view.input({ type: 'dragMove', x: 200, trackIndex: 1 });
+    return { timeline, view };
+  }
+
+  it('leave an Item where it is in the Preview once they keep it from moving', () => {
+    const { timeline } = dragging();
+
+    timeline.transact(tx => tx.updateItem('a', { options: { movable: false } }));
+
+    expect([
+      timeline.state.preview.get()?.items.get('a')?.start,
+      timeline.state.preview.get()?.items.get('b')?.start,
+    ]).toEqual([100, 350]);
+  });
+
+  it('keep the commit from moving it, also when they come from its Track', () => {
+    const { timeline, view } = dragging();
+
+    timeline.transact(tx => tx.updateTrack('inner', { itemOptions: { movable: false } }));
+    view.input({ type: 'dragEnd', cancelled: false });
+
+    expect([timeline.getItem('a')?.start, timeline.getItem('b')?.start]).toEqual([100, 350]);
+  });
+});

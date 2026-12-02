@@ -4,14 +4,14 @@ import { type Cleanup, combine, listen } from './cleanup';
 /**
  * Ends a Preview that claims a Key mode, such as a grab, when the user turns to something else: Tab inside the root,
  * the window or the page losing the focus, or a press of a pointer, as hello-pangea/dnd does. Tab still moves the
- * focus of the browser on. A Preview without a mode, as of a drag, stays.
+ * focus of the browser on. A Preview without a Key mode, as of a drag, stays.
  */
 export function endKeyModeOnLeave(root: HTMLElement, view: View): Cleanup {
   const { timeline } = view;
   const page = root.ownerDocument;
   const pageWindow = page.defaultView;
   const end = (): void => {
-    if (timeline.state.preview.get()?.mode) {
+    if (timeline.state.preview.get()?.keyMode) {
       timeline.setPreview(null);
     }
   };

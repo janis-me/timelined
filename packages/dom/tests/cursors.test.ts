@@ -152,6 +152,17 @@ describe('a Ruler', () => {
 
     expect([before, ruler.hasAttribute('data-seekable')]).toEqual([true, false]);
   });
+
+  it('loses data-seekable when its cleanup runs, as a click on it seeks no more', () => {
+    const fixture = mountRegistered();
+    const ruler = document.createElement('div');
+    fixture.root.prepend(ruler);
+    const unregister = fixture.dom.ruler(ruler);
+
+    unregister();
+
+    expect(ruler.hasAttribute('data-seekable')).toBe(false);
+  });
 });
 
 describe('the root', () => {

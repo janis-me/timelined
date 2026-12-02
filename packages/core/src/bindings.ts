@@ -52,7 +52,7 @@ export type Binding<TCommands extends object = AnyCommands> = CommandCall<TComma
   /** The mode it applies in. */
   when?: KeyMode | undefined;
   /** Whether the Command runs again and again while the key is held down. Without it, it runs once per press. */
-  repeat?: boolean;
+  repeat?: boolean | undefined;
 };
 
 /** A key press that is already read from the event of the platform. */
