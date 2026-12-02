@@ -202,9 +202,15 @@ function checkOptions(options: ViewOptions): void {
   }
   if (options.panBounds) {
     const { start = 0, end = Number.POSITIVE_INFINITY } = options.panBounds;
-    // An infinity of either sign is no bound on its side, so only NaN is out of range.
-    if (Number.isNaN(start) || Number.isNaN(end)) {
-      throw new TimelinedError('invalid-argument', 'A bound of panBounds is NaN.');
+    // -Infinity at the start and Infinity at the end are no bound on that side. The other infinities and NaN leave no
+    // time to show.
+    if (
+      Number.isNaN(start) ||
+      Number.isNaN(end) ||
+      start === Number.POSITIVE_INFINITY ||
+      end === Number.NEGATIVE_INFINITY
+    ) {
+      throw new TimelinedError('invalid-argument', `panBounds from ${start} to ${end} leave no time to show.`);
     }
     checkAtMost('The start of panBounds', start, 'its end', end);
   }
@@ -239,6 +245,18 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   function bounded(start: number, zoom: number): number {
     const { start: low = 0, end: high = Number.POSITIVE_INFINITY } = options.panBounds ?? {};
     return Math.max(Math.min(start, high - width.get() / zoom), low);
+  }
+
+  /** Moves an uncontrolled Viewport into the pan bounds. A controlled one is as its owner gives it. */
+  function applyBounds(): void {
+    if (options.viewport !== undefined) {
+      return;
+    }
+    const { start, zoom } = viewport.get();
+    const next = bounded(start, zoom);
+    if (next !== start) {
+      change({ start: next, zoom });
+    }
   }
 
   const startZoom = limited(options.defaultViewport?.zoom ?? DEFAULT_ZOOM);
@@ -551,6 +569,8 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       checkNotNegative('The width of a View', px);
       if (px !== width.get()) {
         width.set(px);
+        // How far the right edge reaches depends on the width.
+        applyBounds();
       }
     },
     setTrackOnScreen(trackId, onScreen) {
@@ -573,6 +593,9 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       // Passing a Viewport, changed or not, is the answer of the owner to what it was told.
       if ('viewport' in next) {
         reported.clear();
+      }
+      if ('panBounds' in next) {
+        applyBounds();
       }
       const minTickPx = options.minTickPx ?? DEFAULT_MIN_TICK_PX;
       const minLabelPx = options.minLabelPx ?? DEFAULT_MIN_LABEL_PX;

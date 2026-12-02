@@ -169,6 +169,42 @@ describe('the pan bounds of a View', () => {
     expect(startOf(view)).toBe(-200);
   });
 
+  it('hold once the width is measured, for the Viewport to start with', () => {
+    const view = createView(createTimeline(), {
+      defaultViewport: { start: 1400, zoom: 1 },
+      panBounds: { end: 1500 },
+    });
+
+    view.setWidth(1000);
+
+    expect(view.state.viewport.get().start).toBe(500);
+  });
+
+  it('hold at once for new bounds from setOptions', () => {
+    const view = viewWith({ defaultViewport: { start: 1000, zoom: 1 } });
+
+    view.setOptions({ panBounds: { end: 1500 } });
+
+    expect(startOf(view)).toBe(500);
+  });
+
+  it('leave a controlled Viewport as its owner gives it', () => {
+    const view = viewWith({ viewport: { start: 1400, zoom: 1 }, panBounds: { end: 1500 } });
+
+    view.setWidth(800);
+
+    expect(startOf(view)).toBe(1400);
+  });
+
+  it('throw for a start of Infinity or an end of -Infinity, which no time can be in', () => {
+    const invalid = expect.objectContaining({ code: 'invalid-argument' });
+
+    expect(() => viewWith({ panBounds: { start: Number.POSITIVE_INFINITY } })).toThrow(invalid);
+    expect(() => viewWith({ panBounds: { start: Number.NEGATIVE_INFINITY, end: Number.NEGATIVE_INFINITY } })).toThrow(
+      invalid,
+    );
+  });
+
   it('throw for a start after the end', () => {
     expect(() => viewWith({ panBounds: { start: 10, end: 5 } })).toThrow(
       expect.objectContaining({ code: 'invalid-argument' }),
