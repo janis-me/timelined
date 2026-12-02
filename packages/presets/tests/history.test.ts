@@ -484,6 +484,17 @@ describe('the history Plugin and its Timeline', () => {
     expect([onError.mock.calls[0]?.[0]?.code, plugin.state.get().canUndo]).toEqual(['invalid-argument', true]);
   });
 
+  it('undoes nothing through the Commands of a second Timeline whose setup it refused', () => {
+    const { plugin, timeline, start } = setup();
+    timeline.commands.move({ delta: 50 });
+    const second = createTimeline({ plugins: [...editorPreset(), plugin], onError: () => undefined });
+    second.mount();
+
+    const undone = second.commands.undo();
+
+    expect([undone, start(), plugin.state.get().canUndo]).toEqual([false, 50, true]);
+  });
+
   it('keeps its steps when the same Timeline is mounted again', () => {
     const { plugin, timeline, unmount } = setup();
     timeline.commands.move({ delta: 50 });

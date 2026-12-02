@@ -225,8 +225,9 @@ export function historyPlugin<TItem extends Item = Item>(options: HistoryOptions
   const plugin: HistoryPlugin<TItem> = {
     name: 'history',
     commands: {
-      undo: { run: () => plugin.undo() },
-      redo: { run: () => plugin.redo() },
+      // Only on the Timeline whose steps it holds: another one, whose setup it refused, has the Commands too.
+      undo: { run: context => context.timeline === timeline && plugin.undo() },
+      redo: { run: context => context.timeline === timeline && plugin.redo() },
     },
     bindings: bindings
       ? [
