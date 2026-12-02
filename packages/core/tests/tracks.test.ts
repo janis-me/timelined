@@ -29,7 +29,7 @@ describe('the Tracks of a Timeline', () => {
 
     expect(timeline.state.visibleTracks.get()).toEqual([
       { trackId: 'video', level: 1 },
-      { trackId: 'audio', level: 1 },
+      { trackId: 'audio', level: 1, expanded: true },
       { trackId: 'music', level: 2 },
       { trackId: 'voice', level: 2 },
     ]);
@@ -46,7 +46,7 @@ describe('the Tracks of a Timeline', () => {
     });
 
     expect(timeline.state.visibleTracks.get()).toEqual([
-      { trackId: 'audio', level: 1 },
+      { trackId: 'audio', level: 1, expanded: false },
       { trackId: 'video', level: 1 },
     ]);
   });
@@ -95,5 +95,24 @@ describe('the visible Items of a Track', () => {
     const view = wideView(createTimeline({ defaultItems: items }));
 
     expect(view.visibleItems('video')).toBe(view.visibleItems('video'));
+  });
+});
+
+describe('whether a visible Track is expanded', () => {
+  it('is said for a Track with Tracks below it, true while it is open and false while it is collapsed', () => {
+    const timeline = createTimeline({
+      defaultTracks: [
+        { id: 'video' },
+        { id: 'v1', parentId: 'video' },
+        { id: 'audio', collapsed: true },
+        { id: 'a1', parentId: 'audio' },
+      ],
+    });
+
+    expect(timeline.state.visibleTracks.get()).toEqual([
+      { trackId: 'video', level: 1, expanded: true },
+      { trackId: 'v1', level: 2 },
+      { trackId: 'audio', level: 1, expanded: false },
+    ]);
   });
 });

@@ -32,10 +32,12 @@ describe('Timeline.Root', () => {
     expect(root?.className).toBe('editor');
   });
 
-  it('says to assistive technology that several Items can be selected', async () => {
-    const container = await render(<Timeline.Root />);
+  it('says to assistive technology that several Items can be selected only while a Plugin can select them', async () => {
+    const withSelection = await render(<Editor items={items} />);
+    const multiselectable = parts(withSelection, 'root')[0]?.getAttribute('aria-multiselectable');
+    const without = await render(<Timeline.Root />);
 
-    expect(parts(container, 'root')[0]?.getAttribute('aria-multiselectable')).toBe('true');
+    expect([multiselectable, parts(without, 'root')[0]?.hasAttribute('aria-multiselectable')]).toEqual(['true', false]);
   });
 
   it('uses the Timeline from its timeline prop', async () => {

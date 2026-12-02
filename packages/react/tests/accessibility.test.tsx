@@ -89,4 +89,17 @@ describe('a Timeline checked by axe', () => {
 
     expect(await violations(container)).toEqual([]);
   });
+
+  it('has no violation with nested Tracks, and a row says whether the Tracks below it are shown', async () => {
+    const nested = [
+      { id: 'video' },
+      { id: 'v1', parentId: 'video' },
+      { id: 'audio', collapsed: true },
+      { id: 'a1', parentId: 'audio' },
+    ];
+    const container = await render(<Editor items={items.slice(0, 1)} tracks={nested} />);
+    const rows = [...container.querySelectorAll('[role="row"]')].map(row => row.getAttribute('aria-expanded'));
+
+    expect([rows, await violations(container)]).toEqual([['true', null, 'false'], []]);
+  });
 });

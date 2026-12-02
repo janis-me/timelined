@@ -291,7 +291,7 @@ export function Root({
   return (
     <TimelineContext value={timeline}>
       <ViewContext value={context}>
-        <div role="treegrid" aria-multiselectable="true" {...divProps} data-timelined="root" ref={ref}>
+        <div role="treegrid" {...divProps} data-timelined="root" ref={ref}>
           {children}
         </div>
         {/* Outside the treegrid, which may only hold rows. On the page from the start, so its texts are announced. */}
@@ -334,12 +334,23 @@ export function Tracks({ children = defaultTrack, ...divProps }: TracksProps): R
   );
 }
 
-/** The row of one Track, with its level in the tree of Tracks. It holds a `TrackHeader` and a `TrackLane`. */
+/**
+ * The row of one Track, with its level in the tree of Tracks, and for a Track with Tracks below it whether they are
+ * shown (`aria-expanded`). It holds a `TrackHeader` and a `TrackLane`.
+ */
 export function Track(divProps: DivProps): ReactNode {
   const visibleTrack = useInside(VisibleTrackContext, 'Track', 'Tracks');
-  // biome-ignore lint/a11y/useSemanticElements: a Track holds Items that are positioned in time, which a table row cannot do
-  // biome-ignore lint/a11y/useFocusableInteractive: a Track is a container, its cells take focus
-  return <div role="row" aria-level={visibleTrack.level} {...divProps} data-timelined="track" />;
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a Track holds Items that are positioned in time, which a table row cannot do
+    // biome-ignore lint/a11y/useFocusableInteractive: a Track is a container, its cells take focus
+    <div
+      role="row"
+      aria-level={visibleTrack.level}
+      aria-expanded={visibleTrack.expanded}
+      {...divProps}
+      data-timelined="track"
+    />
+  );
 }
 
 /** The header of a Track, for its name and the controls of the app, such as a mute button. */

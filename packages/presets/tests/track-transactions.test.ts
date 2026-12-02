@@ -44,7 +44,7 @@ describe('a Transaction', () => {
     expect(transaction?.tracks.updated).toEqual({ audio: [audio, { ...audio, collapsed: true }] });
     expect(timeline.state.visibleTracks.get()).toEqual([
       { trackId: 'video', level: 1 },
-      { trackId: 'audio', level: 1 },
+      { trackId: 'audio', level: 1, expanded: false },
     ]);
   });
 
