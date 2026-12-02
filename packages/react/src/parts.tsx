@@ -218,6 +218,7 @@ const VIEW_OPTIONS = {
   minLabelPx: true,
   minZoom: true,
   maxZoom: true,
+  panBounds: true,
   step: true,
   largeStep: true,
 } satisfies Record<keyof ViewOptions, true>;

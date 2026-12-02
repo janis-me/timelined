@@ -73,12 +73,12 @@ describe('panBy', () => {
     expect(view.state.viewport.get()).toEqual({ start: 1300, zoom: 0.125 });
   });
 
-  it('moves the start back for negative px, also before time 0', () => {
-    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.125 } });
+  it('moves the start back for negative px', () => {
+    const view = createView(createTimeline(), { defaultViewport: { start: 1000, zoom: 0.125 } });
 
     view.panBy(-100);
 
-    expect(view.state.viewport.get().start).toBe(-800);
+    expect(view.state.viewport.get().start).toBe(200);
   });
 
   it('does not notify for 0 px', () => {
@@ -103,5 +103,75 @@ describe('a default zoom outside the zoom limits', () => {
     const view = createView(createTimeline(), { defaultViewport: { zoom: 0.125 }, minZoom: 0.5 });
 
     expect(view.state.viewport.get().zoom).toBe(0.5);
+  });
+});
+
+describe('the pan bounds of a View', () => {
+  /** A View 1000 px wide at 1 px per time unit, so it shows 1000 time units. */
+  function viewWith(options: Parameters<typeof createView>[1] = {}) {
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 1 }, ...options });
+    view.setWidth(1000);
+    return view;
+  }
+  const startOf = (view: ReturnType<typeof viewWith>) => view.state.viewport.get().start;
+
+  it('keep a pan from going before time 0 by default', () => {
+    const view = viewWith({ defaultViewport: { start: 50, zoom: 1 } });
+
+    view.panBy(-100);
+
+    expect(startOf(view)).toBe(0);
+  });
+
+  it('let a pan go before time 0 with a start of -Infinity', () => {
+    const view = viewWith({ panBounds: { start: Number.NEGATIVE_INFINITY } });
+
+    view.panBy(-100);
+
+    expect(startOf(view)).toBe(-100);
+  });
+
+  it('keep the right edge from passing the end', () => {
+    const view = viewWith({ panBounds: { end: 1500 } });
+
+    view.panBy(800);
+
+    expect(startOf(view)).toBe(500);
+  });
+
+  it('keep the start at the start bound when the bounds are shorter than what the View shows', () => {
+    const view = viewWith({ panBounds: { start: 100, end: 600 } });
+
+    view.panBy(300);
+
+    expect(startOf(view)).toBe(100);
+  });
+
+  it('keep a zoom out at the left edge from going before the start', () => {
+    const view = viewWith({ defaultViewport: { start: 10, zoom: 1 } });
+
+    // Around the middle, which would move the left edge before 0.
+    view.zoomBy(0.5, 500);
+
+    expect(view.state.viewport.get()).toEqual({ start: 0, zoom: 0.5 });
+  });
+
+  it('hold for the Viewport to start with', () => {
+    expect(startOf(viewWith({ defaultViewport: { start: -500, zoom: 1 } }))).toBe(0);
+  });
+
+  it('follow new bounds from setOptions at the next pan', () => {
+    const view = viewWith();
+    view.setOptions({ panBounds: { start: -200 } });
+
+    view.panBy(-500);
+
+    expect(startOf(view)).toBe(-200);
+  });
+
+  it('throw for a start after the end', () => {
+    expect(() => viewWith({ panBounds: { start: 10, end: 5 } })).toThrow(
+      expect.objectContaining({ code: 'invalid-argument' }),
+    );
   });
 });
