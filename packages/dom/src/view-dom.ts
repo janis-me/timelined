@@ -176,8 +176,15 @@ export function createViewDom(view: View): ViewDom {
         registry.itemIds.delete(replaced.element);
       }
       registry.itemIds.set(element, id);
+      // A Map keeps the place of a key that is set again, so only the first Item, or a new element of it, changes it.
+      if (registry.first === null || registry.first?.id === id) {
+        registry.first = undefined;
+      }
       const cleanup = register(registry.items, id, { element }, () => {
         registry.itemIds.delete(element);
+        if (registry.first?.id === id) {
+          registry.first = undefined;
+        }
         focus.removed(element);
         // Without a Focus the first Item is the stop of the Tab key, and that was perhaps this one.
         const first = firstItem(registry);

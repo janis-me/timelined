@@ -1,5 +1,5 @@
-import { type Clock, createClock, createTimeline, frames } from '@timelined/core';
-import { editorPreset } from '@timelined/presets';
+import { type Clock, createClock, createTimeline, createView, frames } from '@timelined/core';
+import { editorPreset, playbackPlugin } from '@timelined/presets';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 beforeEach(() => {
@@ -95,8 +95,10 @@ describe('now after a seek', () => {
     expect(timeline.now()).toBe(31);
   });
 
-  it('is before 0 for a seek to a time before 0', () => {
-    const timeline = createTimeline({ plugins: editorPreset() });
+  it('is before 0 for a seek to a time before 0, when the bounds start at -Infinity', () => {
+    const timeline = createTimeline({
+      plugins: editorPreset({ playback: playbackPlugin({ bounds: { start: -Infinity } }) }),
+    });
 
     timeline.commands.seek({ time: -500 });
 
@@ -244,5 +246,107 @@ describe('a Clock that the app starts itself', () => {
     clock.play();
 
     expect(timeline.state.playing.get()).toBe(true);
+  });
+});
+
+describe('the bounds of the playback Plugin', () => {
+  it('keep a seek at time 0 or later without them', () => {
+    const timeline = createTimeline({ plugins: editorPreset() });
+
+    timeline.commands.seek({ time: -500 });
+
+    expect(timeline.now()).toBe(0);
+  });
+
+  it('keep a seek at their end or before', () => {
+    const timeline = createTimeline({ plugins: editorPreset({ playback: playbackPlugin({ bounds: { end: 3000 } }) }) });
+
+    timeline.commands.seek({ time: 5000 });
+
+    expect(timeline.now()).toBe(3000);
+  });
+
+  it('keep a seek at their start or later', () => {
+    const timeline = createTimeline({
+      plugins: editorPreset({ playback: playbackPlugin({ bounds: { start: 1000 } }) }),
+    });
+
+    timeline.commands.seek({ time: 500 });
+
+    expect(timeline.now()).toBe(1000);
+  });
+
+  it('throw for a start after the end', () => {
+    expect(() => playbackPlugin({ bounds: { start: 10, end: 5 } })).toThrow(
+      expect.objectContaining({ code: 'invalid-argument' }),
+    );
+  });
+
+  it('throw for a bound that is not a number', () => {
+    expect(() => playbackPlugin({ bounds: { end: Number.NaN } })).toThrow(
+      expect.objectContaining({ code: 'invalid-argument' }),
+    );
+  });
+});
+
+/** A View of zoom 1 that shows the times 0 to 1000, with the Item `a` from 100 to 200, on a Timeline that plays. */
+function playing(options?: Parameters<typeof playbackPlugin>[0]) {
+  const timeline = createTimeline({
+    defaultItems: [{ id: 'a', start: 100, duration: 100 }],
+    plugins: editorPreset({ playback: playbackPlugin(options) }),
+  });
+  const view = createView(timeline, { defaultViewport: { zoom: 1 } });
+  view.setWidth(1000);
+  timeline.commands.play();
+  return { timeline, view };
+}
+
+describe('a press in a View while the Clock plays', () => {
+  it('pauses the Clock on a click', () => {
+    const { timeline, view } = playing();
+
+    view.input({ type: 'click', target: { kind: 'empty' }, x: 400 });
+
+    expect(timeline.state.playing.get()).toBe(false);
+  });
+
+  it('pauses the Clock when a drag of an Item starts', () => {
+    const { timeline, view } = playing();
+
+    view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 150, trackIndex: 0 });
+
+    expect(timeline.state.playing.get()).toBe(false);
+  });
+
+  it('pauses the Clock where a click on the Ruler moves it', () => {
+    const { timeline, view } = playing();
+    vi.advanceTimersByTime(300);
+
+    view.input({ type: 'click', target: { kind: 'ruler' }, x: 700 });
+    vi.advanceTimersByTime(300);
+
+    expect([timeline.state.playing.get(), timeline.now()]).toEqual([false, 700]);
+  });
+
+  it('pauses the Clock also when a Plugin listed after the playback Plugin takes the press', () => {
+    const timeline = createTimeline({
+      plugins: [...editorPreset(), { name: 'tool', pointerHandlers: [{ click: () => true }] }],
+    });
+    const view = createView(timeline);
+    view.setWidth(1000);
+    timeline.commands.play();
+
+    view.input({ type: 'click', target: { kind: 'empty' }, x: 400 });
+
+    expect(timeline.state.playing.get()).toBe(false);
+  });
+
+  it('leaves the Clock playing with pauseOnPress false, and a click on the Ruler moves it on from there', () => {
+    const { timeline, view } = playing({ pauseOnPress: false });
+
+    view.input({ type: 'click', target: { kind: 'ruler' }, x: 700 });
+    vi.advanceTimersByTime(300);
+
+    expect([timeline.state.playing.get(), timeline.now()]).toEqual([true, 1000]);
   });
 });

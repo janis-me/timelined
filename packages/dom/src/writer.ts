@@ -206,8 +206,10 @@ export function createWriter(view: View, registry: Registry): Writer {
   const writeSnapGuides = (): void => {
     const snap = timeline.state.preview.get()?.snap;
     for (const element of registry.snapGuides.keys()) {
+      // Without the source of the last snap, so CSS that shows the guide for one source does not show it hidden.
       if (snap === undefined) {
         setAttribute(element, 'data-hidden', '');
+        setAttribute(element, 'data-source', null);
       } else {
         setStyle(element, 'transform', `translateX(${view.timeToPx(snap.time)}px)`);
         setAttribute(element, 'data-source', snap.source);

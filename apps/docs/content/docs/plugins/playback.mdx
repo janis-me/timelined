@@ -17,8 +17,13 @@ description: Playing, pausing and seeking the Clock.
 | Space              | Plays or pauses.                     |
 | Click on the Ruler | Moves the Playhead there.            |
 | Drag on the Ruler  | Moves the Playhead with the pointer. |
+| Any press          | Pauses while it plays.               |
 
-The Plugin drives the Clock of the Timeline. It plays no media: a player follows the Clock, as `Timeline.Time` and the Playhead do.
+The Plugin drives the Clock of the Timeline. It plays no media: a player follows the Clock, as `Timeline.Time` and the Playhead do. A drag on the Ruler near an edge of the View pans it, and the Playhead stays in the bounds of the Plugin, from time 0 by default.
+
+## Options
+
+<auto-type-table cwd path="../../packages/presets/src/playback.ts" name="PlaybackOptions" />
 
 ## Commands
 

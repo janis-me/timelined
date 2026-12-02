@@ -1,5 +1,5 @@
-import { Timeline } from '@timelined/react';
-import type { CSSProperties, ReactNode } from 'react';
+import { createTimeline, createView, Timeline } from '@timelined/react';
+import { act, type CSSProperties, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { render } from './fixtures/render';
 
@@ -116,5 +116,28 @@ describe('Timeline.Tick', () => {
         </Timeline.Root>,
       ),
     ).rejects.toThrow('<Timeline.Tick> must be rendered inside a <Timeline.Ruler>.');
+  });
+});
+
+describe('Timeline.Ruler on a zoom', () => {
+  it('does not render its ticks again when the zoom keeps the times of the ticks', async () => {
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.1 }, overscan: 0 });
+    let renders = 0;
+    await render(
+      <Timeline.Root view={view} style={{ width: 400 }}>
+        <Timeline.Ruler>
+          {() => {
+            renders++;
+            return <Timeline.Tick />;
+          }}
+        </Timeline.Ruler>
+        <Timeline.Tracks />
+      </Timeline.Root>,
+    );
+    const before = renders;
+
+    await act(() => view.zoomBy(1.05, 200));
+
+    expect([before, renders]).toEqual([41, 41]);
   });
 });

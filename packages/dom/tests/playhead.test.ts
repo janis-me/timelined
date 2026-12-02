@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { mountRegistered } from './fixtures/mount';
 
@@ -94,9 +94,11 @@ describe('the Playhead element', () => {
   });
 
   it('is marked as hidden when its time is before the visible times', () => {
-    const { timeline, playhead } = mountPlayhead();
+    const { timeline, view, playhead } = mountPlayhead();
+    // The visible times start at 500.
+    view.panBy(50);
 
-    timeline.commands.seek({ time: -10 });
+    timeline.commands.seek({ time: 490 });
 
     expect(playhead.hasAttribute('data-hidden')).toBe(true);
   });
@@ -299,5 +301,30 @@ describe('a drag on the Ruler', () => {
     await userEvent.click(ruler, { position: { x: 100, y: 5 } });
 
     expect(timeline.now()).toBe(1000);
+  });
+
+  it('keeps the Clock at time 0 when the pointer goes left of the Ruler', async () => {
+    const { timeline, ruler, unregister } = mountRuler();
+    onTestFinished(unregister);
+    pointer('pointerdown', ruler, 100);
+
+    pointer('pointermove', ruler, -50);
+    await frames(1);
+
+    expect(timeline.now()).toBe(0);
+  });
+
+  it('pans the View while the pointer stays near the right edge, and the Clock goes along', async () => {
+    const { timeline, view, ruler, unregister } = mountRuler();
+    // A drag left at an edge would pan on in the tests after it.
+    onTestFinished(unregister);
+    pointer('pointerdown', ruler, 100);
+    pointer('pointermove', ruler, 395);
+    await frames(1);
+    const before = timeline.now();
+
+    await frames(10);
+
+    expect([view.state.viewport.get().start > 0, timeline.now() > before]).toEqual([true, true]);
   });
 });

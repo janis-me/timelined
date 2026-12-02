@@ -15,6 +15,8 @@ export interface Registry {
   readonly announcers: Map<HTMLElement, object>;
   /** By the track of a Navigator, with its thumb. */
   readonly navigators: Map<HTMLElement, { thumb: HTMLElement; stop: Cleanup | null }>;
+  /** The Item that `firstItem` found, `null` for none, or `undefined` while it has to be found again. */
+  first: { id: string; element: HTMLElement } | null | undefined;
 }
 
 export function createRegistry(): Registry {
@@ -30,6 +32,7 @@ export function createRegistry(): Registry {
     snapGuides: new Map(),
     announcers: new Map(),
     navigators: new Map(),
+    first: undefined,
   };
 }
 
@@ -107,8 +110,15 @@ export function xOf(element: Element, event: MouseEvent): number {
   return event.clientX - element.getBoundingClientRect().left;
 }
 
-/** The Item that registered first and is still registered. Without a Focus its element is the stop of the Tab key. */
+/**
+ * The Item that registered first and is still registered. Without a Focus its element is the stop of the Tab key. Kept
+ * until the Items change it: it is asked for each Item element that is written, and each lookup leaves an iterator of
+ * the Items open, which Firefox walks on every delete from them until it collects the iterator.
+ */
 export function firstItem(registry: Registry): { id: string; element: HTMLElement } | undefined {
-  const first = registry.items.entries().next();
-  return first.done ? undefined : { id: first.value[0], element: first.value[1].element };
+  if (registry.first === undefined) {
+    const first = registry.items.entries().next();
+    registry.first = first.done ? null : { id: first.value[0], element: first.value[1].element };
+  }
+  return registry.first ?? undefined;
 }
