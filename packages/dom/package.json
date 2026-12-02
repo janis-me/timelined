@@ -34,6 +34,7 @@
     "@timelined/core": "workspace:*"
   },
   "devDependencies": {
+    "@timelined/presets": "workspace:*",
     "@timelined/typescript-config": "workspace:*",
     "@vitest/browser-playwright": "catalog:testing",
     "playwright": "catalog:testing",

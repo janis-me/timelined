@@ -1,4 +1,5 @@
-import { defaultSelectionRange, focusPlugin, type SelectionRange, selectionPlugin, Timeline } from '@timelined/react';
+import { Timeline } from '@timelined/react';
+import { defaultSelectionRange, focusPlugin, type SelectionRange, selectionPlugin } from '@timelined/react/presets';
 import { useMemo, useState } from 'react';
 import { Controls, Select } from './controls';
 import { items, tracks } from './data';

@@ -3,7 +3,6 @@ import {
   type AnyTrack,
   type CommandsOf,
   type Constraint,
-  editorPreset,
   type ItemPatch,
   type Plugin,
   Timeline,
@@ -14,6 +13,7 @@ import {
   useSelection,
   useTimeline,
 } from '@timelined/react';
+import { editorPreset } from '@timelined/react/presets';
 import type { ReactNode } from 'react';
 import { TryThis } from '../TryThis';
 

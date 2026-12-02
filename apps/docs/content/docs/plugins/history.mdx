@@ -1,6 +1,6 @@
 ---
 title: historyPlugin
-description: Undo and redo, from @timelined/presets.
+description: Undo and redo of every change.
 ---
 
 <Tabs items={['Demo', 'Code']}>
@@ -17,15 +17,11 @@ description: Undo and redo, from @timelined/presets.
 | Mod + Z                  | Undoes. |
 | Shift + Mod + Z, Mod + Y | Redoes. |
 
-```package-install
-@timelined/presets
-```
-
 `historyPlugin()` returns the Plugin with its state and its actions, which also work without a key. A history belongs to one Timeline, so make one per Timeline.
 
 ```tsx twoslash
-import { historyPlugin } from '@timelined/presets';
-import { editorPreset, useValue } from '@timelined/react';
+import { useValue } from '@timelined/react';
+import { editorPreset, historyPlugin } from '@timelined/react/presets';
 
 const history = historyPlugin();
 const plugins = [...editorPreset(), history];

@@ -1,11 +1,5 @@
-import {
-  type AnyItem,
-  createTimeline,
-  editorPreset,
-  type Plugin,
-  Timeline,
-  type TimelineInstance,
-} from '@timelined/react';
+import { type AnyItem, createTimeline, type Plugin, Timeline, type TimelineInstance } from '@timelined/react';
+import { editorPreset } from '@timelined/react/presets';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { render } from './fixtures/render';
 import {

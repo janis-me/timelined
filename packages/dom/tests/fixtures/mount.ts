@@ -3,12 +3,11 @@ import {
   type CommandsOf,
   createTimeline,
   createView,
-  type EditorPreset,
-  editorPreset,
   type TimelineInstance,
   type View,
 } from '@timelined/core';
 import { createViewDom, type ViewDom } from '@timelined/dom';
+import { type EditorPreset, editorPreset } from '@timelined/presets';
 
 export interface Fixture {
   timeline: TimelineInstance<AnyItem, CommandsOf<EditorPreset>>;

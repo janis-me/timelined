@@ -1,13 +1,13 @@
 import {
   type AnyItem,
   type CommandsOf,
-  type EditorPreset,
   type TimelineInstance,
   useItem,
   useItems,
   usePreviewItem,
   useTimeline,
 } from '@timelined/react';
+import type { EditorPreset } from '@timelined/react/presets';
 import { expectTypeOf } from 'vitest';
 
 /** An Item of an app, with a field of its own. */

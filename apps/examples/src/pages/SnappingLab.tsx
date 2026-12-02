@@ -1,10 +1,6 @@
 import {
   type AnyItem,
   type AnyTrack,
-  editorPreset,
-  gridSnap,
-  itemsSnap,
-  playheadSnap,
   type SnapSource,
   Timeline,
   useCreateTimeline,
@@ -12,6 +8,7 @@ import {
   useValue,
   type View,
 } from '@timelined/react';
+import { editorPreset, gridSnap, itemsSnap, playheadSnap } from '@timelined/react/presets';
 import { type ReactNode, useMemo, useState } from 'react';
 import { TryThis } from '../TryThis';
 

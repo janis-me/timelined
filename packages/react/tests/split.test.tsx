@@ -1,4 +1,5 @@
-import { editorPreset, type PlaybackCommands, Timeline, type View } from '@timelined/react';
+import { Timeline, type View } from '@timelined/react';
+import { editorPreset, type PlaybackCommands } from '@timelined/react/presets';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';

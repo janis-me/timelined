@@ -1,4 +1,4 @@
-import { grabMode } from '@timelined/core';
+import { grabMode } from '@timelined/presets';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mountRegistered } from './fixtures/mount';
 import { showChange } from './fixtures/preview';

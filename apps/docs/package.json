@@ -14,7 +14,6 @@
     "@fontsource-variable/jetbrains-mono": "catalog:docs",
     "@tanstack/react-router": "catalog:tanstack",
     "@tanstack/react-start": "catalog:tanstack",
-    "@timelined/presets": "workspace:*",
     "@timelined/react": "workspace:*",
     "fumadocs-core": "catalog:docs",
     "fumadocs-mdx": "catalog:docs",

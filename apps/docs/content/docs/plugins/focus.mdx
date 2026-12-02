@@ -12,13 +12,14 @@ description: Moving the focus between Items with the arrow keys.
   </Tab>
 </Tabs>
 
-| Input           | Does                                                       |
-| --------------- | ---------------------------------------------------------- |
-| Arrow key       | Moves the focus to the next Item that way, and selects it. |
-| Mod + arrow key | Moves the focus alone.                                     |
+| Input             | Does                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| Arrow key         | Moves the focus to the next Item that way, and selects it.                           |
+| Mod + arrow key   | Moves the focus alone.                                                               |
+| Shift + arrow key | Moves the focus and selects the range from the anchor to it, with `selectionPlugin`. |
 
 Left and right go to the Item before or after on the same Track. Up and down go to the Item at the same time, or the closest one, on the next Track that has Items. Selecting needs the `select` Command, which `selectionPlugin` brings.
 
 ## Commands
 
-<auto-type-table cwd path="../../packages/core/src/features/focus.ts" name="FocusCommands" />
+<auto-type-table cwd path="../../packages/presets/src/focus.ts" name="FocusCommands" />

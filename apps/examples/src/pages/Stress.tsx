@@ -1,11 +1,5 @@
-import {
-  type AnyItem,
-  type AnyTrack,
-  editorPreset,
-  Timeline,
-  type TimelineInstance,
-  useTimeline,
-} from '@timelined/react';
+import { type AnyItem, type AnyTrack, Timeline, type TimelineInstance, useTimeline } from '@timelined/react';
+import { editorPreset } from '@timelined/react/presets';
 import { type ReactNode, useEffect, useState } from 'react';
 
 // Made once, outside of a render: new Plugin objects would set up again and start over.

@@ -2,13 +2,12 @@ import {
   type AnyItem,
   type AnyTrack,
   type Constraint,
-  durationConstraint,
-  editorPreset,
   type ItemTypeDef,
   Timeline,
   useCreateTimeline,
   useTimeline,
 } from '@timelined/react';
+import { durationConstraint, editorPreset } from '@timelined/react/presets';
 import { type ReactNode, useMemo, useState } from 'react';
 import { TryThis } from '../TryThis';
 

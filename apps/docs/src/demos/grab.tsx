@@ -1,4 +1,5 @@
-import { editingPlugin, focusPlugin, grabPlugin, selectionPlugin, Timeline } from '@timelined/react';
+import { Timeline } from '@timelined/react';
+import { editingPlugin, focusPlugin, grabPlugin, selectionPlugin } from '@timelined/react/presets';
 import { useState } from 'react';
 import { Controls, Slider } from './controls';
 import { items, tracks } from './data';

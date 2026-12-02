@@ -1,4 +1,5 @@
-import { createTimeline, editorPreset, Timeline } from '@timelined/react';
+import { createTimeline, Timeline } from '@timelined/react';
+import { editorPreset } from '@timelined/react/presets';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';

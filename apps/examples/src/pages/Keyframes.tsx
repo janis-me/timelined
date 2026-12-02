@@ -2,7 +2,6 @@ import {
   type AnyItem,
   type AnyTrack,
   type CommandsOf,
-  editorPreset,
   frames,
   Timeline,
   type TimelineInstance,
@@ -12,6 +11,7 @@ import {
   useTime,
   useTimeline,
 } from '@timelined/react';
+import { editorPreset } from '@timelined/react/presets';
 import type { ReactNode } from 'react';
 import { TryThis } from '../TryThis';
 

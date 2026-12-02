@@ -1,4 +1,5 @@
-import { type EditorPresetOptions, editorPreset, Timeline } from '@timelined/react';
+import { Timeline } from '@timelined/react';
+import { type EditorPresetOptions, editorPreset } from '@timelined/react/presets';
 import { useMemo, useState } from 'react';
 import { Controls, Switch } from './controls';
 import { items, tracks } from './data';

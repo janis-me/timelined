@@ -1,4 +1,5 @@
-import { type Constraint, durationConstraint, editingPlugin, selectionPlugin, Timeline } from '@timelined/react';
+import { type Constraint, Timeline } from '@timelined/react';
+import { durationConstraint, editingPlugin, selectionPlugin } from '@timelined/react/presets';
 import { useMemo, useState } from 'react';
 import { Controls, Slider } from './controls';
 import { items, tracks } from './data';

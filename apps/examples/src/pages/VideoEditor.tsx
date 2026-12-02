@@ -1,18 +1,12 @@
-import { historyPlugin } from '@timelined/presets';
 import {
   type AnyItem,
   type AnyTrack,
   type Binding,
   type CommandsOf,
   type Constraint,
-  durationConstraint,
-  type EditingCommands,
-  editorPreset,
   frames,
   type KeyMode,
-  overwritePlugin,
   type Plugin,
-  type SelectionCommands,
   Timeline,
   type TimelineInstance,
   useCreateTimeline,
@@ -22,6 +16,14 @@ import {
   useTimeline,
   useValue,
 } from '@timelined/react';
+import {
+  durationConstraint,
+  type EditingCommands,
+  editorPreset,
+  historyPlugin,
+  overwritePlugin,
+  type SelectionCommands,
+} from '@timelined/react/presets';
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import { TryThis } from '../TryThis';
 

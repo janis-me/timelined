@@ -21,12 +21,12 @@ Drag a clip, trim it at an edge, or click one and use the arrow keys. Space play
 
 ## Packages
 
-| Package              | What it is                                                                               |
-| -------------------- | ---------------------------------------------------------------------------------------- |
-| `@timelined/react`   | The Parts (`Timeline.Root`, ...) and hooks. Re-exports the core and the DOM package.     |
-| `@timelined/core`    | The Timeline, the View, the Commands and the Plugins. No DOM code.                       |
-| `@timelined/dom`     | Turns native input into input events for the View, and writes positions to the elements. |
-| `@timelined/presets` | Plugins and presets beyond the core, such as undo and redo.                              |
+| Package              | What it is                                                                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `@timelined/react`   | The Parts (`Timeline.Root`, ...) and hooks. Re-exports the core, the DOM package, and the presets as `@timelined/react/presets`. |
+| `@timelined/core`    | The Timeline, the View, the Commands, and the API for Plugins. No DOM code.                                                      |
+| `@timelined/dom`     | Turns native input into input events for the View, and writes positions to the elements.                                         |
+| `@timelined/presets` | The Plugins, from selection to undo, and `editorPreset`.                                                                         |
 
 <Cards>
   <Card title="Getting started" href="/getting-started" description="A first Timeline in React." />

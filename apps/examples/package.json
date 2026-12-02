@@ -12,7 +12,6 @@
   "dependencies": {
     "@tanstack/react-router": "catalog:tanstack",
     "@tanstack/react-start": "catalog:tanstack",
-    "@timelined/presets": "workspace:*",
     "@timelined/react": "workspace:*",
     "react": "catalog:react",
     "react-dom": "catalog:react"

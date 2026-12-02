@@ -1,4 +1,5 @@
-import { type AnyItem, type AnyTrack, editorPreset, Timeline, useCreateTimeline, useItems } from '@timelined/react';
+import { type AnyItem, type AnyTrack, Timeline, useCreateTimeline, useItems } from '@timelined/react';
+import { editorPreset } from '@timelined/react/presets';
 import { type ReactNode, useState } from 'react';
 import { TryThis } from '../TryThis';
 

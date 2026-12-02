@@ -1,7 +1,6 @@
 import {
   type AnyItem,
   type AnyTrack,
-  editorPreset,
   Timeline,
   type TimelineInstance,
   type TransactionWriter,
@@ -18,6 +17,7 @@ import {
   useViewport,
   type View,
 } from '@timelined/react';
+import { editorPreset } from '@timelined/react/presets';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 import { clipRenders } from './counts';
 import { partElements } from './part-elements';

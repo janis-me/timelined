@@ -1,4 +1,3 @@
-import { defaultMessages, type Messages } from './announcements';
 import { diffOf, writeDiff } from './apply-diff';
 import type { Binding, KeyMode } from './bindings';
 import { checkAtMost, checkFinite, checkItem } from './check';
@@ -113,8 +112,6 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem, TCommands exte
    * random UUID without it. `context.source` is there only for an Item, so check `context.kind` first.
    */
   createId?(context: CreateIdContext<TItem>): string;
-  /** The texts that screen readers announce while keys edit Items, in place of the ones of `defaultMessages`. */
-  messages?: Partial<Messages<TItem>> | undefined;
   /** The authority on the current time. A Clock that counts real time without it. Read once, when the Timeline is created. */
   clock?: Clock | undefined;
   /** The unit of every time. `milliseconds()` without it. Read once, when the Timeline is created. */
@@ -258,11 +255,8 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
   setSelection(selection: Selection): void;
   /** Moves the Focus to an Item, or takes it away with `null`. Throws for an Item that does not exist. */
   setFocus(id: string | null): void;
-  /**
-   * Emits the text of a message for screen readers as the `announce` event, from the `messages` option or else
-   * `defaultMessages`. A message that gives an empty text emits nothing.
-   */
-  announce<TName extends keyof Messages>(name: TName, context: Parameters<Messages<TItem>[TName]>[0]): void;
+  /** Emits a text for screen readers as the `announce` event. An empty text emits nothing. */
+  announce(text: string): void;
   /** The exact current time, in the unit of the TimeModel, with fractions. */
   now(): number;
   /**
@@ -593,10 +587,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     return resolved;
   }
 
-  function announce<TName extends keyof Messages>(name: TName, context: Parameters<Messages<TItem>[TName]>[0]): void {
-    // The casts: each message gets the context of its own name.
-    const message = (options.messages?.[name] ?? defaultMessages[name]) as (context: unknown) => string;
-    const text = message(context);
+  function announce(text: string): void {
     if (text) {
       emitter.emit('announce', { message: text });
     }
