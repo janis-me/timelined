@@ -273,6 +273,12 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
   getItemOptions(id: string): Readonly<Partial<ItemOptions>>;
   /** The attributes that the Plugins give the element of an Item. Throws for an Item that does not exist. */
   getItemAttributes(id: string): Readonly<Record<string, string>>;
+  /**
+   * Whether a Span overlaps another Span on its Track, where the Timeline shows them: the Items of the Preview as it
+   * has them, without the ones it removes, and the others where they are. Edges that only touch are no overlap, and a
+   * Point or a Span of no duration overlaps nothing. False for an id that is no Item.
+   */
+  isOverlapping(id: string): boolean;
   /** The Items of a Track that overlap a range of times, in time order. `undefined` asks for the Items without a Track. */
   queryRange(trackId: string | undefined, start: number, end: number): TItem[];
   /** Sets the given options and keeps the others. An option set to `undefined` counts as not given. */
@@ -408,6 +414,19 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   // The change to show, from `setPreview`.
   const pending = atom<PreviewRequest<TItem> | null>(null);
   const preview = atom<Preview<TItem> | null>(null);
+  // The Items of each Preview as a list, made once for all the Items that ask whether they overlap.
+  const previewLists = new WeakMap<Preview<TItem>, readonly TItem[]>();
+  function previewListOf(shown: Preview<TItem> | null): readonly TItem[] {
+    if (!shown) {
+      return [];
+    }
+    let list = previewLists.get(shown);
+    if (!list) {
+      list = [...shown.items.values()];
+      previewLists.set(shown, list);
+    }
+    return list;
+  }
   // What the Preview was made from, so a call that changes none of it does not run the hooks again.
   let previewInputs: readonly unknown[] = [];
   // Whether the write of the Preview changes anything, so a commit of nothing commits nothing.
@@ -1042,6 +1061,29 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         throw new TimelinedError('unknown-item', `The Item "${id}" does not exist.`);
       }
       return optionsOf(item);
+    },
+    isOverlapping(id) {
+      const shown = preview.get();
+      const previews = shown?.items;
+      const item = previews?.get(id) ?? items.get().get(id);
+      if (!item?.duration) {
+        return false;
+      }
+      const { start, trackId } = item;
+      const end = start + item.duration;
+      const crosses = (other: TItem): boolean =>
+        other.id !== id &&
+        other.trackId === trackId &&
+        other.duration !== undefined &&
+        other.duration > 0 &&
+        other.start < end &&
+        other.start + other.duration > start;
+      return (
+        timeline
+          .queryRange(trackId, start, end)
+          .some(other => !(previews?.has(other.id) || shown?.removed.has(other.id)) && crosses(other)) ||
+        previewListOf(shown).some(crosses)
+      );
     },
     getItemAttributes(id) {
       const item = items.get().get(id);

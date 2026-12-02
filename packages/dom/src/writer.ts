@@ -108,43 +108,8 @@ export function createWriter(view: View, registry: Registry): Writer {
     setAttribute(element, 'tabindex', tabStop ? '0' : '-1');
   }
 
-  // The Items of the Preview as a list, made once for all the Items of a pass.
-  let previewList: { from: Preview | null; list: AnyItem[] } | null = null;
-
-  /**
-   * Whether a Span overlaps another Span on its Track, where the Gesture shows them: the Items of the Preview as it has
-   * them, without the ones it removes, and the others where they are. Edges that only touch are no overlap.
-   */
-  function overlaps(id: string): boolean {
-    const preview = timeline.state.preview.get();
-    const { items: previews, removed } = preview ?? EMPTY_PREVIEW;
-    if (previewList?.from !== preview) {
-      previewList = { from: preview, list: [...previews.values()] };
-    }
-    const item = previews.get(id) ?? timeline.getItem(id);
-    // A Span of no duration covers no time, as a Point does.
-    if (!item?.duration) {
-      return false;
-    }
-    const { start, trackId } = item;
-    const end = start + item.duration;
-    const crosses = (other: AnyItem): boolean =>
-      other.id !== id &&
-      other.trackId === trackId &&
-      other.duration !== undefined &&
-      other.duration > 0 &&
-      other.start < end &&
-      other.start + other.duration > start;
-    return (
-      timeline
-        .queryRange(trackId, start, end)
-        .some(other => !(previews.has(other.id) || removed.has(other.id)) && crosses(other)) ||
-      previewList.list.some(crosses)
-    );
-  }
-
   function writeOverlap(id: string, element: HTMLElement): void {
-    setAttribute(element, 'data-overlap', overlaps(id) ? '' : null);
+    setAttribute(element, 'data-overlap', timeline.isOverlapping(id) ? '' : null);
   }
 
   function writeGeometry(id: string, element: HTMLElement): void {
