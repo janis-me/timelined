@@ -484,6 +484,24 @@ export function Playhead({ ref: forwarded, ...divProps }: DivProps): ReactNode {
   return <div aria-hidden="true" {...divProps} data-timelined="playhead" ref={ref} />;
 }
 
+/**
+ * The horizontal scrollbar of the View: a track, which gets the props, and its thumb, which covers the part of the
+ * extent of the Items that the View shows. A drag of the thumb pans, and a press beside it centers the View there.
+ * Hidden from assistive technology: the keys move the Focus, and the View follows it.
+ */
+export function Navigator({ ref: forwarded, ...divProps }: Omit<DivProps, 'children'>): ReactNode {
+  const { dom } = useInside(ViewContext, 'Navigator', 'Root');
+  const thumb = useRef<HTMLDivElement>(null);
+  // React sets the ref of the thumb before the one of its track, so the thumb is there.
+  const own = useCallback((element: HTMLDivElement) => dom.navigator(element, thumb.current ?? element), [dom]);
+  const ref = useComposedRef(own, forwarded);
+  return (
+    <div aria-hidden="true" {...divProps} data-timelined="navigator" ref={ref}>
+      <div data-timelined="navigator-thumb" ref={thumb} />
+    </div>
+  );
+}
+
 /** The line at the time that a drag snapped to, over the lanes of the Root. It is a visual cue only. */
 export function SnapGuide({ ref: forwarded, ...divProps }: DivProps): ReactNode {
   const { dom } = useInside(ViewContext, 'SnapGuide', 'Root');

@@ -106,6 +106,11 @@ export interface View {
     readonly window: Readable<TimeRange | null>;
     /** The ticks of the window, in time order. Empty until the width is measured. */
     readonly ticks: Readable<readonly Tick[]>;
+    /**
+     * The times that a scrollbar covers, such as the Navigator: from the first start to the last end of the Items,
+     * and further where the visible times reach further. `null` until the width is measured.
+     */
+    readonly extent: Readable<TimeRange | null>;
   };
   /** The px of a time from the left edge of the Viewport: where it is on screen. A whole px, the same one an Item at that time is drawn at. */
   timeToPx(time: number): number;
@@ -127,6 +132,16 @@ export interface View {
   zoomBy(factor: number, anchor?: number): void;
   /** Moves the Viewport by `px`. A positive value moves it to later times. */
   panBy(px: number): void;
+  /**
+   * Zooms and pans so that the View shows the times from `start` to `end`, as far as the zoom limits and the pan bounds
+   * allow. Nothing happens before the width is measured. Throws for an `end` that is not after `start`.
+   */
+  setVisibleRange(start: number, end: number): void;
+  /**
+   * Zooms and pans so that the View shows every Item, from the first start to the last end, with room of `padding` px
+   * on each side, 0 without it. Nothing happens without Items, or before the width is measured.
+   */
+  zoomToFit(options?: { padding?: number | undefined }): void;
   /**
    * The ids of the Items of a Track that lie in the window, in time order. `undefined` asks for the Items without a Track.
    * The Item with the Focus is always listed, so it has an element to focus. An Item in `state.preview` of the Timeline
@@ -339,6 +354,61 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     }
   }
 
+  function setVisibleRange(start: number, end: number): void {
+    checkFinite('The start of a visible range', start);
+    checkFinite('The end of a visible range', end);
+    if (!(end > start)) {
+      throw new TimelinedError('invalid-argument', `The end of a visible range must be after its start (${start}).`);
+    }
+    const visibleWidth = width.get();
+    if (visibleWidth === 0) {
+      return;
+    }
+    const zoom = limited(visibleWidth / (end - start));
+    const next = { start: bounded(start, zoom), zoom };
+    const current = reported.get() ?? viewport.get();
+    if (next.start !== current.start || next.zoom !== current.zoom) {
+      change(next);
+    }
+  }
+
+  // From the first start to the last end of the Items, or `null` without Items. Once for each change of the Items.
+  const itemsRange = computed((): TimeRange | null => {
+    let first = Number.POSITIVE_INFINITY;
+    let last = Number.NEGATIVE_INFINITY;
+    for (const item of timeline.state.items.get().values()) {
+      first = Math.min(first, item.start);
+      last = Math.max(last, item.start + (item.duration ?? 0));
+    }
+    return first > last ? null : { start: first, end: last };
+  });
+
+  function zoomToFit({ padding = 0 }: { padding?: number | undefined } = {}): void {
+    checkNotNegative('The padding of zoomToFit', padding);
+    const range = itemsRange.get();
+    const visibleWidth = width.get();
+    if (!range || visibleWidth === 0) {
+      return;
+    }
+    // Items that are all at one time keep the zoom, and are shown after the padding.
+    const { zoom: currentZoom } = reported.get() ?? viewport.get();
+    const length = range.end - range.start;
+    const usable = visibleWidth - 2 * padding;
+    const zoom = length > 0 && usable > 0 ? limited(usable / length) : currentZoom;
+    setVisibleRange(range.start - padding / zoom, range.start - padding / zoom + visibleWidth / zoom);
+  }
+
+  const extent = computed((): TimeRange | null => {
+    const visibleWidth = width.get();
+    if (visibleWidth === 0) {
+      return null;
+    }
+    const { start, zoom } = viewport.get();
+    const range = itemsRange.get();
+    const end = start + visibleWidth / zoom;
+    return { start: Math.min(range?.start ?? start, start), end: Math.max(range?.end ?? end, end) };
+  });
+
   // State, so that the ticks follow a change of these options.
   const tickDistances = atom({
     minTickPx: options.minTickPx ?? DEFAULT_MIN_TICK_PX,
@@ -502,7 +572,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   const view: View = {
     timeline,
-    state: { viewport, layout, offset, width, window: renderWindow, ticks },
+    state: { viewport, layout, offset, width, window: renderWindow, ticks, extent },
     visibleItems(trackId) {
       let ids = visibleItems.get(trackId);
       if (!ids) {
@@ -565,6 +635,8 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     },
     zoomBy,
     panBy,
+    setVisibleRange,
+    zoomToFit,
     setWidth(px) {
       checkNotNegative('The width of a View', px);
       if (px !== width.get()) {

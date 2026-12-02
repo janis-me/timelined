@@ -165,7 +165,15 @@ const withoutSnapping = plugins.filter(plugin => plugin.name !== 'snapping');
 /** The Timeline of the page, with the Commands of its Plugins, for the components below its Provider. */
 type EditorTimeline = TimelineInstance<Item, CommandsOf<typeof plugins>>;
 
-function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap: boolean) => void }): ReactNode {
+function Transport({
+  snap,
+  onSnapChange,
+  onFit,
+}: {
+  snap: boolean;
+  onSnapChange: (snap: boolean) => void;
+  onFit: () => void;
+}): ReactNode {
   const timeline = useTimeline<EditorTimeline>();
   const { canUndo, canRedo } = useValue(undo.state);
   const [overwriting, setOverwriting] = useState(false);
@@ -203,6 +211,9 @@ function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap:
       </button>
       <button type="button" disabled={ids.length === 0} onClick={() => timeline.commands.remove()}>
         Delete
+      </button>
+      <button type="button" onClick={onFit}>
+        Fit
       </button>
       <label>
         <input type="checkbox" checked={snap} onChange={event => onSnapChange(event.target.checked)} />
@@ -249,13 +260,14 @@ export function VideoEditor(): ReactNode {
           'Drag the edge of a clip to trim it.',
           'Select a clip, click the Ruler and press S to split.',
           'Turn on Overwrite and drop a clip on another: the covered part is cut.',
+          'Drag the bar below the tracks to scroll, or press beside its thumb to jump there. Fit shows every clip.',
           'Undo with Cmd or Ctrl and Z, redo with Shift added.',
           'Pick Razor and click a clip: it is cut at the frame you clicked, and a drag moves nothing. Pick Select again.',
           'Press C for the razor and V for select, with the focus in the Timeline. Escape also goes back to select.',
         ]}
       />
       <Timeline.Provider timeline={timeline}>
-        <Transport snap={snap} onSnapChange={setSnap} />
+        <Transport snap={snap} onSnapChange={setSnap} onFit={() => view.zoomToFit({ padding: 24 })} />
         <Timeline.Root className="timeline" view={view} itemComponents={itemComponents}>
           <Timeline.Ruler />
           <Timeline.Tracks>
@@ -268,6 +280,7 @@ export function VideoEditor(): ReactNode {
           </Timeline.Tracks>
           <Timeline.SnapGuide />
           <Timeline.Playhead />
+          <Timeline.Navigator />
         </Timeline.Root>
       </Timeline.Provider>
     </main>

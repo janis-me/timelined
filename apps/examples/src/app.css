@@ -137,6 +137,15 @@
   @apply outline-2 -outline-offset-2 outline-zinc-900 dark:outline-white;
 }
 
+/* The scrollbar of the View, below the tracks. */
+[data-timelined="navigator"] {
+  @apply mt-1 h-3 rounded-sm bg-zinc-100 dark:bg-zinc-800;
+}
+
+[data-timelined="navigator-thumb"] {
+  @apply rounded-sm bg-zinc-400 dark:bg-zinc-500;
+}
+
 [data-timelined="resize-handle"]:hover {
   @apply bg-black/15 dark:bg-white/25;
 }

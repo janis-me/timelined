@@ -6,6 +6,7 @@ import { createInputFrame } from './frame';
 import { type KeyListener, listenForKeys } from './keys';
 import { type LaneWatcher, watchLanes } from './lanes';
 import { endKeyModeOnLeave } from './leave';
+import { listenForNavigator } from './navigator';
 import { listenForPointer } from './pointer';
 import { createRegistry, firstItem } from './registry';
 import { listenForWheel } from './wheel';
@@ -66,6 +67,12 @@ export interface ViewDom {
    * as `grid`, so CSS can style or hide the guide for each source.
    */
   snapGuide(element: HTMLElement): Cleanup;
+  /**
+   * The horizontal scrollbar of the View: a track and the thumb inside it. The thumb gets the part of the extent
+   * (`view.state.extent`) that the View shows, as `width` and `transform` in percent of the track, and `data-hidden`
+   * before the width is measured. A drag of the thumb pans the View, and a press beside it centers the View there.
+   */
+  navigator(element: HTMLElement, thumb: HTMLElement): Cleanup;
   /**
    * A live region, `role="status"` with `aria-live="polite"`, for what screen readers announce while keys edit Items.
    * It should be on the page from the start and empty: a region that appears with its text is often not announced.
@@ -207,6 +214,17 @@ export function createViewDom(view: View): ViewDom {
 
     announcer(element) {
       return register(registry.announcers, element, {});
+    },
+
+    navigator(element, thumb) {
+      // A later registration of the track replaces the input of the earlier one.
+      registry.navigators.get(element)?.stop();
+      const stop = listenForNavigator(element, thumb, view);
+      const cleanup = register(registry.navigators, element, { thumb, stop }, stop);
+      if (activeRoot) {
+        writer.navigators();
+      }
+      return cleanup;
     },
 
     snapGuide(element) {
