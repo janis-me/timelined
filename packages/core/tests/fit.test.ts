@@ -39,6 +39,13 @@ describe('setVisibleRange', () => {
     expect(view.state.viewport.get()).toEqual({ start: 0, zoom: 1 });
   });
 
+  it('throws for a range so long or so short that no zoom shows it', () => {
+    const invalid = expect.objectContaining({ code: 'invalid-argument' });
+
+    expect(() => setup().setVisibleRange(-1e308, 1e308)).toThrow(invalid);
+    expect(() => setup().setVisibleRange(0, Number.MIN_VALUE)).toThrow(invalid);
+  });
+
   it('throws for an end that is not after the start', () => {
     expect(() => setup().setVisibleRange(10, 10)).toThrow(expect.objectContaining({ code: 'invalid-argument' }));
   });

@@ -1,6 +1,8 @@
 import '@timelined/dom/base.css';
-import { describe, expect, it } from 'vitest';
-import { mountRegistered } from './fixtures/mount';
+import { createTimeline, createView, type Viewport } from '@timelined/core';
+import { createViewDom } from '@timelined/dom';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { mount, mountRegistered } from './fixtures/mount';
 
 const MAIN = { button: 0, buttons: 1 };
 
@@ -109,5 +111,113 @@ describe('the cleanup of the Navigator', () => {
     pointer('pointermove', thumb, 30);
 
     expect(startOf()).toBe(0);
+  });
+});
+
+/** A track of 200 px with its thumb, for a View of `view` registered with `dom`. */
+function navigatorElements() {
+  const navigator = document.createElement('div');
+  navigator.dataset.timelined = 'navigator';
+  navigator.style.cssText = 'width: 200px; height: 10px';
+  const thumb = document.createElement('div');
+  thumb.dataset.timelined = 'navigator-thumb';
+  navigator.append(thumb);
+  return { navigator, thumb };
+}
+
+describe('a Navigator of a controlled Viewport', () => {
+  it('drags on from where a press beside the thumb centered the View, before the owner passes it back', () => {
+    const reported: Viewport[] = [];
+    const timeline = createTimeline({ defaultItems: [{ id: 'a', start: 0, duration: 5000 }] });
+    // The owner keeps the Viewport at the start, as one that passes a change back only after a render.
+    const view = createView(timeline, {
+      viewport: { start: 0, zoom: 0.1 },
+      onViewportChange: next => reported.push(next),
+    });
+    view.setWidth(400);
+    const dom = createViewDom(view);
+    const root = document.createElement('div');
+    const { navigator } = navigatorElements();
+    root.append(navigator);
+    document.body.replaceChildren(root);
+    onTestFinished(dom.root(root));
+    dom.navigator(navigator, navigator.firstElementChild as HTMLElement);
+
+    // 120 px of 200 is the time 3000, which centers the 4000 ms of the View at a start of 1000. 20 px are 500 more.
+    pointer('pointerdown', navigator, 120);
+    pointer('pointermove', navigator, 140);
+
+    expect(reported.map(next => next.start)).toEqual([1000, 1500]);
+  });
+});
+
+describe('a Navigator and the root', () => {
+  it('takes no input before the root registers, and none after its cleanup', () => {
+    const fixture = mount();
+    fixture.view.setWidth(400);
+    const { navigator, thumb } = navigatorElements();
+    fixture.root.append(navigator);
+    fixture.dom.navigator(navigator, thumb);
+    const startOf = () => fixture.view.state.viewport.get().start;
+
+    pointer('pointerdown', navigator, 150);
+    pointer('pointerup', navigator, 150, { button: 0, buttons: 0 });
+    const before = startOf();
+    const stop = fixture.dom.root(fixture.root);
+    pointer('pointerdown', navigator, 150);
+    pointer('pointerup', navigator, 150, { button: 0, buttons: 0 });
+    const withRoot = startOf();
+    stop();
+    fixture.view.setVisibleRange(0, 4000);
+    pointer('pointerdown', navigator, 150);
+
+    expect([before, withRoot > 0, startOf()]).toEqual([0, true, 0]);
+  });
+});
+
+describe('the keys of the Navigator', () => {
+  /** The Navigator with the View at 1000, so it shows 1000 to 5000 of the extent 0 to 5000. */
+  function focused() {
+    const fixture = withNavigator();
+    fixture.view.panBy(100);
+    fixture.timeline.transact(tx => tx.updateItem('b', { duration: 8000 }));
+    // Now the extent is 0 to 10000.
+    return fixture;
+  }
+  const key = (element: HTMLElement, name: string): void => {
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+  };
+
+  it('pan by a tenth of what the View shows with the arrow keys, and by all of it with Page Up and Page Down', () => {
+    const { navigator, startOf } = focused();
+
+    key(navigator, 'ArrowRight');
+    const right = startOf();
+    key(navigator, 'PageDown');
+    const page = startOf();
+    key(navigator, 'ArrowLeft');
+
+    expect([right, page, startOf()]).toEqual([1400, 5400, 5000]);
+  });
+
+  it('go to the start and the end of the extent with Home and End', () => {
+    const { navigator, startOf } = focused();
+
+    key(navigator, 'End');
+    const end = startOf();
+    key(navigator, 'Home');
+
+    expect([end, startOf()]).toEqual([6000, 0]);
+  });
+});
+
+describe('the value of the Navigator', () => {
+  it('is how far the View is through the extent, in percent, as aria-valuenow', () => {
+    const { view, navigator } = withNavigator();
+
+    // From 1000 of the extent 0 to 5000 the View can still go 0: it is at the end.
+    view.panBy(100);
+
+    expect(navigator.getAttribute('aria-valuenow')).toBe('100');
   });
 });

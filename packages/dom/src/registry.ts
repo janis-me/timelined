@@ -14,7 +14,7 @@ export interface Registry {
   readonly snapGuides: Map<HTMLElement, object>;
   readonly announcers: Map<HTMLElement, object>;
   /** By the track of a Navigator, with its thumb. */
-  readonly navigators: Map<HTMLElement, { thumb: HTMLElement; stop: Cleanup }>;
+  readonly navigators: Map<HTMLElement, { thumb: HTMLElement; stop: Cleanup | null }>;
 }
 
 export function createRegistry(): Registry {

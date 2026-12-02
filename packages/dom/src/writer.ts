@@ -211,7 +211,7 @@ export function createWriter(view: View, registry: Registry): Writer {
   // The thumb in percent of its track, so no width is measured: `transform` moves it by its own width.
   const writeNavigators = (): void => {
     const extent = view.state.extent.get();
-    for (const { thumb } of registry.navigators.values()) {
+    for (const [track, { thumb }] of registry.navigators) {
       if (extent === null) {
         setAttribute(thumb, 'data-hidden', '');
         continue;
@@ -221,6 +221,10 @@ export function createWriter(view: View, registry: Registry): Writer {
       setStyle(thumb, 'width', `${(visible / (extent.end - extent.start)) * 100}%`);
       setStyle(thumb, 'transform', `translateX(${((start - extent.start) / visible) * 100}%)`);
       setAttribute(thumb, 'data-hidden', null);
+      // How far the View is through the extent, from 0 at its start to 100 where the View shows its end.
+      const room = extent.end - extent.start - visible;
+      const value = room > 0 ? Math.round(Math.min(Math.max((start - extent.start) / room, 0), 1) * 100) : 0;
+      setAttribute(track, 'aria-valuenow', String(value));
     }
   };
   const writeOffsets = (): void => {

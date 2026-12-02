@@ -69,4 +69,24 @@ describe('a Timeline checked by axe', () => {
 
     expect(await violations(container)).toEqual([]);
   });
+
+  it('has no violation with a Navigator', async () => {
+    const plugins = editorPreset();
+    const container = await render(
+      <Timeline.Provider defaultItems={items} defaultTracks={tracks} plugins={plugins}>
+        <Timeline.Root>
+          <Timeline.Tracks>
+            {() => (
+              <Timeline.Track>
+                <Timeline.TrackLane />
+              </Timeline.Track>
+            )}
+          </Timeline.Tracks>
+          <Timeline.Navigator />
+        </Timeline.Root>
+      </Timeline.Provider>,
+    );
+
+    expect(await violations(container)).toEqual([]);
+  });
 });

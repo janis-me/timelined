@@ -28,14 +28,17 @@ async function renderNavigator() {
 }
 
 describe('Timeline.Navigator', () => {
-  it('renders a track with its thumb, hidden from assistive technology, with the props on the track', async () => {
-    const { navigator } = await renderNavigator();
+  it('renders a scrollbar of the root that takes the focus, with its thumb, and the props on the track', async () => {
+    const { container, navigator } = await renderNavigator();
+    const root = container.querySelector('[data-timelined="root"]');
 
     expect([
-      navigator?.getAttribute('aria-hidden'),
+      navigator?.getAttribute('role'),
+      navigator?.tabIndex,
+      navigator?.getAttribute('aria-controls') === root?.id && root?.id !== '',
       navigator?.className,
       navigator?.firstElementChild?.getAttribute('data-timelined'),
-    ]).toEqual(['true', 'bar', 'navigator-thumb']);
+    ]).toEqual(['scrollbar', 0, true, 'bar', 'navigator-thumb']);
   });
 
   it('sizes its thumb to the part of the extent that the View shows', async () => {

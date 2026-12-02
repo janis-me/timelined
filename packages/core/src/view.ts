@@ -365,6 +365,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       return;
     }
     const zoom = limited(visibleWidth / (end - start));
+    checkPositive('The zoom of a visible range', zoom);
     const next = { start: bounded(start, zoom), zoom };
     const current = reported.get() ?? viewport.get();
     if (next.start !== current.start || next.zoom !== current.zoom) {

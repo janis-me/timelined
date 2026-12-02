@@ -24,6 +24,8 @@ interface ViewContextValue {
   /** Registers the elements of the Parts for the View. */
   dom: ViewDom;
   itemComponents: ItemComponents;
+  /** The id of the root element, for the Parts that point at it. */
+  rootId: string;
 }
 
 /** What a `Root` gives to the Parts inside it. */
