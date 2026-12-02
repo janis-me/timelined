@@ -1,5 +1,5 @@
 import { type Constraint, createTimeline, createView, type Transaction } from '@timelined/core';
-import { durationConstraint, editorPreset, grabMode } from '@timelined/presets';
+import { durationConstraint, editorPreset, grabMode, splitItem } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 import type { PresetOptions } from './fixtures/options';
 import { showChange } from './fixtures/preview';
@@ -290,5 +290,61 @@ describe('the default Binding for a split', () => {
     view.input({ type: 'key', key: 's', code: 'KeyS', ...noMods });
 
     expect([transactions.length, grabMode.active({ timeline, view })]).toEqual([0, true]);
+  });
+});
+
+describe('splitItem', () => {
+  const clip = { id: 'a', start: 100, duration: 100, label: 'Intro', type: 'clip' };
+
+  /** `a` from 100 to 200, whose right part gets the id `a-right`, unless `createId` says otherwise. */
+  function timelineWithClip(createId: () => string = () => 'a-right') {
+    return createTimeline({
+      defaultItems: [clip],
+      createId,
+      itemTypes: { clip: { onSplit: (item, at) => [{}, { label: `${item.label} from ${at}` }] } },
+    });
+  }
+
+  it('cuts an Item: the left part keeps the id, and the right part gets a new one and the patch of its type', () => {
+    const timeline = timelineWithClip();
+
+    timeline.transact(tx => splitItem(timeline, tx, 'a', 150));
+
+    expect([timeline.getItem('a'), timeline.getItem('a-right')]).toEqual([
+      { ...clip, duration: 50 },
+      { ...clip, id: 'a-right', start: 150, duration: 50, label: 'Intro from 150' },
+    ]);
+  });
+
+  it('returns the id of the right part', () => {
+    const timeline = timelineWithClip();
+    let right: string | null = null;
+
+    timeline.transact(tx => {
+      right = splitItem(timeline, tx, 'a', 150);
+    });
+
+    expect(right).toBe('a-right');
+  });
+
+  it('leaves the Item as it was when the id of the right part is taken', () => {
+    const timeline = timelineWithClip(() => 'a');
+
+    timeline.transact(tx => {
+      expect(() => splitItem(timeline, tx, 'a', 150)).toThrow();
+    });
+
+    expect(timeline.getItem('a')).toEqual(clip);
+  });
+
+  it('cuts nothing and returns null for a time that is not inside the Item', () => {
+    const timeline = timelineWithClip();
+    let right: string | null = 'unset';
+
+    const transaction = timeline.transact(tx => {
+      right = splitItem(timeline, tx, 'a', 200);
+    });
+
+    expect([right, transaction]).toEqual([null, null]);
   });
 });

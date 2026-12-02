@@ -1,6 +1,6 @@
 import { createTimeline, createView } from '@timelined/core';
 import { createViewDom } from '@timelined/dom';
-import { editorPreset } from '@timelined/presets';
+import { editorPreset, splitItem } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 import { mount, mountRegistered } from './fixtures/mount';
 import { showChange } from './fixtures/preview';
@@ -136,7 +136,7 @@ describe('the element of an Item during a Preview', () => {
 
   it('is placed for an Item that only the Preview has, such as a part that a hook adds', () => {
     const { timeline, dom, content } = mountRegistered();
-    timeline.use({ name: 'cut', beforeCommit: tx => void tx.splitItem('a', 400) });
+    timeline.use({ name: 'cut', beforeCommit: (tx, context) => void splitItem(context.timeline, tx, 'a', 400) });
     timeline.commands.select({ ids: ['b'] });
     showChange(timeline, { kind: 'move', delta: 100, trackDelta: 0 });
     const [added = ''] = [...(timeline.state.preview.get()?.items.keys() ?? [])].filter(id => !timeline.getItem(id));

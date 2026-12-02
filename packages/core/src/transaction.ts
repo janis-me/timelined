@@ -81,11 +81,11 @@ export interface TransactionWriter<TItem extends AnyItem = AnyItem> {
   /** The Items of a Track that overlap a range of times, as the Transaction has them so far, in time order. */
   queryRange(trackId: string | undefined, start: number, end: number): TItem[];
   /**
-   * Cuts an Item into two at `at`, as the split Command does: the left part keeps the id, the right part gets one from
-   * `createId`, and `onSplit` of its type changes both. Returns the id of the right part, or `null` when `at` is not
-   * inside the Item. The Constraints do not run. A `createId` that gives the same id twice makes a second split throw.
+   * The id of a new Item made from `source`, such as the right part of a split or a copy: from `createId` of the
+   * Timeline, or else a random UUID. In a Preview it is an id of the Preview, which stays the same for the same calls
+   * while the change changes, so the new Item keeps its element. The commit gives it the id from `createId`.
    */
-  splitItem(id: string, at: number): string | null;
+  newItemId(source: TItem): string;
   /** Adds an Item. Throws for an id that another Item has. */
   addItem(item: TItem): void;
   /** Changes the fields of the patch on an Item. Throws for an Item that does not exist. */
@@ -277,12 +277,12 @@ function createRecords<TRecord extends { id: string }>(base: ReadonlyMap<string,
   return records;
 }
 
-/** What a draft needs from its Timeline: the Items of a Track as they were, and how to cut one. */
+/** What a draft needs from its Timeline: the Items of a Track as they were, and the ids of new Items. */
 export interface DraftContext<TItem extends AnyItem> {
   /** The Items of a Track that overlap a range of times in the records that the draft starts from. */
   queryBase(trackId: string | undefined, start: number, end: number): TItem[];
-  /** The two parts of a split, before `at` and from `at` on. */
-  splitParts(item: TItem, at: number): [left: Partial<Omit<TItem, 'id'>>, right: TItem];
+  /** The id of a new Item made from `source`. */
+  newItemId(source: TItem): string;
 }
 
 /** A draft that collects changes against the Items and Tracks it starts from, and leaves them as they are. */
@@ -397,19 +397,7 @@ export function createDraft<TItem extends AnyItem>(
         }
         return [...found.values()].sort(byTime);
       },
-      splitItem(id, at) {
-        const item = items.get(id);
-        if (!(item?.duration !== undefined && item.start < at && at < item.start + item.duration)) {
-          return null;
-        }
-        const [left, right] = context.splitParts(item, at);
-        checkItem({ ...item, ...left });
-        checkItem(right);
-        // The add first: it throws for a taken id, and then the Item is not shortened.
-        items.add(right);
-        items.update(id, left);
-        return right.id;
-      },
+      newItemId: source => context.newItemId(source),
     },
     startRound: () => {
       items.roundStart = new Map();

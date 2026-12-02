@@ -85,60 +85,6 @@ describe('tx.queryRange', () => {
   });
 });
 
-describe('tx.splitItem', () => {
-  it('cuts an Item as the split Command does', () => {
-    const timeline = createTimeline<AnyItem, EditorPreset>({
-      plugins: editorPreset(),
-      defaultItems: [a],
-      createId: () => 'a-right',
-    });
-
-    timeline.transact(tx => tx.splitItem('a', 400));
-
-    expect([timeline.getItem('a')?.duration, timeline.getItem('a-right')?.start]).toEqual([400, 400]);
-  });
-
-  it('returns the id of the right part', () => {
-    const timeline = createTimeline<AnyItem, EditorPreset>({
-      plugins: editorPreset(),
-      defaultItems: [a],
-      createId: () => 'a-right',
-    });
-    let right: string | null = null;
-
-    timeline.transact(tx => {
-      right = tx.splitItem('a', 400);
-    });
-
-    expect(right).toBe('a-right');
-  });
-
-  it('leaves the Item as it was when the id of the right part is taken', () => {
-    const timeline = createTimeline<AnyItem, EditorPreset>({
-      plugins: editorPreset(),
-      defaultItems: [a],
-      createId: () => 'a',
-    });
-
-    timeline.transact(tx => {
-      expect(() => tx.splitItem('a', 400)).toThrow();
-    });
-
-    expect(timeline.getItem('a')).toEqual(a);
-  });
-
-  it('cuts nothing and returns null for a time that is not inside the Item', () => {
-    const { timeline, transactions } = timelineWithTwoItems();
-    let right: string | null = 'unset';
-
-    timeline.transact(tx => {
-      right = tx.splitItem('a', 1000);
-    });
-
-    expect([right, transactions.length]).toEqual([null, 0]);
-  });
-});
-
 describe('putItem', () => {
   it('replaces the whole Item, so a field that the new one leaves out is gone', () => {
     const { timeline } = timelineWithTwoItems();

@@ -31,7 +31,7 @@ function manyItems(): CountingMap<AnyItem> {
   return items;
 }
 
-const context = { queryBase: () => [], splitParts: (): never => expect.unreachable() };
+const context = { queryBase: () => [], newItemId: (): never => expect.unreachable() };
 
 describe('a draft', () => {
   it('changes one Item and gives its diff without reading the others', () => {

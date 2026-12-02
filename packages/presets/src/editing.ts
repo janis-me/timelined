@@ -3,7 +3,6 @@ import {
   type Binding,
   batch,
   type CommandDef,
-  endOf,
   type GestureChange,
   type Plugin,
   type PluginCommands,
@@ -20,6 +19,7 @@ import { defaultMessages, type Messages } from './messages';
 import type { SelectionCommands } from './selection';
 import { announceStep, keyStepFrom } from './shared';
 import { snapped } from './snap-sources';
+import { isInside, splitItem } from './split';
 
 /** The Commands of the editing Plugin. */
 export interface EditingCommands {
@@ -84,10 +84,6 @@ function selectedAllowing(timeline: TimelineInstance, option: 'removable' | 'spl
     return options[option] && options.selectable;
   });
 }
-
-/** Whether a time is inside a Span, and not on one of its edges. */
-const isInside = (item: AnyItem, time: number): boolean =>
-  item.duration !== undefined && item.start < time && time < endOf(item);
 
 const cancel: CommandDef<undefined, AnyItem, EditingCommands> = {
   run({ timeline }) {
@@ -303,7 +299,7 @@ export function editingPlugin({
           if (next && cut.length > 0) {
             timeline.transact(tx => {
               for (const item of cut) {
-                tx.splitItem(item.id, next.at);
+                splitItem(timeline, tx, item.id, next.at);
               }
             });
           }

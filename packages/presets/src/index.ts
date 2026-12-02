@@ -20,3 +20,4 @@ export {
 } from './selection';
 export { defaultSnapSources, gridSnap, itemsSnap, playheadSnap } from './snap-sources';
 export { snappingPlugin } from './snapping';
+export { type ItemPatch, splitItem } from './split';

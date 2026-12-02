@@ -16,7 +16,7 @@ export type { TimelinedErrorCode } from './errors';
 export { TimelinedError } from './errors';
 export type { CreateIdContext } from './ids';
 export type { Target, ViewInput } from './input';
-export type { ItemOptions, ItemPatch, ItemTypeDef, PartialItemOptions } from './item-options';
+export type { ItemOptions, ItemTypeDef, PartialItemOptions } from './item-options';
 export type { OrderKey } from './order';
 export { orderBetween, orderKey } from './order';
 export type {

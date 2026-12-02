@@ -8,13 +8,7 @@ import { createReported } from './controlled';
 import { createEmitter } from './emitter';
 import { TimelinedError } from './errors';
 import { type CreateIdContext, randomId } from './ids';
-import {
-  type ItemOptions,
-  type ItemTypeDef,
-  itemTypeOf,
-  type PartialItemOptions,
-  resolveItemOptions,
-} from './item-options';
+import { type ItemOptions, type ItemTypeDef, type PartialItemOptions, resolveItemOptions } from './item-options';
 import { checkTrackOrder } from './order';
 import {
   type AnyPlugin,
@@ -29,7 +23,7 @@ import {
 } from './plugins';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
-import { type AnyItem, type AnyTrack, endOf, type Focus, type Selection, touches, type VisibleTrack } from './records';
+import { type AnyItem, type AnyTrack, type Focus, type Selection, touches, type VisibleTrack } from './records';
 import type { SnapSource } from './snapping';
 import { milliseconds, type TimeModel } from './time-model';
 import { toVisibleTracks, withOrder } from './tracks';
@@ -624,18 +618,9 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
-  /** The two parts of a split: the left keeps the id, the right gets a new one, and the type changes their data. */
-  function splitParts(
-    item: TItem,
-    at: number,
-    id = options.createId ? options.createId({ kind: 'item', source: item }) : randomId(),
-  ): [Partial<Omit<TItem, 'id'>>, TItem] {
-    const end = endOf(item);
-    const [left, right] = itemTypeOf(item, config.get().itemTypes)?.onSplit?.(item, at) ?? [{}, {}];
-    return [
-      { ...left, duration: at - item.start } as Partial<Omit<TItem, 'id'>>,
-      { ...item, ...right, id, start: at, duration: end - at },
-    ];
+  /** The id of a new Item that a Transaction commits. */
+  function newItemId(source: TItem): string {
+    return options.createId ? options.createId({ kind: 'item', source }) : randomId();
   }
 
   /** Where a Transaction came from: what `transact` was given, or else the Command that runs. */
@@ -691,7 +676,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   function withDraft<TResult>(
     fromItems: ReadonlyMap<string, TItem>,
     fromTracks: ReadonlyMap<string, AnyTrack>,
-    parts: DraftContext<TItem>['splitParts'],
+    newId: DraftContext<TItem>['newItemId'],
     use: (current: Draft<TItem>) => TResult,
   ): TResult {
     const outer = draft;
@@ -703,7 +688,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
           fromItems === items.get()
             ? rangeIndex.query(trackId, start, end)
             : [...fromItems.values()].filter(item => touches(item, trackId, start, end)),
-        splitParts: parts,
+        newItemId: newId,
       });
       draft = current;
       return use(current);
@@ -731,24 +716,19 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       return id;
     };
     // On the same base as the commit, which for controlled Items is what was last reported to the owner.
-    return withDraft(
-      baseItems(),
-      baseTracks(),
-      (item, at) => splitParts(item, at, previewId(item)),
-      draftOfPreview => {
-        try {
-          request.write(draftOfPreview.writer);
-        } catch (error) {
-          throw new WriteFailed('The write of a Preview threw.', { cause: error });
-        }
-        const written = draftOfPreview.writer.diff();
-        const changes = !(isEmptyDiff(written.items) && isEmptyDiff(written.tracks));
-        if (withHooks && changes) {
-          runHooks(draftOfPreview, aboutOf(request.meta ?? {}), true);
-        }
-        return { diff: draftOfPreview.finishDiff(), changes };
-      },
-    );
+    return withDraft(baseItems(), baseTracks(), previewId, draftOfPreview => {
+      try {
+        request.write(draftOfPreview.writer);
+      } catch (error) {
+        throw new WriteFailed('The write of a Preview threw.', { cause: error });
+      }
+      const written = draftOfPreview.writer.diff();
+      const changes = !(isEmptyDiff(written.items) && isEmptyDiff(written.tracks));
+      if (withHooks && changes) {
+        runHooks(draftOfPreview, aboutOf(request.meta ?? {}), true);
+      }
+      return { diff: draftOfPreview.finishDiff(), changes };
+    });
   }
 
   /** Runs a listener of the app outside the Command that runs, so its Transactions are not labeled as the Command's. */
@@ -840,7 +820,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       const tracksBefore = baseTracks();
       const about = aboutOf(meta);
       const selectionBefore = selection.get();
-      const { result, nextSelection } = withDraft(itemsBefore, tracksBefore, splitParts, current => {
+      const { result, nextSelection } = withDraft(itemsBefore, tracksBefore, newItemId, current => {
         write(current.writer);
         // A diff from a history or from another copy of the document is complete already.
         if (about.source !== 'history' && about.source !== 'remote') {
