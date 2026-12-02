@@ -2,17 +2,25 @@ import {
   type AnyItem,
   type AnyTrack,
   Timeline,
+  type TimelineInstance,
   useCreateTimeline,
   useCreateView,
   useValue,
-  type View,
 } from '@timelined/react';
-import { editorPreset, gridSnap, itemsSnap, playheadSnap, type SnapSource } from '@timelined/react/presets';
+import {
+  editorPreset,
+  gridSnap,
+  itemsSnap,
+  playheadSnap,
+  type SnapSource,
+  snappingPlugin,
+} from '@timelined/react/presets';
 import { type ReactNode, useMemo, useState } from 'react';
 import { TryThis } from '../TryThis';
 
-// Made once, outside of a render: new Plugin objects would set up again and start over.
-const plugins = editorPreset();
+// Made once, outside of a render: new Plugin objects would set up again and start over. Only the snapping Plugin is
+// made again, for each snap distance.
+const others = editorPreset({ snapping: false });
 
 const tracks: AnyTrack[] = [{ id: 'markers' }, { id: 'a' }, { id: 'b' }];
 
@@ -85,8 +93,8 @@ function Toggle({
 }
 
 /** What the drag in progress snapped to: the source and the time. */
-function SnapReadout({ view }: { view: View }): ReactNode {
-  const snap = useValue(view.state.snap);
+function SnapReadout({ timeline }: { timeline: TimelineInstance }): ReactNode {
+  const snap = useValue(timeline.state.preview)?.snap;
   // Not a live region: it changes with every move of the pointer.
   return (
     <output className="snap-readout" aria-live="off">
@@ -117,8 +125,9 @@ export function SnappingLab(): ReactNode {
     ],
     [sources],
   );
+  const plugins = useMemo(() => [...others, snappingPlugin({ px: snapPx })], [snapPx]);
   const timeline = useCreateTimeline({ defaultItems: items, defaultTracks: tracks, lists: { snapSources }, plugins });
-  const view = useCreateView(timeline, { defaultViewport: { zoom: 0.12 }, snapPx });
+  const view = useCreateView(timeline, { defaultViewport: { zoom: 0.12 } });
 
   return (
     <main>
@@ -147,7 +156,7 @@ export function SnappingLab(): ReactNode {
               onChange={event => setSnapPx(Number(event.target.value))}
             />
           </label>
-          <SnapReadout view={view} />
+          <SnapReadout timeline={timeline} />
         </div>
         <Timeline.Root className="timeline lab" view={view} itemComponents={itemComponents}>
           <Timeline.Ruler />

@@ -308,7 +308,7 @@ function controlledTimeline(onItemsChange: (next: AnyItem[]) => void = () => und
 describe('the Items of a lane during a Preview', () => {
   it('leave out the ones the Preview removes, and have the ones it adds', () => {
     const { timeline } = setup(overwritePlugin());
-    const view = createView(timeline, { defaultViewport: { zoom: 1 }, snap: false });
+    const view = createView(timeline, { defaultViewport: { zoom: 1 } });
     view.setWidth(2000);
 
     showChange(timeline, { kind: 'move', delta: 400, trackDelta: 1 });
@@ -319,7 +319,7 @@ describe('the Items of a lane during a Preview', () => {
 
   it('leave out an Item that the Preview removes', () => {
     const { timeline } = setup(overwritePlugin());
-    const view = createView(timeline, { defaultViewport: { zoom: 1 }, snap: false });
+    const view = createView(timeline, { defaultViewport: { zoom: 1 } });
     view.setWidth(2000);
 
     showChange(timeline, { kind: 'move', delta: 200, trackDelta: 0 });
@@ -336,7 +336,7 @@ describe('a grab step during a Preview', () => {
         tx.updateItem('a', { start: moved[1].start + 7 });
       }
     });
-    const view = createView(timeline, { defaultViewport: { zoom: 1 }, snap: false });
+    const view = createView(timeline, { defaultViewport: { zoom: 1 } });
     view.setWidth(2000);
     timeline.commands.focus({ id: 'a' });
     timeline.commands.grab({});

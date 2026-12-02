@@ -225,7 +225,7 @@ describe('one list of editorPreset on two Timelines', () => {
   it('keeps a drag apart for each Timeline', () => {
     const { first, second } = twoTimelines();
     const viewOf = (timeline: TimelineInstance) => {
-      const view = createView(timeline, { defaultViewport: { zoom: 1 }, snap: false });
+      const view = createView(timeline, { defaultViewport: { zoom: 1 } });
       view.setWidth(1000);
       return view;
     };

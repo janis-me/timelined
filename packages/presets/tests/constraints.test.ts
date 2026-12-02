@@ -201,7 +201,7 @@ describe('a drag', () => {
   it('keeps its last change when a Constraint rejects the next one', () => {
     const rules: { reject: boolean } = { reject: false };
     const { timeline } = setup([{ key: 'switch', apply: proposal => (rules.reject ? null : proposal) }]);
-    const view = createView(timeline, { defaultViewport: { zoom: 1 }, snap: false });
+    const view = createView(timeline, { defaultViewport: { zoom: 1 } });
     view.setWidth(1000);
     view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 150, trackIndex: 0 });
     view.input({ type: 'dragMove', x: 200, trackIndex: 0 });
@@ -214,7 +214,7 @@ describe('a drag', () => {
 
   it('does not start when a Constraint rejects its first change', () => {
     const { timeline } = setup([rejectAll]);
-    const view = createView(timeline, { defaultViewport: { zoom: 1 }, snap: false });
+    const view = createView(timeline, { defaultViewport: { zoom: 1 } });
     view.setWidth(1000);
 
     const started = view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 150, trackIndex: 0 });

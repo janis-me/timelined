@@ -159,6 +159,8 @@ const tools: Plugin<AnyItem, ToolCommands, Pick<SelectionCommands, 'select'> & P
 };
 
 const plugins = [...editorPreset({ editing: editingPlugin({ constraints }) }), undo, tools];
+// The same Plugin objects without the snapping Plugin, for the snap switch.
+const withoutSnapping = plugins.filter(plugin => plugin.name !== 'snapping');
 
 /** The Timeline of the page, with the Commands of its Plugins, for the components below its Provider. */
 type EditorTimeline = TimelineInstance<AnyItem, CommandsOf<typeof plugins>>;
@@ -227,16 +229,16 @@ function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap:
 
 /** A cut of 20 seconds at 30 frames per second. Times are frames, and the Ruler and the time show timecode. */
 export function VideoEditor(): ReactNode {
+  const [snap, setSnap] = useState(true);
   const timeline = useCreateTimeline({
     timeModel: frames({ fps: FPS }),
     defaultItems: items,
     defaultTracks: tracks,
     itemTypes,
-    plugins,
+    plugins: snap ? plugins : withoutSnapping,
   });
-  const [snap, setSnap] = useState(true);
   // 2 px per frame at first, and at most 40 px per frame.
-  const view = useCreateView(timeline, { defaultViewport: { zoom: 2 }, minZoom: 0.2, maxZoom: 40, snap });
+  const view = useCreateView(timeline, { defaultViewport: { zoom: 2 }, minZoom: 0.2, maxZoom: 40 });
   return (
     <main>
       <h1>Video editor</h1>

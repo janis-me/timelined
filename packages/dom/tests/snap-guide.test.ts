@@ -33,6 +33,14 @@ describe('the snap guide element', () => {
     expect([guide.style.transform, guide.hasAttribute('data-hidden')]).toEqual(['translateX(200px)', false]);
   });
 
+  it('is at the snap of a Preview that the app shows, as a drag of its own', () => {
+    const { timeline, guide } = mountGuide();
+
+    timeline.setPreview({ ids: ['a'], write: () => undefined, snap: { time: 1000, source: 'markers' } });
+
+    expect([guide.style.transform, guide.dataset.source]).toEqual(['translateX(100px)', 'markers']);
+  });
+
   it('names the source of the time in data-source, so CSS can style or hide the guide for each source', () => {
     const { guide, dragAToNearB } = mountGuide();
 

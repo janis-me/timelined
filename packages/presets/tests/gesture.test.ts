@@ -5,8 +5,9 @@ import { showChange } from './fixtures/preview';
 
 /** Three Tracks at 1 px per time unit, with `a` and `b` on the first and `c` on the second. `a` is selected. */
 function setup() {
+  // Without snapping: these are about the pointer alone.
   const timeline = createTimeline({
-    plugins: editorPreset(),
+    plugins: editorPreset({ snapping: false }),
     defaultTracks: [{ id: 't1' }, { id: 't2' }, { id: 't3' }],
     defaultItems: [
       { id: 'a', trackId: 't1', start: 100, duration: 100 },
@@ -15,8 +16,7 @@ function setup() {
     ],
     defaultSelection: { kind: 'item', ids: ['a'] },
   });
-  // Without snapping: these are about the pointer alone.
-  const view = createView(timeline, { defaultViewport: { zoom: 1 }, snap: false });
+  const view = createView(timeline, { defaultViewport: { zoom: 1 } });
   view.setWidth(1000);
   const transactions: Transaction[] = [];
   timeline.on('transaction', transaction => transactions.push(transaction));
