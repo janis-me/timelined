@@ -30,10 +30,9 @@ export interface ViewDom {
   trackLane(trackId: string | undefined, element: HTMLElement): Cleanup;
   /**
    * The element of an Item, inside the content element of its lane. It gets the place of the Item as `transform`, the
-   * width of a Span as `width`, and its state as `data-selected`, `aria-selected` (when the Item is selectable),
-   * `data-focused`, `data-dragging`, `data-removed`, `data-overlap` and `tabindex`. What a press can do to it, from the
-   * Commands of the Plugins and the options of the Item: `data-selectable`, `data-movable` and `data-resizable` with the
-   * edges (`both`, `start` or `end`). A press on it can start a drag.
+   * width of a Span as `width`, and its state as `data-selected`, `data-focused`, `data-dragging`, `data-removed`,
+   * `data-overlap` and `tabindex`, with the attributes that the Plugins give it (`itemAttributes`). A press on it can
+   * start a drag.
    */
   item(id: string, element: HTMLElement): Cleanup;
   /**

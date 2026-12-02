@@ -12,26 +12,23 @@ function Clip({ item }: { item: AnyItem }) {
   );
 }
 
-const withHandles = { default: Clip };
-const plain = {};
+const itemComponents = { default: Clip };
 
 /**
- * The Timeline of the demos: a Ruler and the Tracks with a name each. The Playhead and the resize handles only where a
- * Plugin uses them. The View options that a demo has a control for are passed on.
+ * The Timeline of the demos: a Ruler and the Tracks with a name each. The Playhead only where a Plugin uses it; base.css
+ * hides the resize handles without the editing Plugin. The View options that a demo has a control for are passed on.
  */
 export function DemoTimeline({
   playhead = false,
-  resizable = false,
   snapPx,
   step,
 }: {
   playhead?: boolean;
-  resizable?: boolean;
   snapPx?: number;
   step?: number;
 }) {
   return (
-    <Timeline.Root className="timeline" itemComponents={resizable ? withHandles : plain} snapPx={snapPx} step={step}>
+    <Timeline.Root className="timeline" itemComponents={itemComponents} snapPx={snapPx} step={step}>
       <Timeline.Ruler />
       <Timeline.Tracks>
         {({ track }) => (

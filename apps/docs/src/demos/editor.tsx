@@ -36,7 +36,7 @@ export function EditorDemo({ controls = false }: { controls?: boolean }) {
     <div className="demo not-prose">
       <Timeline.Provider defaultItems={items} defaultTracks={tracks} plugins={plugins}>
         {on.playback ? <PlayControls /> : null}
-        <DemoTimeline playhead={on.playback} resizable={on.editing} />
+        <DemoTimeline playhead={on.playback} />
       </Timeline.Provider>
       {controls ? (
         <Controls>

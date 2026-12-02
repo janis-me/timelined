@@ -18,7 +18,7 @@ export function SnappingDemo() {
   return (
     <div className="demo not-prose">
       <Timeline.Provider defaultItems={items} defaultTracks={tracks} plugins={plugins}>
-        <DemoTimeline resizable snapPx={snapPx} />
+        <DemoTimeline snapPx={snapPx} />
       </Timeline.Provider>
       <Controls>
         <Switch label="snapping" checked={snapping} onChange={setSnapping} />

@@ -48,6 +48,16 @@ export interface Plugin<
   /** Defaults for every Item, below the `itemOptions` option of the Timeline. */
   itemOptions?: PartialItemOptions;
   /**
+   * Attributes for the element of an Item, such as `data-movable` for a cursor or `aria-selected`, which
+   * `@timelined/dom` writes. Those of a later Plugin win, and `undefined` leaves one out. It is asked again when the
+   * Item, its Track, the Selection, the Focus, the Preview or the Plugins change, so it reads only those. It never names
+   * an attribute that the DOM package writes itself, such as `data-selected` or `tabindex`.
+   */
+  itemAttributes?(
+    item: TItem,
+    timeline: TimelineInstance<TItem, PluginCommands<TCommands, TUses>>,
+  ): Readonly<Record<string, string | undefined>>;
+  /**
    * Runs before each Transaction commits, after its function, and for a Preview: it can write more into the
    * Transaction, or abort it. The hooks of all Plugins run in list order, and again until a round leaves every record as
    * it found it, compared one level deep, so a hook writes a value that did not change as the same object. They do not

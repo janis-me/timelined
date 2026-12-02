@@ -277,6 +277,8 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
   getItem(id: string): TItem | undefined;
   /** What may happen to an Item, from all the levels of options. Throws for an Item that does not exist. */
   getItemOptions(id: string): ItemOptions;
+  /** The attributes that the Plugins give the element of an Item. Throws for an Item that does not exist. */
+  getItemAttributes(id: string): Readonly<Record<string, string>>;
   /** The Items of a Track that overlap a range of times, in time order. `undefined` asks for the Items without a Track. */
   queryRange(trackId: string | undefined, start: number, end: number): TItem[];
   /** Sets the given options and keeps the others. An option set to `undefined` counts as not given. */
@@ -1060,6 +1062,23 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         throw new TimelinedError('unknown-item', `The Item "${id}" does not exist.`);
       }
       return optionsOf(item);
+    },
+    getItemAttributes(id) {
+      const item = items.get().get(id);
+      if (!item) {
+        throw new TimelinedError('unknown-item', `The Item "${id}" does not exist.`);
+      }
+      const attributes: Record<string, string> = {};
+      for (const plugin of config.get().plugins) {
+        for (const [name, value] of Object.entries(plugin.itemAttributes?.(item, timeline) ?? {})) {
+          if (value === undefined) {
+            delete attributes[name];
+          } else {
+            attributes[name] = value;
+          }
+        }
+      }
+      return attributes;
     },
   };
   return timeline;

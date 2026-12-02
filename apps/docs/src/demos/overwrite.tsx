@@ -17,7 +17,7 @@ export function OverwriteDemo() {
   return (
     <div className="demo not-prose">
       <Timeline.Provider defaultItems={items} defaultTracks={tracks} plugins={plugins}>
-        <DemoTimeline resizable />
+        <DemoTimeline />
       </Timeline.Provider>
       <Controls>
         <Switch label="overwrite" checked={overwrite} onChange={setOverwrite} />

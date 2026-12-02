@@ -72,20 +72,21 @@ export function createWriter(view: View, registry: Registry): Writer {
   // The ids of the Selection as a set, made once for each Selection.
   let selectedSet: { from: readonly string[]; ids: ReadonlySet<string> } | null = null;
 
-  /**
-   * What a press can do to an Item, for the cursor: a Command of a Plugin that its options allow. Every edit is made to
-   * the Selection, so nothing while it is not selectable. Returns whether the options let it be selected.
-   */
-  function writeAbilities(id: string, element: HTMLElement): boolean {
-    const item = timeline.getItem(id);
-    const options = item ? timeline.getItemOptions(id) : undefined;
-    const selectable = options?.selectable === true;
-    const { commands } = timeline;
-    setAttribute(element, 'data-selectable', selectable && 'select' in commands ? '' : null);
-    setAttribute(element, 'data-movable', selectable && options.movable && 'move' in commands ? '' : null);
-    const resizable = selectable && item?.duration !== undefined && 'resize' in commands ? options.resizable : 'none';
-    setAttribute(element, 'data-resizable', resizable === 'none' ? null : resizable);
-    return selectable;
+  // The names of the attributes of the Plugins that each element has, so a name that a Plugin no longer gives goes.
+  const pluginAttributes = new WeakMap<Element, ReadonlySet<string>>();
+
+  /** Writes the attributes that the Plugins give an Item. An Item that is gone, or only in the Preview, has none. */
+  function writePluginAttributes(id: string, element: HTMLElement): void {
+    const attributes = timeline.getItem(id) ? timeline.getItemAttributes(id) : {};
+    for (const name of pluginAttributes.get(element) ?? []) {
+      if (!(name in attributes)) {
+        setAttribute(element, name, null);
+      }
+    }
+    for (const [name, value] of Object.entries(attributes)) {
+      setAttribute(element, name, value);
+    }
+    pluginAttributes.set(element, new Set(Object.keys(attributes)));
   }
 
   function writeState(id: string, element: HTMLElement): void {
@@ -95,9 +96,7 @@ export function createWriter(view: View, registry: Registry): Writer {
     }
     const selected = selectedSet.ids.has(id);
     setAttribute(element, 'data-selected', selected ? '' : null);
-    // Without aria-selected, a cell of a grid cannot be selected.
-    const selectable = writeAbilities(id, element);
-    setAttribute(element, 'aria-selected', selectable ? String(selected) : null);
+    writePluginAttributes(id, element);
     const focusedId = timeline.state.focus.get()?.id;
     setAttribute(element, 'data-focused', focusedId === id ? '' : null);
     // An Item of the Preview, of a drag, a grab or the app.
@@ -282,8 +281,9 @@ export function createWriter(view: View, registry: Registry): Writer {
           forIds(writeState, ids);
           writeOverlapOn([...ids].flatMap(id => [previous.get(id), next.get(id)]));
         }),
-        // The Item options, such as `selectable`, can change with an option or a Plugin.
+        // What the Plugins give an Item can change with the Plugins and with the options of a Track.
         timeline.state.config.subscribe(() => forItems(writeState)),
+        timeline.state.tracks.subscribe(() => forItems(writeState)),
         // Whether a Ruler seeks depends on the Plugins too.
         timeline.state.config.subscribe(writeRulers),
         withPrevious(timeline.state.preview, (next, previous) => {

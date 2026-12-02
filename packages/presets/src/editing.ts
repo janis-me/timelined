@@ -238,6 +238,18 @@ export function editingPlugin({
   const messages = { ...defaultMessages, ...own };
   return {
     name: 'editing',
+    // What a drag can do to the Item, for the cursor and the resize handles. Every edit is made to the Selection.
+    itemAttributes(item, timeline) {
+      const options = timeline.getItemOptions(item.id);
+      if (!options.selectable) {
+        return {};
+      }
+      const resizable = item.duration === undefined ? 'none' : options.resizable;
+      return {
+        'data-movable': options.movable ? '' : undefined,
+        'data-resizable': resizable === 'none' ? undefined : resizable,
+      };
+    },
     commands: {
       move: {
         run({ timeline }, { delta = 0, trackDelta = 0 }) {
