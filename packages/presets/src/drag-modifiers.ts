@@ -50,10 +50,12 @@ export function modified<TItem extends Item>(
   let current = change;
   let snap: Snap | undefined;
   for (const modifier of context.timeline.state.config.get().lists.dragModifiers ?? []) {
+    // A copy, so a modifier that changes the change in place is seen as a change too.
+    const before = { ...current };
     const result = modifier.modify(current, context);
     if (result.snap) {
       snap = result.snap;
-    } else if (!sameChange(result.change, current)) {
+    } else if (!sameChange(result.change, before)) {
       snap = undefined;
     }
     current = result.change;

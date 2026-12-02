@@ -54,10 +54,12 @@ export function resolveItemOptions<TItem extends Item>(
     levels.push(tracks.get(id)?.itemOptions);
   }
   levels.push(timelineOptions);
-  const resolved: Record<string, unknown> = {};
+  // Without a prototype, so a key such as `__proto__` is an option like any other.
+  const resolved: Record<string, unknown> = Object.create(null);
   for (const level of levels) {
     for (const [key, value] of Object.entries(level ?? {})) {
-      if (value !== undefined && !(key in resolved)) {
+      // Own keys only: `in` would also find the members of every object, such as `toString`.
+      if (value !== undefined && !Object.hasOwn(resolved, key)) {
         resolved[key] = value;
       }
     }

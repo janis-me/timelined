@@ -48,12 +48,12 @@ describe('isOverlapping', () => {
     expect(overlapping(timeline, ['b', 'c'])).toEqual([true, true]);
   });
 
-  it('leaves out an Item that the Preview removes', () => {
+  it('leaves out an Item that the Preview removes, which overlaps nothing itself', () => {
     const timeline = setup();
 
     timeline.setPreview({ ids: ['b'], write: tx => tx.removeItem('b') });
 
-    expect(overlapping(timeline, ['a', 'c'])).toEqual([false, false]);
+    expect(overlapping(timeline, ['a', 'b', 'c'])).toEqual([false, false, false]);
   });
 
   it('is about an Item that only the Preview has, such as a part that a hook adds', () => {

@@ -78,6 +78,24 @@ describe('without a key target', () => {
     expect(timeline.state.playing.get()).toBe(false);
   });
 
+  it('a key pressed on a focusable element around the root does nothing after the focus went there from an Item that a click found focused', () => {
+    const { timeline, root, a } = mountRegistered();
+    const panel = document.createElement('div');
+    panel.tabIndex = 0;
+    root.replaceWith(panel);
+    panel.append(root);
+    a.focus();
+    // A click on the Item that has the focus: no focus moves, so no focusin ends the press.
+    press(a);
+    a.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+
+    // As Shift+Tab out of the Timeline does.
+    panel.focus();
+    space(panel);
+
+    expect(timeline.state.playing.get()).toBe(false);
+  });
+
   it('a key pressed on a focusable element around the root does nothing after a press on that element', () => {
     const { timeline, root, lane } = mountRegistered();
     const panel = document.createElement('div');

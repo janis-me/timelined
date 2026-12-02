@@ -39,8 +39,18 @@ describe('the attributes of the editing Plugin', () => {
     expect(timeline.getItemAttributes('a')).toEqual({ 'data-movable': '', 'data-resizable': 'both' });
   });
 
+  it('are none for an Item that is not selected while no Plugin brings a select Command, as a drag on it edits nothing', () => {
+    const timeline = setup(editingPlugin());
+
+    expect([timeline.getItemAttributes('a'), timeline.getItemAttributes('marker')]).toEqual([
+      { 'data-movable': '', 'data-resizable': 'both' },
+      {},
+    ]);
+  });
+
   it('give a Point no edge to resize', () => {
     const timeline = setup(editingPlugin());
+    timeline.setSelection({ kind: 'item', ids: ['marker'] });
 
     expect(timeline.getItemAttributes('marker')).toEqual({ 'data-movable': '' });
   });

@@ -282,7 +282,7 @@ export interface TimelineInstance<TItem extends Item = Item, TCommands extends o
   /**
    * Whether a Span overlaps another Span on its Track, where the Timeline shows them: the Items of the Preview as it
    * has them, without the ones it removes, and the others where they are. Edges that only touch are no overlap, and a
-   * Point or a Span of no duration overlaps nothing. False for an id that is no Item.
+   * Point or a Span of no duration overlaps nothing. False for an id that is no Item, or that the Preview removes.
    */
   isOverlapping(id: string): boolean;
   /** The Items of a Track that overlap a range of times, in time order. `undefined` asks for the Items without a Track. */
@@ -1103,6 +1103,10 @@ export function createTimeline<TItem extends Item = Item>(
     },
     isOverlapping(id) {
       const shown = preview.get();
+      // An Item that the Preview removes is not shown, so it overlaps nothing.
+      if (shown?.removed.has(id)) {
+        return false;
+      }
       const previews = shown?.items;
       const item = previews?.get(id) ?? items.get().get(id);
       if (!item?.duration) {

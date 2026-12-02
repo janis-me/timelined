@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveItemOptions } from '../item-options';
+import { type PartialItemOptions, resolveItemOptions } from '../item-options';
 
 declare module '../item-options' {
   interface ItemOptions {
@@ -21,5 +21,12 @@ describe('resolveItemOptions', () => {
     const options = resolveItemOptions({ id: 'a', trackId: 'gone', start: 0 }, new Map(), { locked: true }, {});
 
     expect(options).toEqual({ locked: true });
+  });
+
+  it('resolves an option named like a member of every object, such as toString', () => {
+    // The cast: a package could name an option so, which the test does not declare for every other test of the core.
+    const level = { toString: false } as unknown as PartialItemOptions;
+
+    expect(resolveItemOptions({ id: 'a', start: 0 }, new Map(), level, undefined)).toEqual({ toString: false });
   });
 });

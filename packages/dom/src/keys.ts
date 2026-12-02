@@ -129,9 +129,16 @@ export function listenForKeys(
     }
   };
   // In the capture phase, so that a listener that stops the event does not hide the press.
+  // The focus of a press arrives before the release. A press that moved no focus, as on an element that has it, ends
+  // there, so a later focus by keys, such as Shift+Tab to an ancestor, is not taken for its focus.
+  const endPress = (): void => {
+    pressed = false;
+  };
   const stopUse = combine([
     listen(page, 'pointerdown', onUse, { capture: true }),
     listen(page, 'focusin', onUse, { capture: true }),
+    listen(page, 'pointerup', endPress, { capture: true }),
+    listen(page, 'pointercancel', endPress, { capture: true }),
   ]);
 
   return {

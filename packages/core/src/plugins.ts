@@ -66,9 +66,11 @@ export interface Plugin<
   itemOptions?: PartialItemOptions;
   /**
    * Attributes for the element of an Item, such as `data-movable` for a cursor or `aria-selected`, which
-   * `@timelined/dom` writes. Those of a later Plugin win, and `undefined` leaves one out. It is asked again when the
-   * Item, its Track, the Selection, the Focus, the Preview or the Plugins change, so it reads only those. It never names
-   * an attribute that the DOM package writes itself, such as `data-selected` or `tabindex`.
+   * `@timelined/dom` writes. Those of a later Plugin win, and `undefined` leaves one out. It is asked again for an Item
+   * when the Item or its Track changes, when it is selected or no longer, gets or loses the Focus, or comes into or
+   * leaves the Preview, and when the Plugins or the Tracks change. So it reads only the state of its own Item, and not
+   * that of others, such as how many Items are selected. It never names an attribute that the DOM package writes
+   * itself, such as `data-selected` or `tabindex`.
    */
   itemAttributes?(
     item: TItem,
@@ -324,19 +326,18 @@ function mergeLists<TItem extends Item>(
   plugins: readonly AnyPlugin<TItem>[],
   options: ListOptions<TItem> | undefined,
 ): Lists<TItem> {
-  // The casts: the core knows no list by name, and handles every one as a list of entries with a key.
-  const given = (lists: object | undefined): Record<string, unknown> => (lists ?? {}) as Record<string, unknown>;
-  const names = new Set([
-    ...plugins.flatMap(plugin => Object.keys(given(plugin.lists))),
-    ...Object.keys(given(options)),
-  ]);
-  const merged: Record<string, readonly { key: string }[]> = {};
+  // The casts: the core knows no list by name, and handles every one as a list of entries with a key. Own keys only,
+  // so a list named like a member of every object, such as `toString`, is one like any other.
+  const listOf = (lists: object | undefined, name: string): unknown =>
+    lists && Object.hasOwn(lists, name) ? (lists as Record<string, unknown>)[name] : undefined;
+  const names = new Set([...plugins.flatMap(plugin => Object.keys(plugin.lists ?? {})), ...Object.keys(options ?? {})]);
+  const merged: Record<string, readonly { key: string }[]> = Object.create(null);
   for (const name of names) {
     const fromPlugins = byKey(
       name,
-      plugins.map(plugin => given(plugin.lists)[name] as readonly { key: string }[] | undefined),
+      plugins.map(plugin => listOf(plugin.lists, name) as readonly { key: string }[] | undefined),
     );
-    merged[name] = applyListOption(given(options)[name] as ListOption<{ key: string }>, fromPlugins);
+    merged[name] = applyListOption(listOf(options, name) as ListOption<{ key: string }>, fromPlugins);
   }
   return merged as Lists<TItem>;
 }
