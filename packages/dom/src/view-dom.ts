@@ -6,6 +6,7 @@ import { createInputFrame } from './frame';
 import { type KeyListener, listenForKeys } from './keys';
 import { type LaneWatcher, watchLanes } from './lanes';
 import { endKeyModeOnLeave } from './leave';
+import { listenForNavigator } from './navigator';
 import { listenForPointer } from './pointer';
 import { createRegistry, firstItem } from './registry';
 import { listenForWheel } from './wheel';
@@ -67,6 +68,14 @@ export interface ViewDom {
    */
   snapGuide(element: HTMLElement): Cleanup;
   /**
+   * The horizontal scrollbar of the View: a track and the thumb inside it. The thumb gets the part of the extent
+   * (`view.state.extent`) that the View shows, as `width` and `transform` in percent of the track, and `data-hidden`
+   * before the width is measured, and the track `aria-valuenow`: how far the View is through the extent, in percent.
+   * A drag of the thumb pans the View, a press beside it centers the View there, and keys pan with the focus on the
+   * track: the arrow keys, Page Up, Page Down, Home and End.
+   */
+  navigator(element: HTMLElement, thumb: HTMLElement): Cleanup;
+  /**
    * A live region, `role="status"` with `aria-live="polite"`, for what screen readers announce while keys edit Items.
    * It should be on the page from the start and empty: a region that appears with its text is often not announced.
    */
@@ -96,6 +105,19 @@ export function createViewDom(view: View): ViewDom {
   let keyTarget: { target: HTMLElement | Document } | null = null;
   let activeRoot: { stop: Cleanup } | null = null;
 
+  /** Starts the input of the Navigators that registered before the root, and stops all of them with it. */
+  function listenForNavigators(): Cleanup {
+    for (const [element, registration] of registry.navigators) {
+      registration.stop ??= listenForNavigator(element, registration.thumb, view);
+    }
+    return () => {
+      for (const registration of registry.navigators.values()) {
+        registration.stop?.();
+        registration.stop = null;
+      }
+    };
+  }
+
   function start(root: HTMLElement): Cleanup {
     const frame = createInputFrame(view);
     const watcher = watchLanes(root, view, registry);
@@ -116,6 +138,7 @@ export function createViewDom(view: View): ViewDom {
         watcher.stop();
         lanes = null;
       },
+      listenForNavigators(),
       writer.start(),
       // After the writer, so the element that gets the focus of the browser is a stop of the Tab key by then.
       focus.listen(root),
@@ -207,6 +230,18 @@ export function createViewDom(view: View): ViewDom {
 
     announcer(element) {
       return register(registry.announcers, element, {});
+    },
+
+    navigator(element, thumb) {
+      // A later registration of the track replaces the input of the earlier one.
+      registry.navigators.get(element)?.stop?.();
+      // Its input runs while the root is registered, as all input does.
+      const registration = { thumb, stop: activeRoot ? listenForNavigator(element, thumb, view) : null };
+      const cleanup = register(registry.navigators, element, registration, () => registration.stop?.());
+      if (activeRoot) {
+        writer.navigators();
+      }
+      return cleanup;
     },
 
     snapGuide(element) {

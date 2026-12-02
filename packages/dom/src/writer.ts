@@ -62,6 +62,8 @@ export interface Writer {
   snapGuides(): void;
   /** Writes every registered Ruler now. */
   rulers(): void;
+  /** Writes every registered Navigator now. */
+  navigators(): void;
   /** Writes every registered element now, and again when what it shows changes. */
   start(): Cleanup;
 }
@@ -206,6 +208,25 @@ export function createWriter(view: View, registry: Registry): Writer {
       setAttribute(element, 'data-seekable', seekable ? '' : null);
     }
   };
+  // The thumb in percent of its track, so no width is measured: `transform` moves it by its own width.
+  const writeNavigators = (): void => {
+    const extent = view.state.extent.get();
+    for (const [track, { thumb }] of registry.navigators) {
+      if (extent === null) {
+        setAttribute(thumb, 'data-hidden', '');
+        continue;
+      }
+      const { start, zoom } = view.state.viewport.get();
+      const visible = view.state.width.get() / zoom;
+      setStyle(thumb, 'width', `${(visible / (extent.end - extent.start)) * 100}%`);
+      setStyle(thumb, 'transform', `translateX(${((start - extent.start) / visible) * 100}%)`);
+      setAttribute(thumb, 'data-hidden', null);
+      // How far the View is through the extent, from 0 at its start to 100 where the View shows its end.
+      const room = extent.end - extent.start - visible;
+      const value = room > 0 ? Math.round(Math.min(Math.max((start - extent.start) / room, 0), 1) * 100) : 0;
+      setAttribute(track, 'aria-valuenow', String(value));
+    }
+  };
   const writeOffsets = (): void => {
     for (const element of registry.contents.keys()) {
       writeOffset(element);
@@ -223,6 +244,7 @@ export function createWriter(view: View, registry: Registry): Writer {
     playheads: writePlayheads,
     snapGuides: writeSnapGuides,
     rulers: writeRulers,
+    navigators: writeNavigators,
     start() {
       const subscriptions = [
         // Each write goes to the elements whose state changed, not to every registered element.
@@ -273,6 +295,7 @@ export function createWriter(view: View, registry: Registry): Writer {
         writeWhilePlaying(timeline, writePlayheads),
         timeline.state.preview.subscribe(writeSnapGuides),
         view.state.viewport.subscribe(writeSnapGuides),
+        view.state.extent.subscribe(writeNavigators),
       ];
       forItems(writeState);
       forItems(writeGeometry);
@@ -282,6 +305,7 @@ export function createWriter(view: View, registry: Registry): Writer {
       writePlayheads();
       writeSnapGuides();
       writeRulers();
+      writeNavigators();
       return combine(subscriptions);
     },
   };

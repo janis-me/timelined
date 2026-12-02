@@ -1,4 +1,5 @@
 import type { Target, View } from '@timelined/core';
+import type { Cleanup } from './cleanup';
 
 /** The elements that the adapter registered. A value is one registration: see `register`. */
 export interface Registry {
@@ -12,6 +13,8 @@ export interface Registry {
   readonly resizeHandles: Map<Element, { edge: 'start' | 'end' }>;
   readonly snapGuides: Map<HTMLElement, object>;
   readonly announcers: Map<HTMLElement, object>;
+  /** By the track of a Navigator, with its thumb. */
+  readonly navigators: Map<HTMLElement, { thumb: HTMLElement; stop: Cleanup | null }>;
 }
 
 export function createRegistry(): Registry {
@@ -26,6 +29,7 @@ export function createRegistry(): Registry {
     resizeHandles: new Map(),
     snapGuides: new Map(),
     announcers: new Map(),
+    navigators: new Map(),
   };
 }
 

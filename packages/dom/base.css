@@ -152,6 +152,24 @@
     cursor: ew-resize;
   }
 
+  /* The track of the Navigator holds its thumb, which the DOM package sizes and moves in percent of the track. */
+  [data-timelined="navigator"] {
+    position: relative;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  [data-timelined="navigator-thumb"] {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    cursor: grab;
+  }
+
+  [data-timelined="navigator-thumb"][data-hidden] {
+    display: none;
+  }
+
   [data-timelined="ruler"][data-seekable] {
     cursor: pointer;
   }

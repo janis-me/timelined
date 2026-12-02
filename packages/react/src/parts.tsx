@@ -23,6 +23,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useId,
   useInsertionEffect,
   useLayoutEffect,
   useMemo,
@@ -249,7 +250,11 @@ export function Root({
   ref: forwarded,
   ...props
 }: RootProps): ReactNode {
-  const { viewOptions, divProps } = splitViewOptions(props);
+  const { viewOptions, divProps: givenDivProps } = splitViewOptions(props);
+  // An id for the Parts that point at the root, such as the Navigator, unless the app gives one.
+  const generatedId = useId();
+  const rootId = givenDivProps.id ?? generatedId;
+  const divProps = { ...givenDivProps, id: rootId };
   const provided = use(TimelineContext);
   const [own] = useState(() => (externalView || external || provided ? null : createTimeline()));
   const timeline = externalView?.timeline ?? external ?? provided ?? own;
@@ -275,8 +280,8 @@ export function Root({
   const { defaultViewport: _readOnce, ...ownViewOptions } = viewOptions;
   useSetOptions(instances.ownsView ? instances.view : null, ownViewOptions);
   const context = useMemo(
-    () => ({ view: instances.view, dom: instances.dom, itemComponents }),
-    [instances, itemComponents],
+    () => ({ view: instances.view, dom: instances.dom, itemComponents, rootId }),
+    [instances, itemComponents, rootId],
   );
   const register = useCallback((element: HTMLDivElement) => instances.dom.root(element), [instances]);
   const ref = useComposedRef(register, forwarded);
@@ -482,6 +487,46 @@ export function Playhead({ ref: forwarded, ...divProps }: DivProps): ReactNode {
   const own = useCallback((element: HTMLDivElement) => dom.playhead(element), [dom]);
   const ref = useComposedRef(own, forwarded);
   return <div aria-hidden="true" {...divProps} data-timelined="playhead" ref={ref} />;
+}
+
+/**
+ * The horizontal scrollbar of the View: a track, which gets the props, and its thumb, which covers the part of the
+ * extent of the Items that the View shows. A drag of the thumb pans, and a press beside it centers the View there. It
+ * is a `scrollbar` of the Root that takes the focus: the arrow keys, Page Up, Page Down, Home and End pan the View. As a
+ * tree grid holds only rows, it is in a cell of a row of its own (`data-timelined="navigator-row"`).
+ */
+export function Navigator({ ref: forwarded, ...divProps }: Omit<DivProps, 'children'>): ReactNode {
+  const { dom, rootId } = useInside(ViewContext, 'Navigator', 'Root');
+  const thumb = useRef<HTMLDivElement>(null);
+  // React sets the ref of the thumb before the one of its track, so the thumb is there.
+  const own = useCallback((element: HTMLDivElement) => dom.navigator(element, thumb.current ?? element), [dom]);
+  const ref = useComposedRef(own, forwarded);
+  return (
+    // A row of the tree grid, which may hold only rows, with the scrollbar in its cell.
+    // biome-ignore lint/a11y/useSemanticElements: see Track
+    // biome-ignore lint/a11y/useFocusableInteractive: the scrollbar in it takes the focus
+    <div role="row" data-timelined="navigator-row">
+      {/* biome-ignore lint/a11y/useSemanticElements: see Item */}
+      {/* biome-ignore lint/a11y/useFocusableInteractive: the scrollbar in it takes the focus */}
+      <div role="gridcell">
+        {/* The DOM package writes aria-valuenow as the View moves, so a render does not change it again. */}
+        <div
+          role="scrollbar"
+          tabIndex={0}
+          aria-controls={rootId}
+          aria-orientation="horizontal"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={0}
+          {...divProps}
+          data-timelined="navigator"
+          ref={ref}
+        >
+          <div data-timelined="navigator-thumb" ref={thumb} />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** The line at the time that a drag snapped to, over the lanes of the Root. It is a visual cue only. */
