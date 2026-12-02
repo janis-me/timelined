@@ -17,7 +17,10 @@ import { createWriter } from './writer';
  * id for an Item, replaces it, as any later `root` and `keys` do, and the cleanup of the replaced one then does nothing.
  */
 export interface ViewDom {
-  /** Receives input and starts everything. Until it registers, nothing listens and nothing is written. */
+  /**
+   * Receives input and starts everything. Until it registers, nothing listens and nothing is written. While a pointer
+   * drag runs it has `data-drag`: `move`, `resize`, `seek` or `pan`.
+   */
   root(element: HTMLElement): Cleanup;
   /**
    * Holds the Items of one Track, inside a content element. Only input inside a lane reaches the Timeline.
@@ -28,12 +31,15 @@ export interface ViewDom {
   /**
    * The element of an Item, inside the content element of its lane. It gets the place of the Item as `transform`, the
    * width of a Span as `width`, and its state as `data-selected`, `aria-selected` (when the Item is selectable),
-   * `data-focused`, `data-dragging`, `data-removed`, `data-overlap` and `tabindex`. A press on it can start a drag.
+   * `data-focused`, `data-dragging`, `data-removed`, `data-overlap` and `tabindex`. What a press can do to it, from the
+   * Commands of the Plugins and the options of the Item: `data-selectable`, `data-movable` and `data-resizable` with the
+   * edges (`both`, `start` or `end`). A press on it can start a drag.
    */
   item(id: string, element: HTMLElement): Cleanup;
   /**
    * The time scale. A click on it moves the Clock to the time under the pointer, and so does a drag with the main
-   * button, from the press on. `seekOnDrag: false` leaves only the click.
+   * button, from the press on. `seekOnDrag: false` leaves only the click. It has `data-seekable` while a Plugin brings
+   * the `seek` Command.
    */
   ruler(element: HTMLElement, options?: { seekOnDrag?: boolean | undefined }): Cleanup;
   /**
@@ -161,7 +167,11 @@ export function createViewDom(view: View): ViewDom {
     },
 
     ruler(element, options) {
-      return register(registry.rulers, element, { seekOnDrag: options?.seekOnDrag ?? true });
+      const cleanup = register(registry.rulers, element, { seekOnDrag: options?.seekOnDrag ?? true });
+      if (activeRoot) {
+        writer.rulers();
+      }
+      return cleanup;
     },
 
     playhead(element) {

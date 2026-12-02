@@ -110,10 +110,20 @@ export function listenForKeys(
   let stopKeys = listen(target ?? page, 'keydown', onKeyDown);
 
   activeRoots.set(root, () => target);
+  // A press inside the root whose focus has not arrived yet.
+  let pressed = false;
   const onUse = (event: Event): void => {
-    if (event.target instanceof Node && root.contains(event.target)) {
+    const node = event.target instanceof Node ? event.target : null;
+    const press = pressed;
+    pressed = false;
+    if (node && root.contains(node)) {
       lastUsedRoot = root;
       rootInUse = root;
+      pressed = event.type === 'pointerdown';
+    } else if (press && event.type === 'focusin' && node?.contains(root)) {
+      // A press on a part of the root that takes no focus gives it to the closest ancestor that does, such as a tab
+      // panel: the user is still in the Timeline. Without the press, as with Shift+Tab, the user went there.
+      return;
     } else if (rootInUse === root) {
       rootInUse = null;
     }
