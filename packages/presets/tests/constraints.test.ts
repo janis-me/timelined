@@ -1,12 +1,6 @@
-import {
-  type Constraint,
-  type ConstraintContext,
-  createTimeline,
-  createView,
-  type Proposal,
-  type TimelineOptions,
-} from '@timelined/core';
-import { defaultConstraints, editorPreset, tracksConstraint } from '@timelined/presets';
+import { createTimeline, createView, type ListOption } from '@timelined/core';
+import type { Constraint, ConstraintContext, Proposal } from '@timelined/presets';
+import { defaultConstraints, editingPlugin, editorPreset, tracksConstraint } from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 import { showChange } from './fixtures/preview';
 
@@ -24,7 +18,7 @@ const notBeforeZero: Constraint = {
 const rejectAll: Constraint = { key: 'reject', apply: () => null };
 
 /** Three Tracks, with `a` and `b` on the first and `c` on the second. `a` and `b` are selected. */
-function setup(constraints?: TimelineOptions['constraints']) {
+function setup(constraints?: ListOption<Constraint>) {
   const timeline = createTimeline({
     plugins: editorPreset(),
     defaultTracks: [{ id: 't1' }, { id: 't2' }, { id: 't3' }],
@@ -34,7 +28,7 @@ function setup(constraints?: TimelineOptions['constraints']) {
       { id: 'c', trackId: 't2', start: 100, duration: 100 },
     ],
     defaultSelection: { kind: 'item', ids: ['a', 'b'] },
-    constraints,
+    lists: { constraints },
   });
   const startOf = (id: string) => timeline.getItem(id)?.start;
   return { timeline, startOf };
@@ -130,7 +124,9 @@ describe('the constraints option', () => {
   it('replaces the defaults with a list', () => {
     const { timeline } = setup([notBeforeZero]);
 
-    expect(timeline.state.config.get().constraints.map(constraint => constraint.key)).toEqual(['not-before-zero']);
+    expect(timeline.state.config.get().lists.constraints?.map(constraint => constraint.key)).toEqual([
+      'not-before-zero',
+    ]);
   });
 
   it('keeps the group together without the Track rule: the Items change Track as far as each of them can', () => {
@@ -163,7 +159,7 @@ describe('the constraints option', () => {
   it('can change at runtime', () => {
     const { timeline, startOf } = setup();
 
-    timeline.setOptions({ constraints: defaults => [...defaults, notBeforeZero] });
+    timeline.setOptions({ lists: { constraints: defaults => [...defaults, notBeforeZero] } });
     timeline.commands.move({ delta: -300 });
 
     expect(startOf('a')).toBe(0);
@@ -234,11 +230,50 @@ describe('a move without the tracks Constraint', () => {
       defaultTracks: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
       defaultItems: [{ id: 'x', trackId: 'a', start: 0, duration: 10 }],
       defaultSelection: { kind: 'item', ids: ['x'] },
-      constraints: defaults => defaults.filter(constraint => constraint.key !== 'tracks'),
+      lists: { constraints: defaults => defaults.filter(constraint => constraint.key !== 'tracks') },
     });
 
     timeline.commands.move({ trackDelta: 5 });
 
     expect(timeline.getItem('x')?.trackId).toBe('c');
+  });
+});
+
+describe('the constraints option of the editing Plugin', () => {
+  /** `a` at 100, selected. */
+  function withEditing(editing: ReturnType<typeof editingPlugin>) {
+    return createTimeline({
+      plugins: editorPreset({ editing }),
+      defaultItems: [{ id: 'a', start: 100, duration: 100 }],
+      defaultSelection: { kind: 'item', ids: ['a'] },
+    });
+  }
+
+  it('replaces the default Constraints', () => {
+    const timeline = withEditing(editingPlugin({ constraints: [notBeforeZero] }));
+
+    expect(timeline.state.config.get().lists.constraints?.map(constraint => constraint.key)).toEqual([
+      'not-before-zero',
+    ]);
+  });
+
+  it('gets the default Constraints with a function, and returns the list to use', () => {
+    const timeline = withEditing(editingPlugin({ constraints: defaults => [...defaults, rejectAll] }));
+
+    timeline.commands.move({ delta: 50 });
+
+    expect([timeline.state.config.get().lists.constraints?.length, timeline.getItem('a')?.start]).toEqual([
+      defaultConstraints.length + 1,
+      100,
+    ]);
+  });
+
+  it('is joined by the Constraints that another Plugin gives', () => {
+    const timeline = withEditing(editingPlugin());
+    timeline.use({ name: 'frozen', lists: { constraints: [rejectAll] } });
+
+    timeline.commands.move({ delta: 50 });
+
+    expect(timeline.getItem('a')?.start).toBe(100);
   });
 });

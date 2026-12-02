@@ -4,17 +4,17 @@ import {
   batch,
   type CommandDef,
   endOf,
-  type GestureChange,
-  type GrabPart,
   type Plugin,
   type PreviewRequest,
   type TimelineInstance,
   type View,
 } from '@timelined/core';
+import type { GestureChange } from './change';
 import { changed } from './change';
 import { changeForItem, constrain, itemsTaking, startChange, writeChange } from './edit-rules';
 import type { EditingCommands } from './editing';
 import { grabMode } from './grab-mode';
+import type { GrabPart } from './messages';
 import { defaultMessages, type Messages } from './messages';
 import { announceStep, formatTime, isSelectable, keyStepFrom } from './shared';
 

@@ -1,13 +1,32 @@
 import type { Binding } from './bindings';
 import type { AnyCommands, CommandDef, CommandDefs, NoCommands } from './commands';
-import type { Constraint } from './constraints';
 import { TimelinedError } from './errors';
 import type { ItemTypeDef, PartialItemOptions } from './item-options';
 import type { PointerHandler } from './pointer';
 import type { AnyItem } from './records';
-import type { SnapSource } from './snapping';
 import type { BeforeCommitContext, BeforeCommitHook, TimelineInstance } from './timeline';
 import type { TransactionWriter } from './transaction';
+
+/**
+ * Lists that Plugins and the options of a Timeline add to, by name, such as the Constraints. The core has none: a
+ * package adds its lists by declaration merging, as `@timelined/presets` adds `constraints` and `snapSources`. Each
+ * entry has a `key`, and the core merges each list by it. `_TItem` is the type of the Items, for the entries.
+ *
+ * ```ts
+ * declare module '@timelined/core' {
+ *   interface PluginLists<_TItem extends AnyItem = AnyItem> {
+ *     markers: { key: string; time: number };
+ *   }
+ * }
+ * ```
+ */
+// biome-ignore lint/suspicious/noEmptyInterface: packages add their lists to it by declaration merging.
+export interface PluginLists<_TItem extends AnyItem = AnyItem> {}
+
+/** Entries for the lists of `PluginLists`, by name. */
+export type Lists<TItem extends AnyItem = AnyItem> = {
+  [Name in keyof PluginLists<TItem>]?: readonly PluginLists<TItem>[Name][];
+};
 
 /**
  * The Commands that a Plugin may run: its own, and those it uses of other Plugins, which may be missing. A pointer
@@ -39,10 +58,8 @@ export interface Plugin<
   bindings?: readonly Binding<TCommands & TUses>[];
   /** Takes presses of a pointer. Those of a later Plugin get a press first. */
   pointerHandlers?: readonly PointerHandler<TItem, PluginCommands<TCommands, TUses>>[];
-  /** Merged with the others by `key`: a Constraint with the key of an earlier one replaces it in place. */
-  constraints?: readonly Constraint<TItem>[];
-  /** Merged with the others by `key`, as Constraints are. */
-  snapSources?: readonly SnapSource<TItem>[];
+  /** Entries for lists, merged with those of the other Plugins by `key`: an entry with the key of an earlier one replaces it in place. */
+  lists?: Lists<TItem>;
   /** Merged by type name. The `itemTypes` option of the Timeline wins over them. */
   itemTypes?: Readonly<Record<string, ItemTypeDef<TItem>>>;
   /** Defaults for every Item, below the `itemOptions` option of the Timeline. */
@@ -185,10 +202,8 @@ export interface TimelineConfig<TItem extends AnyItem = AnyItem> {
   bindings: readonly Binding[];
   /** In list order: the View asks them from the last. */
   pointerHandlers: readonly PointerHandler<TItem, AnyCommands>[];
-  /** The Constraints of the Plugins merged by key, or of the `constraints` option. */
-  constraints: readonly Constraint<TItem>[];
-  /** The snap sources of the Plugins merged by key, or of the `snapSources` option. */
-  snapSources: readonly SnapSource<TItem>[];
+  /** Each list of the Plugins merged by key, or of the `lists` option. A list that nothing gives is not there. */
+  lists: Readonly<Lists<TItem>>;
   /** The Item types of the Plugins and of the `itemTypes` option, merged by name. */
   itemTypes: Readonly<Record<string, ItemTypeDef<TItem>>>;
   /** The defaults for every Item: those of the Plugins, with the `itemOptions` option on top. */
@@ -204,7 +219,8 @@ export interface TimelineConfig<TItem extends AnyItem = AnyItem> {
  */
 export type ListOption<T> = readonly T[] | ((defaults: readonly T[]) => readonly T[]) | undefined;
 
-const fromOption = <T>(given: ListOption<T>, defaults: readonly T[]): readonly T[] =>
+/** The list that a `ListOption` gives: the list, or what its function makes of the defaults, or the defaults without it. */
+export const applyListOption = <T>(given: ListOption<T>, defaults: readonly T[]): readonly T[] =>
   typeof given === 'function' ? given(defaults) : (given ?? defaults);
 
 /** The Plugins to use, in order: the same object once. Two Plugins with the same name are a mistake. */
@@ -223,10 +239,13 @@ export function pluginList<TItem extends AnyItem>(plugins: readonly AnyPlugin<TI
   return list;
 }
 
-/** A list in which an entry with the key of an earlier one replaces it in place. */
-function byKey<T extends { key: string }>(lists: readonly (readonly T[] | undefined)[]): T[] {
+/** A list in which an entry with the key of an earlier one replaces it in place. Throws for an entry without a key. */
+function byKey<T extends { key: string }>(name: string, lists: readonly (readonly T[] | undefined)[]): T[] {
   const merged: T[] = [];
   for (const entry of lists.flatMap(list => list ?? [])) {
+    if (typeof entry.key !== 'string') {
+      throw new TimelinedError('invalid-argument', `An entry of the list "${name}" has no key.`);
+    }
     const index = merged.findIndex(other => other.key === entry.key);
     if (index === -1) {
       merged.push(entry);
@@ -266,21 +285,62 @@ function hookOf<TItem extends AnyItem>(plugin: AnyPlugin<TItem>): BeforeCommitHo
 }
 
 /** The options of a Timeline that its config is made from. */
-export const configKeys = ['plugins', 'bindings', 'constraints', 'snapSources', 'itemTypes', 'itemOptions'] as const;
+export const configKeys = ['plugins', 'bindings', 'lists', 'itemTypes', 'itemOptions'] as const;
+
+/**
+ * Whether two values of an option of the config are the same. `lists` is compared one level deep, so a new object
+ * with the same lists, as a render passes it, keeps the config.
+ */
+export function sameConfigOption(key: (typeof configKeys)[number], a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (key !== 'lists' || typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
+    return false;
+  }
+  const [aLists, bLists] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  const names = Object.keys(aLists);
+  return names.length === Object.keys(bLists).length && names.every(name => aLists[name] === bLists[name]);
+}
+
+/** The `lists` option of a Timeline: for each list, a list that replaces what the Plugins give, or a function that gets it. */
+export type ListOptions<TItem extends AnyItem = AnyItem> = {
+  [Name in keyof PluginLists<TItem>]?: ListOption<PluginLists<TItem>[Name]>;
+};
+
+/** Each list that a Plugin or the options give, merged by key, with the options on top. */
+function mergeLists<TItem extends AnyItem>(
+  plugins: readonly AnyPlugin<TItem>[],
+  options: ListOptions<TItem> | undefined,
+): Lists<TItem> {
+  // The casts: the core knows no list by name, and handles every one as a list of entries with a key.
+  const given = (lists: object | undefined): Record<string, unknown> => (lists ?? {}) as Record<string, unknown>;
+  const names = new Set([
+    ...plugins.flatMap(plugin => Object.keys(given(plugin.lists))),
+    ...Object.keys(given(options)),
+  ]);
+  const merged: Record<string, readonly { key: string }[]> = {};
+  for (const name of names) {
+    const fromPlugins = byKey(
+      name,
+      plugins.map(plugin => given(plugin.lists)[name] as readonly { key: string }[] | undefined),
+    );
+    merged[name] = applyListOption(given(options)[name] as ListOption<{ key: string }>, fromPlugins);
+  }
+  return merged as Lists<TItem>;
+}
 
 /** What the options of a Timeline add to the Plugins. */
 export interface ConfigOptions<TItem extends AnyItem> {
   bindings?: ListOption<Binding>;
-  constraints?: ListOption<Constraint<TItem>>;
-  snapSources?: ListOption<SnapSource<TItem>>;
+  lists?: ListOptions<TItem> | undefined;
   itemTypes?: Readonly<Record<string, ItemTypeDef<TItem>>> | undefined;
   itemOptions?: PartialItemOptions | undefined;
 }
 
 /**
  * The configuration of a Timeline: the parts of the Plugins in list order, and on top the options of the Timeline.
- * For Bindings, Constraints and snap sources a list in the options replaces what the Plugins give, and a function gets
- * it.
+ * For Bindings and each list a list in the options replaces what the Plugins give, and a function gets it.
  */
 export function resolveConfig<TItem extends AnyItem>(
   plugins: readonly AnyPlugin<TItem>[],
@@ -296,13 +356,12 @@ export function resolveConfig<TItem extends AnyItem>(
   return {
     plugins,
     commands: Object.assign({}, ...plugins.map(plugin => plugin.commands)),
-    bindings: fromOption(
+    bindings: applyListOption(
       options.bindings,
       plugins.flatMap(plugin => plugin.bindings ?? []),
     ),
     pointerHandlers: plugins.flatMap(plugin => plugin.pointerHandlers ?? []),
-    constraints: fromOption(options.constraints, byKey(plugins.map(plugin => plugin.constraints))),
-    snapSources: fromOption(options.snapSources, byKey(plugins.map(plugin => plugin.snapSources))),
+    lists: mergeLists(plugins, options.lists),
     itemTypes,
     itemOptions: [...plugins.map(plugin => plugin.itemOptions), options.itemOptions].reduce<PartialItemOptions>(
       (merged, level) => definedOver(merged, level),

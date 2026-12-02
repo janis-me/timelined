@@ -1,12 +1,12 @@
-import { createTimeline, createView, type TimelineOptions, type Transaction } from '@timelined/core';
-import { durationConstraint, editorPreset } from '@timelined/presets';
+import { createTimeline, createView, type ListOption, type Transaction } from '@timelined/core';
+import { type Constraint, durationConstraint, editorPreset } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 import { showChange } from './fixtures/preview';
 
 const invalid = expect.objectContaining({ code: 'invalid-argument' });
 
 /** `a` and `b` are 100 long, `c` 300, and `point` is a Point. `a` and `b` are selected. */
-function setup(constraints?: TimelineOptions['constraints']) {
+function setup(constraints?: ListOption<Constraint>) {
   const timeline = createTimeline({
     plugins: editorPreset(),
     defaultTracks: [{ id: 't1' }],
@@ -17,7 +17,7 @@ function setup(constraints?: TimelineOptions['constraints']) {
       { id: 'point', trackId: 't1', start: 2000 },
     ],
     defaultSelection: { kind: 'item', ids: ['a', 'b'] },
-    constraints,
+    lists: { constraints },
   });
   const transactions: Transaction[] = [];
   timeline.on('transaction', transaction => transactions.push(transaction));
@@ -395,7 +395,9 @@ describe('a drag on an edge of an Item', () => {
   it('does not start when the Constraints reject it, and leaves a Preview that it did not make alone', () => {
     const { timeline, view } = setupView();
     timeline.setOptions({
-      constraints: defaults => [...defaults, { key: 'no-resize', apply: p => (p.kind === 'resize' ? null : p) }],
+      lists: {
+        constraints: defaults => [...defaults, { key: 'no-resize', apply: p => (p.kind === 'resize' ? null : p) }],
+      },
     });
     showChange(timeline, { kind: 'move', delta: 30, trackDelta: 0 });
     const before = timeline.state.preview.get();

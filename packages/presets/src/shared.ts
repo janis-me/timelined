@@ -1,6 +1,6 @@
-import type { AnyItem, GrabPart, TimelineInstance, View } from '@timelined/core';
+import type { AnyItem, TimelineInstance, View } from '@timelined/core';
 import { itemOptionsOf } from './item-options';
-import type { Messages } from './messages';
+import type { GrabPart, Messages } from './messages';
 
 /** The arrow keys and the direction of the Focus each one moves it in. */
 export const arrows = { ArrowLeft: 'previous', ArrowRight: 'next', ArrowUp: 'up', ArrowDown: 'down' } as const;

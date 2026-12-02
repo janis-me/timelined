@@ -1,17 +1,19 @@
 import {
   type AnyItem,
+  applyListOption,
   type Binding,
   batch,
   type CommandDef,
-  type GestureChange,
+  type ListOption,
   type Plugin,
   type PluginCommands,
   type PointerHandler,
   type TimelineInstance,
   type Transaction,
 } from '@timelined/core';
+import type { GestureChange } from './change';
 import { checkFinite, checkInteger } from './check';
-import { defaultConstraints } from './constraints';
+import { type Constraint, defaultConstraints } from './constraints';
 import { constrain, itemsTaking, selectedItems, startChange, writeChange } from './edit-rules';
 import type { FocusCommands } from './focus';
 import { itemOptionsOf } from './item-options';
@@ -194,7 +196,7 @@ const dragHandler: PointerHandler<AnyItem, PluginCommands<EditingCommands, Editi
         const result =
           reach === null
             ? { change, snap: null }
-            : snapped(timeline.state.config.get().snapSources, change, reach, { timeline, view, items });
+            : snapped(timeline.state.config.get().lists.snapSources ?? [], change, reach, { timeline, view, items });
         const next = constrain(timeline, { ...result.change, items });
         // A rejected change keeps the last one that was allowed.
         if (next) {
@@ -224,12 +226,15 @@ const dragHandler: PointerHandler<AnyItem, PluginCommands<EditingCommands, Editi
 
 /**
  * Moving, resizing, splitting and removing the selected Items, by drag and with the keys for it, as far as the
- * Constraints allow: `defaultConstraints`, which the Constraints of the Timeline can replace.
- * `messages` replaces the texts that a nudge says, in place of the ones of `defaultMessages`.
+ * Constraints allow. `constraints` replaces `defaultConstraints`, or a function gets them and returns the list to use.
+ * The Constraints of other Plugins join them by key. `messages` replaces the texts that a nudge says, in place of the
+ * ones of `defaultMessages`.
  */
 export function editingPlugin({
+  constraints,
   messages: own = {},
 }: {
+  constraints?: ListOption<Constraint>;
   messages?: Partial<Pick<Messages, 'step' | 'limit'>> | undefined;
 } = {}): Plugin<AnyItem, EditingCommands, EditingUses> {
   const messages = { ...defaultMessages, ...own };
@@ -324,6 +329,6 @@ export function editingPlugin({
     },
     bindings: editingBindings,
     pointerHandlers: [dragHandler],
-    constraints: defaultConstraints,
+    lists: { constraints: applyListOption(constraints, defaultConstraints) },
   };
 }

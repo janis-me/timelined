@@ -64,24 +64,6 @@ export interface Selection {
   ids: readonly string[];
 }
 
-/**
- * A move or a resize of the selected Items, as the Commands of the same names do. A move takes the selected Items by
- * `delta` in time and by `trackDelta` Tracks. A resize moves one edge of each selected Item that has a duration by
- * `delta`.
- */
-export type GestureChange =
-  | { kind: 'move'; delta: number; trackDelta: number }
-  | { kind: 'resize'; edge: 'start' | 'end'; delta: number };
-
-/** What the split Command does: it cuts each selected Item that `at` is inside into two at that time. */
-export interface SplitChange {
-  kind: 'split';
-  at: number;
-}
-
-/** What keys grab of the selected Items: their start edge, their end edge, or the whole Items. */
-export type GrabPart = 'start' | 'end' | 'item';
-
 /** The one thing that keys act on. It is separate from the Selection, which follows it by default. */
 export interface Focus {
   kind: 'item';

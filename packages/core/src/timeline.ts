@@ -3,7 +3,6 @@ import type { Binding, KeyMode } from './bindings';
 import { checkAtMost, checkFinite, checkItem } from './check';
 import { type Clock, createClock, followClock } from './clock';
 import type { AnyCommands, CommandCall, CommandDef, CommandFunctions, NoCommands } from './commands';
-import type { Constraint } from './constraints';
 import { createReported } from './controlled';
 import { createEmitter } from './emitter';
 import { TimelinedError } from './errors';
@@ -17,14 +16,15 @@ import {
   type CommandsOf,
   configKeys,
   type ListOption,
+  type ListOptions,
   pluginList,
   resolveConfig,
+  sameConfigOption,
   type TimelineConfig,
 } from './plugins';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
 import { type AnyItem, type AnyTrack, type Focus, type Selection, touches, type VisibleTrack } from './records';
-import type { SnapSource } from './snapping';
 import { milliseconds, type TimeModel } from './time-model';
 import { toVisibleTracks, withOrder } from './tracks';
 import {
@@ -81,16 +81,10 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem, TCommands exte
    */
   bindings?: ListOption<Binding<TCommands>>;
   /**
-   * The rules for every move of a group of Items. A list replaces the Constraints of the Plugins. A function gets them
-   * and returns the list to use, which is the way to add to them or to replace one by its key. They run in order.
+   * The lists of the Plugins, such as the Constraints, by name. A list replaces what the Plugins give. A function gets
+   * it and returns the list to use, which is the way to add to it or to replace an entry by its key.
    */
-  constraints?: ListOption<Constraint<TItem>>;
-  /**
-   * What a drag snaps to. A list replaces the snap sources of the Plugins. A function gets them and returns the list to
-   * use, which is the way to add to them or to remove one by its key. Whether a View snaps, and from how far, are options
-   * of the View.
-   */
-  snapSources?: ListOption<SnapSource<TItem>>;
+  lists?: ListOptions<TItem> | undefined;
   /** What may happen to every Item, unless its Track, its type or the Item itself says otherwise. */
   itemOptions?: PartialItemOptions | undefined;
   /** What the Items of each type share, by the name in `item.type`. An Item without a type has the type "default". */
@@ -390,7 +384,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       lastConfig !== null &&
       plugins.length === lastConfig.config.plugins.length &&
       plugins.every((plugin, index) => plugin === lastConfig?.config.plugins[index]) &&
-      configKeys.every(key => key === 'plugins' || current[key] === lastConfig?.options[key]);
+      configKeys.every(key => key === 'plugins' || sameConfigOption(key, current[key], lastConfig?.options[key]));
     if (!(same && lastConfig)) {
       lastConfig = { config: resolveConfig(plugins, current), options: current };
     }
@@ -897,7 +891,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
         next.tracks?.forEach(checkTrackOrder);
       }
       const previous = options;
-      const changesConfig = configKeys.some(key => key in next && next[key] !== options[key]);
+      const changesConfig = configKeys.some(key => key in next && !sameConfigOption(key, next[key], options[key]));
       const merged = { ...options, ...next };
       const nextInputs = { ...configInputs.get(), options: merged };
       // Before anything changes, so a mistake in the list of Plugins changes nothing.

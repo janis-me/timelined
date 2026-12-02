@@ -1,16 +1,11 @@
-import type {
-  AnyItem,
-  GestureChange,
-  GrabPart,
-  ProposalOf,
-  SplitChange,
-  TimelineInstance,
-  TransactionWriter,
-} from '@timelined/core';
+import type { AnyItem, TimelineInstance, TransactionWriter } from '@timelined/core';
+import type { GestureChange, SplitChange } from './change';
 import { changed, takesChange } from './change';
 import { checkFinite, checkInteger } from './check';
+import type { ProposalOf } from './constraints';
 import { constrained, groupTrackDelta } from './constraints';
 import { itemOptionsOf } from './item-options';
+import type { GrabPart } from './messages';
 
 /** The Items of the Selection, in its order. An id that is not an Item, or not yet, is left out. */
 export function selectedItems(timeline: TimelineInstance): AnyItem[] {
@@ -45,7 +40,7 @@ export function constrain<TChange extends GestureChange | SplitChange>(
   if (proposal.kind === 'move') {
     checkInteger('The Track delta of a change', proposal.trackDelta);
   }
-  const next = constrained(timeline.state.config.get().constraints, proposal, { timeline });
+  const next = constrained(timeline.state.config.get().lists.constraints ?? [], proposal, { timeline });
   if (next?.kind !== 'move' || next.trackDelta === 0) {
     return next;
   }

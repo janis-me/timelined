@@ -2,7 +2,6 @@ import {
   type AnyItem,
   type AnyTrack,
   type CommandsOf,
-  type Constraint,
   type Plugin,
   Timeline,
   type TimelineInstance,
@@ -12,7 +11,7 @@ import {
   useSelection,
   useTimeline,
 } from '@timelined/react';
-import { editorPreset, type ItemPatch } from '@timelined/react/presets';
+import { type Constraint, editingPlugin, editorPreset, type ItemPatch } from '@timelined/react/presets';
 import type { ReactNode } from 'react';
 import { TryThis } from '../TryThis';
 
@@ -164,7 +163,7 @@ const keepSoundInPlace: Plugin<Region> = {
   },
 };
 
-const plugins = [...editorPreset(), keepSoundInPlace];
+const plugins = [...editorPreset({ editing: editingPlugin({ constraints }) }), keepSoundInPlace];
 
 /** The Timeline of the page, with the Commands of its Plugins, for the components below its Provider. */
 type AudioTimeline = TimelineInstance<AnyItem, CommandsOf<typeof plugins>>;
@@ -191,7 +190,6 @@ export function Audio(): ReactNode {
   const timeline = useCreateTimeline({
     defaultItems: regions,
     defaultTracks: tracks,
-    constraints,
     itemTypes,
     plugins,
   });

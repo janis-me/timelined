@@ -1,4 +1,5 @@
-import { type Constraint, createTimeline } from '@timelined/core';
+import { createTimeline } from '@timelined/core';
+import type { Constraint } from '@timelined/presets';
 import { boundsConstraint, editorPreset } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 import type { PresetOptions } from './fixtures/options';
@@ -14,10 +15,12 @@ function setup({ plugins = editorPreset(), ...options }: PresetOptions = {}) {
 }
 
 const withBounds = (bounds: Parameters<typeof boundsConstraint>[0]) => ({
-  constraints: (defaults: readonly Constraint[]) => [
-    ...defaults.filter(constraint => constraint.key !== 'bounds'),
-    boundsConstraint(bounds),
-  ],
+  lists: {
+    constraints: (defaults: readonly Constraint[]) => [
+      ...defaults.filter(constraint => constraint.key !== 'bounds'),
+      boundsConstraint(bounds),
+    ],
+  },
 });
 
 describe('the bounds of time', () => {

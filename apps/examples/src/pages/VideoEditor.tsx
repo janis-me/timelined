@@ -3,7 +3,6 @@ import {
   type AnyTrack,
   type Binding,
   type CommandsOf,
-  type Constraint,
   frames,
   type KeyMode,
   type Plugin,
@@ -17,8 +16,10 @@ import {
   useValue,
 } from '@timelined/react';
 import {
+  type Constraint,
   durationConstraint,
   type EditingCommands,
+  editingPlugin,
   editorPreset,
   historyPlugin,
   overwritePlugin,
@@ -157,7 +158,7 @@ const tools: Plugin<AnyItem, ToolCommands, Pick<SelectionCommands, 'select'> & P
   ],
 };
 
-const plugins = [...editorPreset(), undo, tools];
+const plugins = [...editorPreset({ editing: editingPlugin({ constraints }) }), undo, tools];
 
 /** The Timeline of the page, with the Commands of its Plugins, for the components below its Provider. */
 type EditorTimeline = TimelineInstance<AnyItem, CommandsOf<typeof plugins>>;
@@ -230,7 +231,6 @@ export function VideoEditor(): ReactNode {
     timeModel: frames({ fps: FPS }),
     defaultItems: items,
     defaultTracks: tracks,
-    constraints,
     itemTypes,
     plugins,
   });

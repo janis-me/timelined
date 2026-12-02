@@ -49,9 +49,11 @@ describe('a Plugin', () => {
 
   it('replaces a Constraint of an earlier Plugin that has the same key', () => {
     const own = { key: 'duration', apply: () => null };
-    const timeline = createTimeline({ plugins: [...editorPreset(), { name: 'rules', constraints: [own] }] });
+    const timeline = createTimeline({ plugins: [...editorPreset(), { name: 'rules', lists: { constraints: [own] } }] });
 
-    expect(timeline.state.config.get().constraints.filter(constraint => constraint.key === 'duration')).toEqual([own]);
+    expect(timeline.state.config.get().lists.constraints?.filter(constraint => constraint.key === 'duration')).toEqual([
+      own,
+    ]);
   });
 
   it('gives defaults for Item options, below the itemOptions of the Timeline', () => {
@@ -345,7 +347,7 @@ describe('the Plugins of editorPreset', () => {
   it('leave out the Constraints of editing with it', () => {
     const timeline = createTimeline({ plugins: editorPreset({ editing: false }) });
 
-    expect(timeline.state.config.get().constraints).toEqual([]);
+    expect(timeline.state.config.get().lists.constraints).toBeUndefined();
   });
 });
 

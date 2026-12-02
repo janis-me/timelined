@@ -79,7 +79,9 @@ describe('the grab Command', () => {
 
   it('leaves a Preview that it did not make alone when a Constraint rejects the grab', () => {
     const { timeline, grabbing } = setup({
-      constraints: defaults => [...defaults, { key: 'no-resize', apply: p => (p.kind === 'resize' ? null : p) }],
+      lists: {
+        constraints: defaults => [...defaults, { key: 'no-resize', apply: p => (p.kind === 'resize' ? null : p) }],
+      },
     });
     showChange(timeline, { kind: 'move', delta: 30, trackDelta: 0 });
     const before = timeline.state.preview.get();
@@ -92,7 +94,9 @@ describe('the grab Command', () => {
   it('keeps the Selection when a Constraint rejects the grab', () => {
     const { timeline } = setup({
       defaultSelection: { kind: 'item', ids: ['b'] },
-      constraints: defaults => [...defaults, { key: 'no-resize', apply: p => (p.kind === 'resize' ? null : p) }],
+      lists: {
+        constraints: defaults => [...defaults, { key: 'no-resize', apply: p => (p.kind === 'resize' ? null : p) }],
+      },
     });
 
     timeline.commands.grab({ part: 'end' });

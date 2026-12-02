@@ -1,5 +1,5 @@
-import { type Constraint, Timeline } from '@timelined/react';
-import { durationConstraint, editingPlugin, selectionPlugin } from '@timelined/react/presets';
+import { Timeline } from '@timelined/react';
+import { type Constraint, durationConstraint, editingPlugin, selectionPlugin } from '@timelined/react/presets';
 import { useMemo, useState } from 'react';
 import { Controls, Slider } from './controls';
 import { items, tracks } from './data';
@@ -11,7 +11,8 @@ const plugins = [selectionPlugin(), editingPlugin()];
 export function EditingDemo() {
   const [min, setMin] = useState(100);
   // #region plugins
-  // The Constraints of the Plugins, with the one that keeps the shortest an Item can be replaced.
+  // The Constraints of the editing Plugin, with the one that keeps the shortest an Item can be replaced. The lists
+  // option of the Timeline, as the slider changes it at runtime.
   const constraints = useMemo(
     () => (current: readonly Constraint[]) =>
       current.map(constraint => (constraint.key === 'duration' ? durationConstraint({ min }) : constraint)),
@@ -20,7 +21,7 @@ export function EditingDemo() {
   // #endregion plugins
   return (
     <div className="demo not-prose">
-      <Timeline.Provider defaultItems={items} defaultTracks={tracks} plugins={plugins} constraints={constraints}>
+      <Timeline.Provider defaultItems={items} defaultTracks={tracks} plugins={plugins} lists={{ constraints }}>
         <DemoTimeline />
       </Timeline.Provider>
       <Controls>
