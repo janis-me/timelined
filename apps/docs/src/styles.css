@@ -1,0 +1,144 @@
+/* The structure of the Timeline goes above the reset of Tailwind and below its utilities, so a utility can change it. */
+@layer theme, base, timelined, components, utilities;
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+@import "fumadocs-twoslash/twoslash.css";
+@import "@timelined/react/base.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
+/*
+ * The theme: the neutral preset of fumadocs, with blue as the accent (the color of a selected Item). Everything else,
+ * the demos too, uses the `--color-fd-*` tokens, so a change here changes the whole site.
+ */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --color-fd-primary: var(--color-blue-600);
+  --color-fd-primary-foreground: var(--color-white);
+  --color-fd-ring: var(--color-blue-500);
+}
+
+.dark {
+  --color-fd-primary: var(--color-blue-400);
+  --color-fd-primary-foreground: var(--color-blue-950);
+  --color-fd-ring: var(--color-blue-400);
+}
+
+/* The demos, on the colors of the docs theme (`--color-fd-*`), so they follow light and dark mode. */
+@layer components {
+  .demo {
+    @apply flex flex-col gap-3;
+  }
+
+  /* The Items are written in the browser, after the Timeline is mounted. Until then the lanes pulse. */
+  .timeline:not(:has([data-timelined="item"])) [data-timelined="track-lane"] {
+    @apply animate-pulse bg-fd-muted;
+  }
+
+  .demo-toolbar {
+    @apply flex flex-wrap items-center gap-2 text-sm;
+  }
+
+  .demo-toolbar button {
+    @apply rounded-md border border-fd-border bg-fd-card px-2.5 py-1 hover:bg-fd-accent disabled:opacity-40;
+  }
+
+  /* The options below a demo. */
+  .demo-controls {
+    @apply flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-fd-border bg-fd-card px-4 py-3 text-sm;
+  }
+
+  .demo-control {
+    @apply flex items-center gap-2 font-mono text-xs text-fd-muted-foreground;
+  }
+
+  .demo-control input[type="range"] {
+    @apply w-28 accent-fd-primary;
+  }
+
+  .demo-control select {
+    @apply rounded-md border border-fd-border bg-fd-background px-2 py-1 font-sans text-fd-foreground;
+  }
+
+  /* A switch: the track, and the thumb as a shadow that slides over. */
+  .demo-switch {
+    @apply relative h-5 w-9 shrink-0 rounded-full bg-fd-muted outline-offset-2 transition-colors focus-visible:outline-2 focus-visible:outline-fd-ring;
+    box-shadow: inset 0 0 0 1px var(--color-fd-border);
+  }
+
+  .demo-switch::after {
+    @apply absolute top-0.5 left-0.5 size-4 rounded-full bg-fd-background shadow transition-transform content-[''];
+  }
+
+  .demo-switch[aria-checked="true"] {
+    @apply bg-fd-primary;
+    box-shadow: none;
+  }
+
+  .demo-switch[aria-checked="true"]::after {
+    @apply translate-x-4;
+  }
+
+  .timeline {
+    --tl-header-width: 96px;
+    @apply overflow-hidden rounded-lg border border-fd-border bg-fd-card text-sm;
+  }
+
+  .timeline [data-timelined="ruler"] {
+    @apply h-7 border-b border-fd-border text-[11px] text-fd-muted-foreground select-none;
+  }
+
+  .timeline [data-timelined="tick"] {
+    @apply top-auto h-1.5 border-l border-fd-border pl-1 leading-none whitespace-nowrap;
+  }
+
+  .timeline [data-timelined="tick"][data-level="major"] {
+    @apply h-full leading-5;
+  }
+
+  .timeline [data-timelined="track"] {
+    @apply h-12 border-b border-fd-border last:border-b-0;
+  }
+
+  .timeline [data-timelined="track-header"] {
+    @apply flex items-center border-r border-fd-border px-2 text-fd-muted-foreground;
+  }
+
+  /* No padding and no border on an Item: they would keep it from getting narrower than they are. */
+  .timeline [data-timelined="item"] {
+    @apply flex items-center overflow-hidden rounded-md bg-fd-secondary text-fd-secondary-foreground whitespace-nowrap select-none;
+    inset-block: 3px;
+    text-indent: 0.5rem;
+    box-shadow: inset 0 0 0 1px var(--color-fd-border);
+  }
+
+  .timeline [data-timelined="item"][data-selected] {
+    @apply bg-fd-primary text-fd-primary-foreground;
+    box-shadow: none;
+  }
+
+  .timeline [data-timelined="item"][data-dragging] {
+    @apply opacity-80;
+  }
+
+  /* The Focus stays on its Item when the user goes elsewhere, so Tab comes back to it. It shows only while it is in use. */
+  .timeline:focus-within [data-timelined="item"][data-focused],
+  .timeline [data-timelined="item"]:focus-visible {
+    @apply outline-2 -outline-offset-2 outline-fd-ring;
+  }
+
+  .timeline [data-timelined="resize-handle"]:hover {
+    @apply bg-black/15 dark:bg-white/25;
+  }
+
+  .timeline [data-timelined="playhead"] {
+    @apply w-0.5 bg-red-500;
+    translate: -50%;
+  }
+
+  .timeline [data-timelined="snap-guide"] {
+    @apply w-px bg-fd-primary;
+  }
+}

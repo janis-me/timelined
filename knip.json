@@ -7,7 +7,7 @@
     "packages/dom": {
       "project": ["src/**/*.ts", "tests/**/*.ts"]
     },
-    "packages/history": {
+    "packages/presets": {
       "project": ["src/**/*.ts", "tests/**/*.ts"]
     },
     "packages/react": {

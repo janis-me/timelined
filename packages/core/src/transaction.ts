@@ -20,14 +20,14 @@ export function isEmptyDiff(diff: RecordsDiff<unknown>): boolean {
 }
 
 /**
- * Where a Transaction came from: input through a View, code, the undo and redo of a history package, or another copy of
+ * Where a Transaction came from: input through a View, code, the undo and redo of the history Plugin, or another copy of
  * the document, such as a collaborator's.
  */
 export type TransactionSource = 'user' | 'api' | 'history' | 'remote';
 
 /**
  * Data of the app or a package about a Transaction. The core does not read it. A package declares the fields it reads
- * on this interface, as the history package declares `history`, so a wrong value is a type error.
+ * on this interface, as `@timelined/presets` declares `history`, so a wrong value is a type error.
  */
 export interface TransactionData {
   [key: string]: unknown;

@@ -1,0 +1,34 @@
+---
+title: Introduction
+description: Unstyled building blocks for interactive timelines, such as video editors, DAWs, animation tools and media players.
+---
+
+timelined gives a timeline its behavior: dragging and resizing Items, snapping, selection, keyboard control, the Playhead and the Clock. You bring the markup and the CSS.
+
+## Features
+
+- **Plugins.** Selection, editing, snapping, playback and undo are Plugins. Leave one out, configure it, or write your own.
+- **Unstyled.** `base.css` only places the parts and sets the cursors. Colors, sizes and fonts are your CSS, through `data-timelined` attributes.
+- **Keyboard first.** Every edit has a key, and a live region tells screen readers what changed.
+- **Your data.** Items and Tracks can be controlled, as React state, or left to the Timeline.
+- **Framework-free core.** The Timeline, the View and the Commands run without a DOM. React is the first adapter.
+
+## Try it
+
+<EditorDemo />
+
+Drag a clip, trim it at an edge, or click one and use the arrow keys. Space plays.
+
+## Packages
+
+| Package              | What it is                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| `@timelined/react`   | The Parts (`Timeline.Root`, ...) and hooks. Re-exports the core and the DOM package.     |
+| `@timelined/core`    | The Timeline, the View, the Commands and the Plugins. No DOM code.                       |
+| `@timelined/dom`     | Turns native input into input events for the View, and writes positions to the elements. |
+| `@timelined/presets` | Plugins and presets beyond the core, such as undo and redo.                              |
+
+<Cards>
+  <Card title="Getting started" href="/getting-started" description="A first Timeline in React." />
+  <Card title="Plugins" href="/plugins" description="What each Plugin does, with its keys and Commands." />
+</Cards>

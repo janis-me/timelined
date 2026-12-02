@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "build": "pnpm --filter='./packages/**' --if-present build",
-    "examples": "pnpm --filter='./examples/**' dev",
+    "examples": "pnpm --filter examples dev",
+    "docs": "pnpm --filter docs dev",
     "lint": "pnpm lint:ts && knip",
     "lint:ts": "biome ci --error-on-warnings .",
     "lint:fix": "biome check --write .",

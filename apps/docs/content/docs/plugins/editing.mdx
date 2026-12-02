@@ -1,0 +1,29 @@
+---
+title: editingPlugin
+description: Moving, resizing, splitting and removing the selected Items.
+---
+
+<Tabs items={['Demo', 'Code']}>
+  <Tab value="Demo">
+    <EditingDemo />
+  </Tab>
+  <Tab value="Code">
+    <include>../../../src/demos/editing.tsx#plugins</include>
+  </Tab>
+</Tabs>
+
+| Input               | Does                                                                     |
+| ------------------- | ------------------------------------------------------------------------ |
+| Drag an Item        | Moves the selected Items, also to another Track.                         |
+| Drag an edge        | Resizes the selected Items at that edge.                                 |
+| Escape              | Cancels the drag.                                                        |
+| Alt + left or right | Moves the selected Items by one step. Shift for a large step.            |
+| Alt + up or down    | Moves the selected Items to the Track above or below.                    |
+| S                   | Splits the selected Items at the Playhead, which `playbackPlugin` moves. |
+| Delete, Backspace   | Removes the selected Items.                                              |
+
+A drag shows a Preview and commits one Transaction when it ends. Every edit goes through the Constraints first: by default a move stops at the first and the last Track, an Item stays at least 1 long, and nothing goes before 0. Pass `constraints` to the Timeline to replace them or add your own.
+
+## Commands
+
+<auto-type-table cwd path="../../packages/core/src/features/editing.ts" name="EditingCommands" />

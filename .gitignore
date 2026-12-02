@@ -32,3 +32,6 @@ yarn.lock
 # Local env
 .env
 .env.local
+
+# Temp files of the TanStack Router generator
+.tanstack

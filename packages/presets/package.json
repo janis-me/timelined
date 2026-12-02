@@ -1,0 +1,37 @@
+{
+  "name": "@timelined/presets",
+  "version": "0.0.0",
+  "description": "Plugins and presets for timelined, such as undo and redo.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@timelined/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@timelined/typescript-config": "workspace:*",
+    "tsdown": "catalog:tooling",
+    "typescript": "catalog:typescript",
+    "vitest": "catalog:testing"
+  }
+}

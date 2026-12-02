@@ -1,9 +1,14 @@
 packages:
   - packages/*
-  - examples/*
+  - apps/*
 
 catalogMode: strict
 strictPeerDependencies: true
+
+allowBuilds:
+  # Pulled in by fumadocs-mdx and TanStack Start (apps only). The binary comes as an optional dependency, the install
+  # script only checks it.
+  esbuild: false
 
 catalogs:
   typescript:
@@ -24,7 +29,7 @@ catalogs:
   # Pinned to an exact version: not 1.0 yet, and imported in one file of the core.
   runtime:
     "@tanstack/store": 0.11.2
-  # The styles of the examples only.
+  # The styles of the apps only.
   styling:
     tailwindcss: ^4.3.5
     "@tailwindcss/vite": ^4.3.5
@@ -33,6 +38,21 @@ catalogs:
     react-dom: ^19.3.1
     "@types/react": ^19.3.0
     "@types/react-dom": ^19.3.0
+  # The framework of the apps (docs, examples), not of the packages.
+  tanstack:
+    "@tanstack/react-router": ^1.170.46
+    "@tanstack/react-start": ^1.170.0
+    "@vitejs/plugin-react": ^6.3.0
+  docs:
+    fumadocs-core: ^16.19.8
+    fumadocs-mdx: ^15.6.4
+    fumadocs-ui: ^16.19.8
+    fumadocs-twoslash: ^4.0.5
+    fumadocs-typescript: ^5.6.3
+    shiki: ^4.6.0
+    "@fontsource-variable/inter": ^5.3.0
+    "@fontsource-variable/jetbrains-mono": ^5.3.0
+    "@types/mdx": ^2.0.14
 
 # Package skills go to `.agents/skills` only (`.claude/skills` links to it), whatever agent runs pnpm.
 skills:

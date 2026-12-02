@@ -1,0 +1,25 @@
+---
+title: playbackPlugin
+description: Playing, pausing and seeking the Clock.
+---
+
+<Tabs items={['Demo', 'Code']}>
+  <Tab value="Demo">
+    <PlaybackDemo />
+  </Tab>
+  <Tab value="Code">
+    <include>../../../src/demos/playback.tsx#plugins</include>
+  </Tab>
+</Tabs>
+
+| Input              | Does                                 |
+| ------------------ | ------------------------------------ |
+| Space              | Plays or pauses.                     |
+| Click on the Ruler | Moves the Playhead there.            |
+| Drag on the Ruler  | Moves the Playhead with the pointer. |
+
+The Plugin drives the Clock of the Timeline. It plays no media: a player follows the Clock, as `Timeline.Time` and the Playhead do.
+
+## Commands
+
+<auto-type-table cwd path="../../packages/core/src/features/playback.ts" name="PlaybackCommands" />

@@ -1,0 +1,39 @@
+{
+  "name": "docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "catalog:docs",
+    "@fontsource-variable/jetbrains-mono": "catalog:docs",
+    "@tanstack/react-router": "catalog:tanstack",
+    "@tanstack/react-start": "catalog:tanstack",
+    "@timelined/presets": "workspace:*",
+    "@timelined/react": "workspace:*",
+    "fumadocs-core": "catalog:docs",
+    "fumadocs-mdx": "catalog:docs",
+    "fumadocs-twoslash": "catalog:docs",
+    "fumadocs-typescript": "catalog:docs",
+    "fumadocs-ui": "catalog:docs",
+    "react": "catalog:react",
+    "react-dom": "catalog:react",
+    "shiki": "catalog:docs"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "catalog:styling",
+    "@timelined/typescript-config": "workspace:*",
+    "@types/mdx": "catalog:docs",
+    "@types/react": "catalog:react",
+    "@types/react-dom": "catalog:react",
+    "@vitejs/plugin-react": "catalog:tanstack",
+    "tailwindcss": "catalog:styling",
+    "typescript": "catalog:typescript",
+    "vite": "catalog:tooling"
+  }
+}

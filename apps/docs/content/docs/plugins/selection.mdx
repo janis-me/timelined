@@ -1,0 +1,45 @@
+---
+title: selectionPlugin
+description: Selecting Items by click and with keys.
+---
+
+<Tabs items={['Demo', 'Code']}>
+  <Tab value="Demo">
+    <SelectionDemo />
+  </Tab>
+  <Tab value="Code">
+    <include>../../../src/demos/selection.tsx#plugins</include>
+  </Tab>
+</Tabs>
+
+| Input             | Does                                                     |
+| ----------------- | -------------------------------------------------------- |
+| Click             | Selects the Item alone. On empty space, selects nothing. |
+| Mod + click       | Adds the Item to the Selection, or takes it out.         |
+| Shift + click     | Selects the range from the anchor to the Item.           |
+| Shift + arrow key | Moves the focus and selects the range to it.             |
+| Enter             | Adds the focused Item, or takes it out.                  |
+| Shift + Enter     | Selects the range to the focused Item.                   |
+| Mod + A           | Selects every Item.                                      |
+
+The anchor is the Item that a plain click, a plain arrow key or Enter last selected. Items whose options make them not `selectable` stay out of the Selection.
+
+## Options
+
+`range` gives the Items of a range from one Item to another. Without it, `defaultSelectionRange`: the Items in the time span of both, on the Tracks from one to the other.
+
+```tsx twoslash
+import { selectionPlugin } from '@timelined/react';
+
+// A range on one Track only.
+const selection = selectionPlugin({
+  range: ({ from, to, timeline }) =>
+    timeline
+      .queryRange(from.trackId, Math.min(from.start, to.start), Math.max(from.start, to.start))
+      .map(item => item.id),
+});
+```
+
+## Commands
+
+<auto-type-table cwd path="../../packages/core/src/features/selection.ts" name="SelectionCommands" />
