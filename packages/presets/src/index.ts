@@ -9,6 +9,7 @@ export {
   type ProposalOf,
   tracksConstraint,
 } from './constraints';
+export type { DragModifier, DragModifierContext } from './drag-modifiers';
 export { constrain, itemsTaking, writeChange } from './edit-rules';
 export { type EditingCommands, editingPlugin } from './editing';
 export { type FocusCommands, focusPlugin } from './focus';

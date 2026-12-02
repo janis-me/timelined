@@ -8,19 +8,20 @@ import {
   type Plugin,
   type PluginCommands,
   type PointerHandler,
+  type Snap,
   type TimelineInstance,
   type Transaction,
 } from '@timelined/core';
 import type { GestureChange } from './change';
 import { checkFinite, checkInteger } from './check';
 import { type Constraint, defaultConstraints } from './constraints';
+import { modified } from './drag-modifiers';
 import { constrain, itemsTaking, selectedItems, startChange, writeChange } from './edit-rules';
 import type { FocusCommands } from './focus';
 import { itemOptionsOf } from './item-options';
 import { defaultMessages, type Messages } from './messages';
 import type { SelectionCommands } from './selection';
 import { announceStep, keyStepFrom } from './shared';
-import { snapped } from './snap-sources';
 import { isInside, splitItem } from './split';
 
 /** The Commands of the editing Plugin. */
@@ -125,11 +126,11 @@ const editingBindings: readonly Binding<EditingCommands>[] = [
 /**
  * A drag on an Item moves the selected Items, and one on an edge resizes them at that edge: a Gesture, shown with
  * `setPreview`, that commits when the drag ends. The Item is selected first, unless it is selected already. An edge of
- * a Point has nothing to resize. The drag snaps as the View says, to the snap sources of the Timeline. It is about the
- * Items it started with, and goes on only while the Preview is the one it set last.
+ * a Point has nothing to resize. Each move goes through the drag modifiers of the Timeline, such as the snap of the
+ * snapping Plugin, and then the Constraints. It is about the Items it started with, and goes on only while the Preview is the one it set last.
  */
 const dragHandler: PointerHandler<AnyItem, PluginCommands<EditingCommands, EditingUses>> = {
-  drag({ target, time, trackIndex }, { timeline, view, snap }) {
+  drag({ target, time, trackIndex }, { timeline, view }) {
     if (target.kind !== 'item' && target.kind !== 'itemEdge') {
       return null;
     }
@@ -149,9 +150,9 @@ const dragHandler: PointerHandler<AnyItem, PluginCommands<EditingCommands, Editi
     let shown: GestureChange | null = null;
     // The write that this drag showed last, so it knows its Preview from one that replaced it.
     let shownWrite: unknown = null;
-    function show(change: GestureChange): void {
+    function show(change: GestureChange, snap?: Snap): void {
       const write = writeChange(timeline, ids(items), change);
-      timeline.setPreview({ ids: ids(items), write, meta: { source: 'user', command } });
+      timeline.setPreview({ ids: ids(items), write, meta: { source: 'user', command }, snap });
       // After setPreview, which throws for a write that throws and keeps the Preview before.
       shownWrite = write;
     }
@@ -192,19 +193,11 @@ const dragHandler: PointerHandler<AnyItem, PluginCommands<EditingCommands, Editi
           }
           change = { kind: 'move', delta, trackDelta };
         }
-        const reach = snap.reach(at.mod);
-        const result =
-          reach === null
-            ? { change, snap: null }
-            : snapped(timeline.state.config.get().lists.snapSources ?? [], change, reach, { timeline, view, items });
+        const result = modified(change, { timeline, view, items, mod: at.mod });
         const next = constrain(timeline, { ...result.change, items });
-        // A rejected change keeps the last one that was allowed.
+        // A rejected change keeps the last one that was allowed. The snap counts only when the Constraints left it.
         if (next) {
-          batch(() => {
-            show(next);
-            // The snap time counts only when the Constraints left it in reach.
-            snap.show(next.delta === result.change.delta ? result.snap : null);
-          });
+          show(next, next.delta === result.change.delta ? result.snap : undefined);
         }
         return true;
       },

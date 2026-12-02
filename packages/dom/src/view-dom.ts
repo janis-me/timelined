@@ -59,8 +59,9 @@ export interface ViewDom {
    */
   resizeHandle(edge: 'start' | 'end', element: HTMLElement): Cleanup;
   /**
-   * The line at the time that a drag snapped to. Like the Playhead it is outside every content element, and it is
-   * marked with `data-hidden` while no drag snaps. `data-source` is the key of the snap source that it snapped to, such
+   * The line at the time that the change of the Preview snapped to (`preview.snap`), as a drag of the snapping Plugin
+   * gives it. Like the Playhead it is outside every content element, and it is marked with `data-hidden` while there is
+   * no snap. `data-source` is the key of the snap source that it snapped to, such
    * as `grid`, so CSS can style or hide the guide for each source.
    */
   snapGuide(element: HTMLElement): Cleanup;

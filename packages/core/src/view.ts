@@ -6,7 +6,6 @@ import type { ViewInput } from './input';
 import type { DragSession, PointerContext, PointerHandler } from './pointer';
 import { atom, computed, type Readable } from './reactive';
 import { type AnyItem, byTime } from './records';
-import type { Snap } from './snapping';
 import type { Tick } from './time-model';
 import type { TimelineInstance } from './timeline';
 
@@ -46,10 +45,6 @@ export interface ViewOptions {
   minZoom?: number | undefined;
   /** In px per time unit. Without it the zoom has no upper limit. */
   maxZoom?: number | undefined;
-  /** Whether a drag snaps to the times of the snap sources of the Timeline. True without it. */
-  snap?: boolean | undefined;
-  /** How close on screen an edge that moves has to come to a time to snap to it, in px. 8 without it. */
-  snapPx?: number | undefined;
   /** The step of a key, in time units. Without it, the fixed step of the TimeModel, or else the next line of the grid. */
   step?: number | undefined;
   /** The large step of a key, as `step`, with the major lines of the grid. */
@@ -103,11 +98,6 @@ export interface View {
     readonly window: Readable<TimeRange | null>;
     /** The ticks of the window, in time order. Empty until the width is measured. */
     readonly ticks: Readable<readonly Tick[]>;
-    /**
-     * Where the drag in progress snapped, and the key of the source that it snapped to, so a guide can look different
-     * for each source. `null` while it does not snap, and while there is no Preview.
-     */
-    readonly snap: Readable<Snap | null>;
   };
   /** The px of a time from the left edge of the Viewport: where it is on screen. A whole px, the same one an Item at that time is drawn at. */
   timeToPx(time: number): number;
@@ -158,9 +148,6 @@ const DEFAULT_MIN_TICK_PX = 8;
 /** `minLabelPx` when the options give none. */
 const DEFAULT_MIN_LABEL_PX = 64;
 
-/** `snapPx` when the options give none. */
-const DEFAULT_SNAP_PX = 8;
-
 /** 100 px of a wheel, one notch of most mice, doubles or halves the zoom. */
 const ZOOM_PER_WHEEL_PX = 0.01;
 
@@ -194,9 +181,6 @@ function checkOptions(options: ViewOptions): void {
   }
   if (options.overscan !== undefined) {
     checkNotNegative('overscan', options.overscan);
-  }
-  if (options.snapPx !== undefined) {
-    checkNotNegative('snapPx', options.snapPx);
   }
   for (const name of ['step', 'largeStep'] as const) {
     const value = options[name];
@@ -355,23 +339,10 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   // The last place of the pointer of the drag. A pan or a zoom moves the time under a pointer that stands still.
   let pointer: { x: number; trackIndex: number | null; mod: boolean } | null = null;
 
-  const lastSnap = atom<Snap | null>(null);
-  // Only while there is a Preview: the cancel Command ends it without an input of the View.
-  const snap = computed(() => (timeline.state.preview.get() ? lastSnap.get() : null));
-
   // One object for every handler, made on first use because it holds the View, which is created below.
   let pointerContext: PointerContext | null = null;
   function contextOfPointer(): PointerContext {
-    pointerContext ??= {
-      timeline,
-      view,
-      snap: {
-        // The Mod key turns snapping around while it is held, as in tldraw.
-        reach: mod =>
-          (options.snap !== false) === mod ? null : (options.snapPx ?? DEFAULT_SNAP_PX) / currentZoom.get(),
-        show: next => lastSnap.set(next),
-      },
-    };
+    pointerContext ??= { timeline, view };
     return pointerContext;
   }
 
@@ -395,7 +366,6 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     if (drag.move({ ...pointer, time: pxToTime(pointer.x) }) === false) {
       drag = null;
       pointer = null;
-      lastSnap.set(null);
       return false;
     }
     return true;
@@ -407,7 +377,6 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       const before = drag;
       drag = null;
       before?.cancel();
-      lastSnap.set(null);
       const { target, x, trackIndex } = event;
       const start = { target, x, time: pxToTime(x), trackIndex };
       drag = firstTaker(handler => handler.drag?.(start, contextOfPointer()));
@@ -426,7 +395,6 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       } else {
         ended.end();
       }
-      lastSnap.set(null);
       return true;
     }
     pointer = { x: event.x, trackIndex: event.trackIndex, mod: event.mod === true };
@@ -481,7 +449,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
 
   const view: View = {
     timeline,
-    state: { viewport, layout, offset, width, window: renderWindow, ticks, snap },
+    state: { viewport, layout, offset, width, window: renderWindow, ticks },
     visibleItems(trackId) {
       let ids = visibleItems.get(trackId);
       if (!ids) {

@@ -18,17 +18,9 @@ const itemComponents = { default: Clip };
  * The Timeline of the demos: a Ruler and the Tracks with a name each. The Playhead only where a Plugin uses it; base.css
  * hides the resize handles without the editing Plugin. The View options that a demo has a control for are passed on.
  */
-export function DemoTimeline({
-  playhead = false,
-  snapPx,
-  step,
-}: {
-  playhead?: boolean;
-  snapPx?: number;
-  step?: number;
-}) {
+export function DemoTimeline({ playhead = false, step }: { playhead?: boolean; step?: number }) {
   return (
-    <Timeline.Root className="timeline" itemComponents={itemComponents} snapPx={snapPx} step={step}>
+    <Timeline.Root className="timeline" itemComponents={itemComponents} step={step}>
       <Timeline.Ruler />
       <Timeline.Tracks>
         {({ track }) => (

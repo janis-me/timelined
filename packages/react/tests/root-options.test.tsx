@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ExposeView, WithState } from './fixtures/components';
 import { render } from './fixtures/render';
 
-type RootOptions = { snap?: boolean; snapPx?: number };
+type RootOptions = { step?: number; largeStep?: number };
 
 /** `a` from 0 to 100 and `b` from 500 to 600, at 1 px per time unit. `a` is selected. */
 async function renderRoot(initial: RootOptions) {
@@ -34,38 +34,30 @@ async function renderRoot(initial: RootOptions) {
   return { container, view: view as View, rerender };
 }
 
-/** Where the Preview has the start of `a` after a drag that brings its end 12 px before the start of `b`. */
-function dragNearB(view: View): number | undefined {
-  view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 50, trackIndex: 0 });
-  view.input({ type: 'dragMove', x: 438, trackIndex: 0 });
-  return view.timeline.state.preview.get()?.items.get('a')?.start;
-}
+/** The time one key step after 0 in the View, and one large step. */
+const steps = (view: View): number[] => [view.stepFrom(0, 'later', false), view.stepFrom(0, 'later', true)];
 
-describe('the snapping options of Timeline.Root', () => {
-  it('reach its View: snapPx widens the reach', async () => {
-    const { view } = await renderRoot({ snapPx: 16 });
+describe('the View options of Timeline.Root', () => {
+  it('reach its View', async () => {
+    const { view } = await renderRoot({ step: 250, largeStep: 1000 });
 
-    expect(dragNearB(view)).toBe(400);
-  });
-
-  it('reach its View: snap turns snapping off', async () => {
-    const { view } = await renderRoot({ snap: false, snapPx: 16 });
-
-    expect(dragNearB(view)).toBe(388);
+    expect(steps(view)).toEqual([250, 1000]);
   });
 
   it('go back to the default of the View when they are removed', async () => {
-    const { view, rerender } = await renderRoot({ snap: false, snapPx: 16 });
+    const { view, rerender } = await renderRoot({});
+    const defaults = steps(view);
+    await rerender({ step: 250, largeStep: 1000 });
 
-    await rerender({ snapPx: 16 });
+    await rerender({});
 
-    expect(dragNearB(view)).toBe(400);
+    expect(steps(view)).toEqual(defaults);
   });
 
   it('do not end up as attributes of the element', async () => {
-    const { container } = await renderRoot({ snap: false, snapPx: 16 });
+    const { container } = await renderRoot({ step: 250, largeStep: 1000 });
     const root = container.querySelector('[data-timelined="root"]');
 
-    expect([root?.hasAttribute('snap'), root?.hasAttribute('snappx')]).toEqual([false, false]);
+    expect([root?.hasAttribute('step'), root?.hasAttribute('largestep')]).toEqual([false, false]);
   });
 });

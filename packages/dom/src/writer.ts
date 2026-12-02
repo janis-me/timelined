@@ -223,9 +223,9 @@ export function createWriter(view: View, registry: Registry): Writer {
     }
   };
   const writeSnapGuides = (): void => {
-    const snap = view.state.snap.get();
+    const snap = timeline.state.preview.get()?.snap;
     for (const element of registry.snapGuides.keys()) {
-      if (snap === null) {
+      if (snap === undefined) {
         setAttribute(element, 'data-hidden', '');
       } else {
         setStyle(element, 'transform', `translateX(${view.timeToPx(snap.time)}px)`);
@@ -306,7 +306,7 @@ export function createWriter(view: View, registry: Registry): Writer {
         view.state.width.subscribe(writePlayheads),
         timeline.state.time.subscribe(writePlayheads),
         writeWhilePlaying(timeline, writePlayheads),
-        view.state.snap.subscribe(writeSnapGuides),
+        timeline.state.preview.subscribe(writeSnapGuides),
         view.state.viewport.subscribe(writeSnapGuides),
       ];
       forItems(writeState);

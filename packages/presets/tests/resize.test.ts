@@ -302,7 +302,7 @@ describe('a drag on an edge of an Item', () => {
   /** At 1 px per time unit, so a px is a time unit. */
   function setupView() {
     const fixture = setup();
-    const view = createView(fixture.timeline, { defaultViewport: { zoom: 1 }, snap: false });
+    const view = createView(fixture.timeline, { defaultViewport: { zoom: 1 } });
     view.setWidth(2000);
     return { ...fixture, view };
   }

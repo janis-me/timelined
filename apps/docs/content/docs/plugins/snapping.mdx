@@ -12,8 +12,8 @@ description: Snapping a drag to other Items, the Playhead and the grid.
   </Tab>
 </Tabs>
 
-Drag a clip near the edge of another, then turn the Plugin off and drag again. Hold Mod to turn snapping around for one drag.
+Drag a clip near the edge of another, then turn the Plugin off and drag again.
 
-The Plugin brings the snap sources, `defaultSnapSources`, in this order: `itemsSnap()`, `playheadSnap()` and `gridSnap()`. Of two times with the same priority that are equally close, the one from the earlier source wins. The View decides whether a drag snaps (`snap`) and how close an edge has to come (`snapPx`, 8 without it).
+The Plugin brings the snap sources, `defaultSnapSources`, in this order: `itemsSnap()`, `playheadSnap()` and `gridSnap()`. Of two times with the same priority that are equally close, the one from the earlier source wins. `px` is how close on screen an edge has to come, 8 without it. Hold Cmd or Ctrl to drag without snapping. The Plugin snaps through a drag modifier, so a Plugin of your own can change a drag the same way, with `lists: { dragModifiers }`.
 
 For other sources, such as markers, pass `sources` to `snappingPlugin`, or leave the Plugin out and bring your own.

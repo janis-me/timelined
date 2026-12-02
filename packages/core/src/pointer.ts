@@ -1,7 +1,6 @@
 import type { NoCommands } from './commands';
 import type { Target } from './input';
 import type { AnyItem } from './records';
-import type { Snap } from './snapping';
 import type { TimelineInstance } from './timeline';
 import type { View } from './view';
 
@@ -62,12 +61,6 @@ export interface PointerContext<TItem extends AnyItem = AnyItem, TCommands exten
   timeline: TimelineInstance<TItem, TCommands>;
   /** The View that the pointer is in. */
   view: View;
-  /**
-   * How a drag snaps in this View, from the snap options of the View. `reach` is how far in time an edge snaps, or
-   * `null` when a move with this state of the Mod key does not snap: the View option `snap`, which Mod turns around
-   * while it is held. `show` sets `view.state.snap`, which the snap guide follows, while the Timeline has a Preview.
-   */
-  snap: { reach(mod: boolean): number | null; show(snap: Snap | null): void };
 }
 
 /**

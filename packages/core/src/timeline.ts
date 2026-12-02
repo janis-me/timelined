@@ -25,6 +25,7 @@ import {
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
 import { type AnyItem, type AnyTrack, type Focus, type Selection, touches, type VisibleTrack } from './records';
+import type { Snap } from './snapping';
 import { milliseconds, type TimeModel } from './time-model';
 import { toVisibleTracks, withOrder } from './tracks';
 import {
@@ -157,6 +158,8 @@ export interface PreviewRequest<TItem extends AnyItem = AnyItem> {
    * Preview with a mode when the user turns to something else, as a press of a pointer or Tab. A drag has none.
    */
   readonly mode?: KeyMode | undefined;
+  /** Where the change snapped, which the snap guide shows while the Preview is shown, such as after a drag modifier. */
+  readonly snap?: Snap | undefined;
 }
 
 /** A change shown before it commits: the request it was made from, and what its commit would do. */
