@@ -1,5 +1,13 @@
-import { type AnyItem, type BeforeCommitContext, endOf, type Plugin, type TransactionWriter } from '@timelined/core';
+import {
+  type AnyItem,
+  type BeforeCommitContext,
+  endOf,
+  type Plugin,
+  type TimelineInstance,
+  type TransactionWriter,
+} from '@timelined/core';
 import { type EditorItemOptions, itemOptionsOf } from './item-options';
+import { splitItem } from './split';
 
 /** Writes new times into an Item. */
 function setTimes<TItem extends AnyItem>(
@@ -13,6 +21,7 @@ function setTimes<TItem extends AnyItem>(
 
 /** Cuts the part of an Item from `start` to `end` out of it, as far as its options allow. */
 function cut<TItem extends AnyItem>(
+  timeline: TimelineInstance<TItem>,
   tx: TransactionWriter<TItem>,
   item: TItem,
   start: number,
@@ -25,7 +34,7 @@ function cut<TItem extends AnyItem>(
   const trimStart = options.resizable === 'both' || options.resizable === 'start';
   if (before && after) {
     // The right part starts where the cut ends, and the left part is trimmed to where it starts.
-    if (options.splittable && tx.splitItem(item.id, end)) {
+    if (options.splittable && splitItem(timeline, tx, item.id, end)) {
       setTimes(tx, item.id, { duration: start - item.start });
     }
   } else if (before) {
@@ -77,7 +86,7 @@ function overwriteCovered<TItem extends AnyItem>(
     for (const other of covered) {
       // The options are known for Items that are committed. A part that this Transaction added stays as it is.
       if (timeline.getItem(other.id)) {
-        cut(tx, other, start, end, itemOptionsOf(timeline, other.id));
+        cut(timeline, tx, other, start, end, itemOptionsOf(timeline, other.id));
       }
     }
   }

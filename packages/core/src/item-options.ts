@@ -18,22 +18,17 @@ export interface ItemOptions {}
 /** Options of one level. An undefined option falls back to the next level. */
 export type PartialItemOptions = { [Key in keyof ItemOptions]?: ItemOptions[Key] | undefined };
 
-/** What all Items of one type share, by the name in `item.type`. */
-export interface ItemTypeDef<TItem extends AnyItem = AnyItem> {
+/**
+ * What all Items of one type share, by the name in `item.type`. A package adds fields to it by declaration merging,
+ * as `@timelined/presets` adds `onSplit`. `_TItem` is the type of the Items, for those fields: the core has none.
+ */
+export interface ItemTypeDef<_TItem extends AnyItem = AnyItem> {
   /** The options of the type. They win over the Track and the Timeline, and lose to the options of an Item. */
   options?: PartialItemOptions;
-  /**
-   * Changes the two parts of a split, for data of the type such as where the media of the right part starts. It gets
-   * the Item before the split and returns a patch for each part. The id, the Track and the times stay the core's.
-   */
-  onSplit?(item: TItem, at: number): [ItemPatch<TItem>, ItemPatch<TItem>];
 }
 
-/** The fields of an Item that `onSplit` may change. */
-export type ItemPatch<TItem extends AnyItem> = Partial<Omit<TItem, 'id' | 'trackId' | 'start' | 'duration'>>;
-
 /** The type of an Item, "default" for an Item without one. */
-export function itemTypeOf<TItem extends AnyItem>(
+function itemTypeOf<TItem extends AnyItem>(
   item: TItem,
   itemTypes: Readonly<Record<string, ItemTypeDef<TItem>>> | undefined,
 ): ItemTypeDef<TItem> | undefined {
