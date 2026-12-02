@@ -2,7 +2,6 @@ import {
   type AnyItem,
   type AnyTrack,
   type CommandsOf,
-  editorPreset,
   Timeline,
   type TimelineInstance,
   useCreateView,
@@ -12,6 +11,7 @@ import {
   useViewport,
   type View,
 } from '@timelined/react';
+import { editorPreset } from '@timelined/react/presets';
 import { type ReactNode, useState } from 'react';
 
 // Made once, outside of a render: new Plugin objects would set up again and start over.

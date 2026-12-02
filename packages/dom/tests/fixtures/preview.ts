@@ -1,4 +1,5 @@
-import { constrain, type GestureChange, itemsTaking, type TimelineInstance, writeChange } from '@timelined/core';
+import type { GestureChange, TimelineInstance } from '@timelined/core';
+import { constrain, itemsTaking, writeChange } from '@timelined/presets';
 
 /**
  * Shows a move or a resize of the selected Items as a Preview, as a drag of the editing Plugin does: the Items that can

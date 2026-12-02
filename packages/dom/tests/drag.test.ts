@@ -1,5 +1,6 @@
-import { createTimeline, createView, editorPreset } from '@timelined/core';
+import { createTimeline, createView } from '@timelined/core';
 import { createViewDom } from '@timelined/dom';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 import { mountRegistered } from './fixtures/mount';
 

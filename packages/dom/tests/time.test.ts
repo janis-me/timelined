@@ -1,5 +1,6 @@
-import { createTimeline, editorPreset } from '@timelined/core';
+import { createTimeline } from '@timelined/core';
 import { followTime } from '@timelined/dom';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 
 function mountTime() {

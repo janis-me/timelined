@@ -1,7 +1,6 @@
 import {
   type AnyItem,
   type CommandsOf,
-  playbackPlugin,
   Timeline,
   type TimelineInstance,
   useCreateTimeline,
@@ -11,6 +10,7 @@ import {
   useTimeline,
   type View,
 } from '@timelined/react';
+import { playbackPlugin } from '@timelined/react/presets';
 import { type ReactNode, useEffect } from 'react';
 
 const chapters: AnyItem[] = [

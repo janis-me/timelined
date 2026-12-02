@@ -15,7 +15,7 @@ description: A dropped Item cuts the Items it covers, as the overwrite of a vide
 Drag Scene onto Intro. An Item it covers whole is removed, one it covers in part is trimmed, and one it lands inside is split around it. The Preview of the drag shows the cut.
 
 ```tsx
-import { editorPreset, overwritePlugin } from '@timelined/react';
+import { editorPreset, overwritePlugin } from '@timelined/react/presets';
 
 const plugins = [...editorPreset(), overwritePlugin()];
 ```

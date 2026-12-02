@@ -1,5 +1,6 @@
+import { editorPreset } from '@timelined/presets';
 import '@timelined/dom/base.css';
-import { createTimeline, createView, editorPreset } from '@timelined/core';
+import { createTimeline, createView } from '@timelined/core';
 import { createViewDom } from '@timelined/dom';
 import { describe, expect, it } from 'vitest';
 

@@ -1,5 +1,5 @@
-import { createTimeline, createView, editorPreset, type TimelineOptions } from '@timelined/core';
-import { historyPlugin } from '@timelined/presets';
+import { createTimeline, createView, type TimelineOptions } from '@timelined/core';
+import { editorPreset, historyPlugin } from '@timelined/presets';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const noMods = { shift: false, alt: false, mod: false, repeat: false };

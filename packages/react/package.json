@@ -10,6 +10,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./presets": "./src/presets.ts",
     "./base.css": "./base.css"
   },
   "publishConfig": {
@@ -18,6 +19,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./presets": {
+        "types": "./dist/presets.d.ts",
+        "default": "./dist/presets.js"
       },
       "./base.css": "./base.css"
     }
@@ -32,7 +37,8 @@
   },
   "dependencies": {
     "@timelined/core": "workspace:*",
-    "@timelined/dom": "workspace:*"
+    "@timelined/dom": "workspace:*",
+    "@timelined/presets": "workspace:*"
   },
   "peerDependencies": {
     "react": "catalog:react"

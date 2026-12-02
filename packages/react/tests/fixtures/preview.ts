@@ -1,4 +1,5 @@
-import { constrain, type GestureChange, itemsTaking, type TimelineInstance, writeChange } from '@timelined/react';
+import type { GestureChange, TimelineInstance } from '@timelined/react';
+import { constrain, itemsTaking, writeChange } from '@timelined/react/presets';
 
 /**
  * Shows a move or a resize of the selected Items as a Preview, as a drag of the editing Plugin does: the Items that can

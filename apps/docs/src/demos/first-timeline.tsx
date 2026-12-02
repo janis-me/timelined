@@ -1,4 +1,5 @@
-import { type AnyItem, type AnyTrack, editorPreset, Timeline } from '@timelined/react';
+import { type AnyItem, type AnyTrack, Timeline } from '@timelined/react';
+import { editorPreset } from '@timelined/react/presets';
 
 // Made once, outside of a render: new Plugin objects would set up again.
 const plugins = editorPreset();

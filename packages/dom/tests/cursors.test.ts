@@ -1,5 +1,5 @@
+import { editingPlugin, editorPreset } from '@timelined/presets';
 import '@timelined/dom/base.css';
-import { editingPlugin, editorPreset } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 import { mount, mountRegistered } from './fixtures/mount';
 

@@ -1,4 +1,5 @@
-import { editorPreset, Timeline, type View } from '@timelined/react';
+import { Timeline, type View } from '@timelined/react';
+import { editorPreset } from '@timelined/react/presets';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { ExposeView, WithState } from './fixtures/components';

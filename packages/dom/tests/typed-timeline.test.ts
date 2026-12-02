@@ -1,5 +1,6 @@
-import { createTimeline, createView, editorPreset } from '@timelined/core';
+import { createTimeline, createView } from '@timelined/core';
 import { createViewDom, followTime } from '@timelined/dom';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 function editorTimeline() {

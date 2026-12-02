@@ -1,6 +1,11 @@
-import type { FocusCommands, View } from '@timelined/core';
+import type { View } from '@timelined/core';
 import { type Cleanup, combine, listen } from './cleanup';
 import type { Registry } from './registry';
+
+/** The `focus` Command, as the focus Plugin brings it. The DOM package runs it only when a Plugin brings it. */
+interface FocusCommand {
+  focus: { id: string };
+}
 
 /** Keeps the focus of the browser on the element of the Item that has the Focus of the Timeline. */
 export interface FocusFollower {
@@ -56,7 +61,7 @@ export function createFocusFollower(view: View, registry: Registry): FocusFollow
             if (id !== undefined && timeline.getItem(id)) {
               // With the focus Plugin only, which moves the Focus.
               if ('focus' in timeline.commands) {
-                timeline.run<FocusCommands>({ command: 'focus', args: { id } });
+                timeline.run<FocusCommand>({ command: 'focus', args: { id } });
               }
               return;
             }

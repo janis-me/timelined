@@ -12,15 +12,14 @@ description: Selecting Items by click and with keys.
   </Tab>
 </Tabs>
 
-| Input             | Does                                                     |
-| ----------------- | -------------------------------------------------------- |
-| Click             | Selects the Item alone. On empty space, selects nothing. |
-| Mod + click       | Adds the Item to the Selection, or takes it out.         |
-| Shift + click     | Selects the range from the anchor to the Item.           |
-| Shift + arrow key | Moves the focus and selects the range to it.             |
-| Enter             | Adds the focused Item, or takes it out.                  |
-| Shift + Enter     | Selects the range to the focused Item.                   |
-| Mod + A           | Selects every Item.                                      |
+| Input         | Does                                                     |
+| ------------- | -------------------------------------------------------- |
+| Click         | Selects the Item alone. On empty space, selects nothing. |
+| Mod + click   | Adds the Item to the Selection, or takes it out.         |
+| Shift + click | Selects the range from the anchor to the Item.           |
+| Enter         | Adds the focused Item, or takes it out.                  |
+| Shift + Enter | Selects the range to the focused Item.                   |
+| Mod + A       | Selects every Item.                                      |
 
 The anchor is the Item that a plain click, a plain arrow key or Enter last selected. Items whose options make them not `selectable` stay out of the Selection.
 
@@ -29,7 +28,7 @@ The anchor is the Item that a plain click, a plain arrow key or Enter last selec
 `range` gives the Items of a range from one Item to another. Without it, `defaultSelectionRange`: the Items in the time span of both, on the Tracks from one to the other.
 
 ```tsx twoslash
-import { selectionPlugin } from '@timelined/react';
+import { selectionPlugin } from '@timelined/react/presets';
 
 // A range on one Track only.
 const selection = selectionPlugin({
@@ -42,4 +41,4 @@ const selection = selectionPlugin({
 
 ## Commands
 
-<auto-type-table cwd path="../../packages/core/src/features/selection.ts" name="SelectionCommands" />
+<auto-type-table cwd path="../../packages/presets/src/selection.ts" name="SelectionCommands" />

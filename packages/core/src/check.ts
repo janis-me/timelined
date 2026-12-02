@@ -33,24 +33,10 @@ export function checkPositiveInteger(name: string, value: number): void {
   }
 }
 
-/** Throws for a number that is not a whole number. */
-export function checkInteger(name: string, value: number): void {
-  if (!Number.isInteger(value)) {
-    fail(name, 'a whole number', value);
-  }
-}
-
 /** Throws for a number above `limit`, which `limitName` names. */
 export function checkAtMost(name: string, value: number, limitName: string, limit: number): void {
   if (value > limit) {
     fail(name, `at most ${limitName} (${limit})`, value);
-  }
-}
-
-/** Throws for a limit of time that is not a number. An infinity is allowed: it means that there is none. */
-export function checkLimit(name: string, value: number): void {
-  if (typeof value !== 'number' || Number.isNaN(value)) {
-    fail(name, 'a number', value);
   }
 }
 
