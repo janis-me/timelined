@@ -473,6 +473,17 @@ describe('the history Plugin and its Timeline', () => {
     expect(plugin.state.get().canUndo).toBe(false);
   });
 
+  it('reports an error when it is set up on a second Timeline while the first is mounted, and keeps its steps', () => {
+    const { plugin, timeline } = setup();
+    timeline.commands.move({ delta: 50 });
+    const onError = vi.fn();
+    const second = createTimeline({ plugins: [...editorPreset(), plugin], onError });
+
+    second.mount();
+
+    expect([onError.mock.calls[0]?.[0]?.code, plugin.state.get().canUndo]).toEqual(['invalid-argument', true]);
+  });
+
   it('keeps its steps when the same Timeline is mounted again', () => {
     const { plugin, timeline, unmount } = setup();
     timeline.commands.move({ delta: 50 });

@@ -1,12 +1,10 @@
-import type { AnyItem } from './records';
+import type { Item } from './records';
 
 // Browsers and Node have it, but the core is compiled without the type library that declares it.
 declare const crypto: { getRandomValues<TArray extends Uint8Array>(array: TArray): TArray };
 
 /** What `createId` is asked for: the id of a new Item, with the Item it is made from, or of a Transaction. */
-export type CreateIdContext<TItem extends AnyItem = AnyItem> =
-  | { kind: 'item'; source: TItem }
-  | { kind: 'transaction' };
+export type CreateIdContext<TItem extends Item = Item> = { kind: 'item'; source: TItem } | { kind: 'transaction' };
 
 /** A random UUID of version 4. From `getRandomValues`, because browsers have `randomUUID` only on secure pages. */
 export function randomId(): string {

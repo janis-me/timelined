@@ -1,8 +1,8 @@
-import { type AnyItem, createTimeline, invertDiff, type Transaction } from '@timelined/core';
+import { createTimeline, type Item, invertDiff, type Transaction } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
-const a: AnyItem = { id: 'a', trackId: 't1', start: 0, duration: 100, label: 'A' };
-const b: AnyItem = { id: 'b', trackId: 't1', start: 200, duration: 100 };
+const a: Item = { id: 'a', trackId: 't1', start: 0, duration: 100, label: 'A' };
+const b: Item = { id: 'b', trackId: 't1', start: 200, duration: 100 };
 
 /** The Transaction that a change made, for a test that knows it changes something. */
 function committed(transaction: Transaction | null): Transaction {
@@ -14,7 +14,7 @@ function committed(transaction: Transaction | null): Transaction {
 
 /** `a` from 0 to 100 with the label "A", and `b` from 200 to 300, on the Track `t1`. */
 function setup() {
-  const timeline = createTimeline<AnyItem>({ defaultTracks: [{ id: 't1' }], defaultItems: [a, b] });
+  const timeline = createTimeline<Item>({ defaultTracks: [{ id: 't1' }], defaultItems: [a, b] });
   const transactions: Transaction[] = [];
   timeline.on('transaction', transaction => transactions.push(transaction));
   const ids = () => [...timeline.state.items.get().keys()];
@@ -47,7 +47,7 @@ describe('timeline.apply', () => {
   it('removes a field that is there but undefined before the update, and gone after it', () => {
     const { timeline } = setup();
     // From plain JavaScript, where a field can be there with the value undefined.
-    const withUndefined: AnyItem = Object.assign({}, a, { label: undefined });
+    const withUndefined: Item = Object.assign({}, a, { label: undefined });
     timeline.transact(tx => tx.putItem(withUndefined));
     const { label: _gone, ...without } = withUndefined;
 

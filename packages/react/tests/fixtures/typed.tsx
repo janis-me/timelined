@@ -1,6 +1,7 @@
 import {
-  type AnyItem,
   type CommandsOf,
+  type Item,
+  Timeline,
   type TimelineInstance,
   useItem,
   useItems,
@@ -8,10 +9,11 @@ import {
   useTimeline,
 } from '@timelined/react';
 import type { EditorPreset } from '@timelined/react/presets';
+import type { ReactNode } from 'react';
 import { expectTypeOf } from 'vitest';
 
 /** An Item of an app, with a field of its own. */
-export interface ClipItem extends AnyItem {
+export interface ClipItem extends Item {
   source: string;
 }
 
@@ -48,9 +50,14 @@ export function ClipItemProbe({ onItems }: { onItems: (items: (ClipItem | undefi
 }
 
 /** Gives the Item `a` as `useItem` has it without an Item type named. */
-export function AnyItemProbe({ onItem }: { onItem: (item: AnyItem | undefined) => void }): null {
+export function AnyItemProbe({ onItem }: { onItem: (item: Item | undefined) => void }): null {
   const item = useItem('a');
-  expectTypeOf(item).toEqualTypeOf<AnyItem | undefined>();
+  expectTypeOf(item).toEqualTypeOf<Item | undefined>();
   onItem(item);
   return null;
+}
+
+/** An Item component that reads a field of the Item type of the app, typed with it and not with `Item`. */
+export function ClipSource({ item }: { item: ClipItem }): ReactNode {
+  return <Timeline.Item>{item.source}</Timeline.Item>;
 }

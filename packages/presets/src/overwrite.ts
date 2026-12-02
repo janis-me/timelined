@@ -1,7 +1,7 @@
 import {
-  type AnyItem,
   type BeforeCommitContext,
   endOf,
+  type Item,
   type Plugin,
   type TimelineInstance,
   type TransactionWriter,
@@ -10,17 +10,17 @@ import { type EditorItemOptions, itemOptionsOf } from './item-options';
 import { splitItem } from './split';
 
 /** Writes new times into an Item. */
-function setTimes<TItem extends AnyItem>(
+function setTimes<TItem extends Item>(
   tx: TransactionWriter<TItem>,
   id: string,
-  times: Partial<Pick<AnyItem, 'start' | 'duration'>>,
+  times: Partial<Pick<Item, 'start' | 'duration'>>,
 ): void {
   // The cast: a patch of the times, which every Item has.
   tx.updateItem(id, times as Partial<Omit<TItem, 'id'>>);
 }
 
 /** Cuts the part of an Item from `start` to `end` out of it, as far as its options allow. */
-function cut<TItem extends AnyItem>(
+function cut<TItem extends Item>(
   timeline: TimelineInstance<TItem>,
   tx: TransactionWriter<TItem>,
   item: TItem,
@@ -61,11 +61,11 @@ function cut<TItem extends AnyItem>(
  * const stop = timeline.use(overwritePlugin());
  * ```
  */
-export function overwritePlugin<TItem extends AnyItem = AnyItem>(): Plugin<TItem> {
+export function overwritePlugin<TItem extends Item = Item>(): Plugin<TItem> {
   return { name: 'overwrite', beforeCommit: overwriteCovered };
 }
 
-function overwriteCovered<TItem extends AnyItem>(
+function overwriteCovered<TItem extends Item>(
   tx: TransactionWriter<TItem>,
   { edit, timeline }: BeforeCommitContext<TItem>,
 ): void {

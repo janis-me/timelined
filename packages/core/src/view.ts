@@ -5,7 +5,7 @@ import { createReported } from './controlled';
 import type { ViewInput } from './input';
 import type { DragSession, PointerContext, PointerHandler, PointerModifiers } from './pointer';
 import { atom, computed, type Readable } from './reactive';
-import { type AnyItem, byTime } from './records';
+import { byTime, type Item } from './records';
 import type { Tick } from './time-model';
 import type { TimelineInstance } from './timeline';
 
@@ -109,7 +109,7 @@ export interface View {
    * The place of an Item inside a content element, in px from the origin of the layout. Use `timeToPx` for a place on
    * screen. For an Item in `state.preview` of the Timeline it is the place that the Preview shows.
    */
-  geometry(item: AnyItem): ItemGeometry;
+  geometry(item: Item): ItemGeometry;
   /**
    * The time one key step from `time`: the next line of the grid in that direction, or `time` plus or minus a fixed
    * step of the options or the TimeModel. A large step goes to the next major line, or by the large fixed step.
@@ -126,16 +126,22 @@ export interface View {
    * remove is not listed unless it has the Focus.
    */
   visibleItems(trackId: string | undefined): Readable<readonly string[]>;
-  /** Sets the width of the content area in px, as measured by what renders the View. */
+  /**
+   * Adapter API, which `@timelined/dom` calls: an app does not. Sets the width of the content area in px, as measured
+   * by what renders the View.
+   */
   setWidth(px: number): void;
   /**
-   * Called by what watches the lanes. The lane of a Track that is not on screen has no visible Items.
-   * A Track that nothing was reported about counts as on screen.
+   * Adapter API, which `@timelined/dom` calls: an app does not. Says whether the lane of a Track is on screen. The lane
+   * of a Track that is not on screen has no visible Items. A Track that nothing was reported about counts as on screen.
    */
   setTrackOnScreen(trackId: string | undefined, onScreen: boolean): void;
   /** Sets the given options and keeps the others. An option set to `undefined` goes back to its default. */
   setOptions(options: ViewOptions): void;
-  /** The entry for neutral input events. Returns whether the input did something, which is false for a key without a Binding. */
+  /**
+   * Adapter API, which `@timelined/dom` calls, and tests: the entry for neutral input events. Returns whether the input
+   * did something, which is false for a key without a Binding.
+   */
   input(event: ViewInput): boolean;
 }
 

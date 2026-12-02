@@ -1,4 +1,4 @@
-import { type AnyItem, createTimeline } from '@timelined/core';
+import { createTimeline, type Item } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 const a = { id: 'a', start: 0, duration: 1000 };
@@ -46,7 +46,7 @@ describe('queryRange', () => {
   });
 
   it('returns the controlled Items that the owner passed last', () => {
-    const timeline = createTimeline<AnyItem>({ items: [a] });
+    const timeline = createTimeline<Item>({ items: [a] });
     timeline.queryRange(undefined, 0, 0);
 
     timeline.setOptions({ items: [b] });
@@ -55,7 +55,7 @@ describe('queryRange', () => {
   });
 
   it('does not contain what a Transaction on controlled Items would add', () => {
-    const timeline = createTimeline<AnyItem>({ items: [a] });
+    const timeline = createTimeline<Item>({ items: [a] });
     timeline.queryRange(undefined, 0, 0);
 
     timeline.transact(tx => tx.addItem(b));
@@ -81,7 +81,7 @@ describe('queryRange', () => {
   });
 
   it('has a controlled Item that the owner replaced at its new time', () => {
-    const timeline = createTimeline<AnyItem>({ items: [a, b] });
+    const timeline = createTimeline<Item>({ items: [a, b] });
     timeline.queryRange(undefined, 0, 0);
     const moved = { id: 'a', start: 7000, duration: 1000 };
 
@@ -91,7 +91,7 @@ describe('queryRange', () => {
   });
 
   it('no longer contains a controlled Item that the owner left out', () => {
-    const timeline = createTimeline<AnyItem>({ items: [a, b] });
+    const timeline = createTimeline<Item>({ items: [a, b] });
     timeline.queryRange(undefined, 0, 0);
 
     timeline.setOptions({ items: [b] });

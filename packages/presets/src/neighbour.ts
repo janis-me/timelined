@@ -1,4 +1,4 @@
-import { type AnyItem, endOf, type VisibleTrack } from '@timelined/core';
+import { endOf, type Item, type VisibleTrack } from '@timelined/core';
 
 /** Where the Focus moves: to the Item before or after in time, or to a Track above or below. */
 export type FocusDirection = 'previous' | 'next' | 'up' | 'down';
@@ -7,7 +7,7 @@ export type FocusDirection = 'previous' | 'next' | 'up' | 'down';
  * The Item that the Focus moves to from `current`, or undefined when there is none in that direction.
  * Without a current Item it is the first Item. `itemsOf` gives the Items of a Track in time order.
  */
-export function neighbourOf<TItem extends AnyItem>(
+export function neighbourOf<TItem extends Item>(
   visibleTracks: readonly VisibleTrack[],
   itemsOf: (trackId: string | undefined) => TItem[],
   current: TItem | undefined,

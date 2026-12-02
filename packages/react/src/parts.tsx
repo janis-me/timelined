@@ -1,14 +1,14 @@
 import {
-  type AnyItem,
   type AnyPlugin,
-  type AnyTrack,
   type BindableCommands,
   type CheckPlugins,
   createTimeline,
   createView,
+  type Item as ItemRecord,
   type Tick as TickData,
   type TimelineInstance,
   type TimelineOptions,
+  type Track as TrackRecord,
   type View,
   type ViewOptions,
 } from '@timelined/core';
@@ -30,7 +30,7 @@ import {
   useState,
 } from 'react';
 import {
-  type ItemComponent,
+  type ItemComponents,
   ItemContext,
   TickContext,
   TimelineContext,
@@ -128,7 +128,7 @@ export interface ProviderTimelineProps {
  * the same way.
  */
 export type ProviderOptionsProps<
-  TItem extends AnyItem = AnyItem,
+  TItem extends ItemRecord = ItemRecord,
   TPlugins extends readonly AnyPlugin<TItem>[] = readonly AnyPlugin<TItem>[],
 > = Omit<TimelineOptions<TItem, BindableCommands<TPlugins>>, 'plugins'> & {
   children?: ReactNode;
@@ -138,7 +138,7 @@ export type ProviderOptionsProps<
 
 /** The props of a Provider: a Timeline, or the options to create one from. */
 export type ProviderProps<
-  TItem extends AnyItem = AnyItem,
+  TItem extends ItemRecord = ItemRecord,
   TPlugins extends readonly AnyPlugin<TItem>[] = readonly AnyPlugin<TItem>[],
 > = ProviderTimelineProps | (ProviderOptionsProps<TItem, TPlugins> & CheckPlugins<TPlugins>);
 
@@ -149,7 +149,7 @@ export type ProviderProps<
  * Renders no element.
  */
 export function Provider<
-  TItem extends AnyItem = AnyItem,
+  TItem extends ItemRecord = ItemRecord,
   const TPlugins extends readonly AnyPlugin<TItem>[] = readonly AnyPlugin<TItem>[],
 >(props: ProviderProps<TItem, TPlugins>): ReactNode {
   // The cast: the props were checked against the list of Plugins, and the Timeline reads them as plain options.
@@ -168,7 +168,7 @@ export function Provider<
 /** What every Root takes, whichever way it gets its View. */
 export interface RootBaseProps extends DivProps {
   /** The component for each Item type. An Item without a type has the type `default`. */
-  itemComponents?: Record<string, ItemComponent>;
+  itemComponents?: ItemComponents | undefined;
   /**
    * Without it, keys work while the Timeline is in use: from a press or the focus inside the Root until a press or
    * the focus outside it. With it, every key that reaches the target counts: an element around the Root, or
@@ -206,7 +206,7 @@ export interface RootViewProps extends RootBaseProps, WithoutViewOptions {
 /** The props of a Root: the View options, or a View. */
 export type RootProps = RootOptionsProps | RootViewProps;
 
-const noItemComponents: Record<string, ItemComponent> = {};
+const noItemComponents: ItemComponents = {};
 
 /** Every option of a View. The type fails when a View gets an option that is not here, so Root passes each one on. */
 const VIEW_OPTIONS = {
@@ -298,7 +298,7 @@ export function Root({
 /** The props of `Tracks`: those of a div, with a function as children. */
 export interface TracksProps extends Omit<DivProps, 'children'> {
   /** Renders one visible Track. Without it, each is a `Track` with a `TrackLane`. `track` is undefined for the implicit Track of a Timeline without Tracks. */
-  children?: (props: { track: AnyTrack | undefined; level: number }) => ReactNode;
+  children?: (props: { track: TrackRecord | undefined; level: number }) => ReactNode;
 }
 
 function defaultTrack(): ReactNode {
@@ -344,7 +344,7 @@ export function TrackHeader(divProps: DivProps): ReactNode {
   return <div role="rowheader" {...divProps} data-timelined="track-header" />;
 }
 
-function DefaultItem({ item }: { item: AnyItem }): ReactNode {
+function DefaultItem({ item }: { item: ItemRecord }): ReactNode {
   return <Item>{item.label ?? item.id}</Item>;
 }
 

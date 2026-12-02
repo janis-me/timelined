@@ -1,4 +1,4 @@
-import { type AnyItem, createTimeline, invertDiff, type Transaction, type TransactionWriter } from '@timelined/core';
+import { createTimeline, type Item, invertDiff, type Transaction, type TransactionWriter } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 /** A small seeded generator, so a failing run can be repeated. */
@@ -12,7 +12,7 @@ function random(seed: number): () => number {
 
 /** One random edit: an Item added, moved or removed, or a Track added or removed. */
 function randomEdit(
-  tx: TransactionWriter<AnyItem>,
+  tx: TransactionWriter<Item>,
   next: () => number,
   ids: readonly string[],
   trackIds: readonly string[],
@@ -34,7 +34,7 @@ function randomEdit(
 }
 
 /** What a Timeline holds, as plain values: the Items by id, and the Tracks in the order they are shown. */
-function snapshot(timeline: ReturnType<typeof createTimeline<AnyItem>>) {
+function snapshot(timeline: ReturnType<typeof createTimeline<Item>>) {
   return {
     items: Object.fromEntries(timeline.state.items.get()),
     rows: timeline.state.visibleTracks.get().map(track => track.trackId),
@@ -45,7 +45,7 @@ describe('a Transaction and its inverted diff', () => {
   it('leave the document as it was, for many random edits of Items and Tracks', () => {
     for (let seed = 1; seed <= 25; seed++) {
       const next = random(seed);
-      const timeline = createTimeline<AnyItem>({
+      const timeline = createTimeline<Item>({
         defaultTracks: [{ id: 't1' }, { id: 't2' }, { id: 't3' }],
         defaultItems: [
           { id: 'a', trackId: 't1', start: 0, duration: 10 },

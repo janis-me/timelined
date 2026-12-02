@@ -44,10 +44,10 @@ export type {
 export type { Readable } from './reactive';
 export { batch } from './reactive';
 export type {
-  AnyItem,
-  AnyTrack,
   Focus,
+  Item,
   Selection,
+  Track,
   VisibleTrack,
 } from './records';
 export { endOf } from './records';

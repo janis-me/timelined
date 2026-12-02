@@ -1,9 +1,9 @@
 import {
-  type AnyItem,
   applyListOption,
   type Binding,
   batch,
   type CommandDef,
+  type Item,
   type ListOption,
   type Plugin,
   type PluginCommands,
@@ -61,7 +61,7 @@ export interface EditingCommands {
 /** The Commands of other Plugins that a drag runs, when they are there. */
 type EditingUses = Pick<FocusCommands, 'focus'> & Pick<SelectionCommands, 'select'>;
 
-const ids = (items: readonly AnyItem[]): string[] => items.map(item => item.id);
+const ids = (items: readonly Item[]): string[] => items.map(item => item.id);
 
 /**
  * Makes a move or a resize of the selected Items at once, after the Constraints, as the commit of a drag would. Returns
@@ -81,14 +81,14 @@ function commitChange(timeline: TimelineInstance, change: GestureChange): Transa
 }
 
 /** The selected Items whose options allow an edit: the option of that edit, and `selectable`. */
-function selectedAllowing(timeline: TimelineInstance, option: 'removable' | 'splittable'): AnyItem[] {
+function selectedAllowing(timeline: TimelineInstance, option: 'removable' | 'splittable'): Item[] {
   return selectedItems(timeline).filter(item => {
     const options = itemOptionsOf(timeline, item.id);
     return options[option] && options.selectable;
   });
 }
 
-const cancel: CommandDef<undefined, AnyItem, EditingCommands> = {
+const cancel: CommandDef<undefined, Item, EditingCommands> = {
   run({ timeline }) {
     if (!timeline.state.preview.get()) {
       return false;
@@ -129,7 +129,7 @@ const editingBindings: readonly Binding<EditingCommands>[] = [
  * a Point has nothing to resize. Each move goes through the drag modifiers of the Timeline, such as the snap of the
  * snapping Plugin, and then the Constraints. It is about the Items it started with, and goes on only while the Preview is the one it set last.
  */
-const dragHandler: PointerHandler<AnyItem, PluginCommands<EditingCommands, EditingUses>> = {
+const dragHandler: PointerHandler<Item, PluginCommands<EditingCommands, EditingUses>> = {
   drag({ target, time, trackIndex }, { timeline, view }) {
     if (target.kind !== 'item' && target.kind !== 'itemEdge') {
       return null;
@@ -146,7 +146,7 @@ const dragHandler: PointerHandler<AnyItem, PluginCommands<EditingCommands, Editi
     }
     const start = startChange(target.kind === 'item' ? 'item' : target.edge);
     const command = start.kind;
-    let items: AnyItem[] = [];
+    let items: Item[] = [];
     let shown: GestureChange | null = null;
     // The write that this drag showed last, so it knows its Preview from one that replaced it.
     let shownWrite: unknown = null;
@@ -235,7 +235,7 @@ export interface EditingOptions {
 export function editingPlugin({
   constraints,
   messages: own = {},
-}: EditingOptions = {}): Plugin<AnyItem, EditingCommands, EditingUses> {
+}: EditingOptions = {}): Plugin<Item, EditingCommands, EditingUses> {
   const messages = { ...defaultMessages, ...own };
   return {
     name: 'editing',

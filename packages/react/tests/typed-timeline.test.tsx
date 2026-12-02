@@ -1,4 +1,4 @@
-import { type AnyItem, createTimeline, type Plugin, Timeline, type TimelineInstance } from '@timelined/react';
+import { createTimeline, type Item, type Plugin, Timeline, type TimelineInstance } from '@timelined/react';
 import { editorPreset } from '@timelined/react/presets';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { render } from './fixtures/render';
@@ -6,6 +6,7 @@ import {
   AnyItemProbe,
   type ClipItem,
   ClipItemProbe,
+  ClipSource,
   type ClipTimeline,
   ClipTimelineProbe,
   TimelineProbe,
@@ -59,8 +60,8 @@ describe('useItem, usePreviewItem and useItems', () => {
     expect(seen).toEqual([clips[0], clips[0], clips[0]]);
   });
 
-  it('return an AnyItem when the caller names no Item type', async () => {
-    let seen: AnyItem | undefined;
+  it('return an Item when the caller names no Item type', async () => {
+    let seen: Item | undefined;
 
     await render(
       <Timeline.Provider defaultItems={clips}>
@@ -128,7 +129,7 @@ describe('a Provider that creates its Timeline from options', () => {
   });
 
   it('does not compile with a list of Plugins that bring one Command with other arguments', async () => {
-    const select: Plugin<AnyItem, { select: { id: string } }> = {
+    const select: Plugin<Item, { select: { id: string } }> = {
       name: 'own',
       commands: { select: { run: () => true } },
     };
@@ -142,5 +143,27 @@ describe('a Provider that creates its Timeline from options', () => {
     );
 
     expect(rootOf(container)).not.toBeNull();
+  });
+});
+
+describe('itemComponents', () => {
+  it('takes a component typed with the Item type of the app, without a cast', async () => {
+    const timeline = createTimeline({ defaultItems: clips, plugins });
+
+    const container = await render(
+      <Timeline.Provider timeline={timeline}>
+        <Timeline.Root itemComponents={{ default: ClipSource }}>
+          <Timeline.Tracks>
+            {() => (
+              <Timeline.Track>
+                <Timeline.TrackLane />
+              </Timeline.Track>
+            )}
+          </Timeline.Tracks>
+        </Timeline.Root>
+      </Timeline.Provider>,
+    );
+
+    expect(container.querySelector('[data-timelined="item"]')?.textContent).toBe('intro.mp4');
   });
 });

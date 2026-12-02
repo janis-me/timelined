@@ -24,7 +24,7 @@ import {
 } from './plugins';
 import { createRangeIndex } from './range-index';
 import { atom, batch, computed, type Readable } from './reactive';
-import { type AnyItem, type AnyTrack, type Focus, type Selection, touches, type VisibleTrack } from './records';
+import { type Focus, type Item, type Selection, type Track, touches, type VisibleTrack } from './records';
 import type { Snap } from './snapping';
 import { milliseconds, type TimeModel } from './time-model';
 import { toVisibleTracks, withOrder } from './tracks';
@@ -55,7 +55,7 @@ import type { View } from './view';
  *
  * `undefined` means the same as a missing option.
  */
-export interface TimelineOptions<TItem extends AnyItem = AnyItem, TCommands extends object = AnyCommands> {
+export interface TimelineOptions<TItem extends Item = Item, TCommands extends object = AnyCommands> {
   /**
    * The Items, controlled. An Item that did not change should stay the same object from one array to the next: only the
    * others are looked at again. Two Items with one id throw `duplicate-id`, here and in the other arrays of records.
@@ -66,14 +66,14 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem, TCommands exte
   /** Called with every Item after a Transaction that changed Items, controlled or not. */
   onItemsChange?(items: TItem[], transaction: Transaction<TItem>): void;
   /** The Tracks, controlled. */
-  tracks?: readonly AnyTrack[] | undefined;
+  tracks?: readonly Track[] | undefined;
   /**
    * The Tracks to start with when they are not controlled. Read once, when the Timeline is created. A Track without an
    * order key gets one that keeps its place among its siblings.
    */
-  defaultTracks?: readonly AnyTrack[] | undefined;
+  defaultTracks?: readonly Track[] | undefined;
   /** Called with every Track after a Transaction that changed Tracks, controlled or not. */
-  onTracksChange?(tracks: AnyTrack[], transaction: Transaction<TItem>): void;
+  onTracksChange?(tracks: Track[], transaction: Transaction<TItem>): void;
   /** The Selection to start with. Read once, when the Timeline is created. */
   defaultSelection?: Selection | undefined;
   /**
@@ -82,8 +82,10 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem, TCommands exte
    */
   bindings?: ListOption<Binding<TCommands>>;
   /**
-   * The lists of the Plugins, such as the Constraints, by name. A list replaces what the Plugins give. A function gets
-   * it and returns the list to use, which is the way to add to it or to replace an entry by its key.
+   * The lists of the Plugins, such as the Constraints, by name. The Timeline wins over the Plugins: first the entries
+   * of each Plugin are merged in the order of the Plugins, where an entry with the key of an earlier one replaces it in
+   * place, as a Plugin option such as `editingPlugin({ constraints })` gives them. Then a list here replaces that list,
+   * and a function gets it and returns the list to use, which is the way to add to it or to replace an entry by its key.
    */
   lists?: ListOptions<TItem> | undefined;
   /** What may happen to every Item, unless its Track, its type or the Item itself says otherwise. */
@@ -110,7 +112,7 @@ export interface TimelineOptions<TItem extends AnyItem = AnyItem, TCommands exte
 }
 
 /** The payload of each event, by name. */
-export interface TimelineEvents<TItem extends AnyItem = AnyItem> {
+export interface TimelineEvents<TItem extends Item = Item> {
   /** After a Transaction committed. */
   transaction: Transaction<TItem>;
   /** A text for screen readers about what keys did, such as a step of a grab. An adapter puts it in a live region. */
@@ -118,7 +120,7 @@ export interface TimelineEvents<TItem extends AnyItem = AnyItem> {
 }
 
 /** What a `beforeCommit` hook knows besides the writer. */
-export interface BeforeCommitContext<TItem extends AnyItem = AnyItem>
+export interface BeforeCommitContext<TItem extends Item = Item>
   extends Pick<Transaction<TItem>, 'source' | 'command' | 'meta'> {
   /**
    * What the function of the Transaction changed, before any hook ran. A hook that reacts to an edit reads it here,
@@ -136,7 +138,7 @@ export interface BeforeCommitContext<TItem extends AnyItem = AnyItem>
 }
 
 /** A hook of `beforeCommit`. It gets the writer of the Transaction, and what it is about. */
-export type BeforeCommitHook<TItem extends AnyItem = AnyItem> = (
+export type BeforeCommitHook<TItem extends Item = Item> = (
   tx: TransactionWriter<TItem>,
   context: BeforeCommitContext<TItem>,
 ) => void;
@@ -145,7 +147,7 @@ export type BeforeCommitHook<TItem extends AnyItem = AnyItem> = (
 const MAX_HOOK_ROUNDS = 100;
 
 /** A change to show before it commits: what `setPreview` takes. */
-export interface PreviewRequest<TItem extends AnyItem = AnyItem> {
+export interface PreviewRequest<TItem extends Item = Item> {
   /** The Items it is about. They stay on the page while it is shown, and a change to one of them ends it. */
   readonly ids: readonly string[];
   /** Writes the change, as the function of `transact` does: on a draft for the Preview, and again to commit. */
@@ -163,7 +165,7 @@ export interface PreviewRequest<TItem extends AnyItem = AnyItem> {
 }
 
 /** A change shown before it commits: the request it was made from, and what its commit would do. */
-export interface Preview<TItem extends AnyItem = AnyItem> extends PreviewRequest<TItem> {
+export interface Preview<TItem extends Item = Item> extends PreviewRequest<TItem> {
   /** Each Item that the commit would change or add, as it would leave it, and each Item of `ids`, by id. */
   readonly items: ReadonlyMap<string, TItem>;
   /** The ids of the Items that the commit would remove. */
@@ -171,7 +173,7 @@ export interface Preview<TItem extends AnyItem = AnyItem> extends PreviewRequest
 }
 
 /** What a draft of a request gives: its diff with the hooks, and whether the write alone changes anything. */
-interface PreviewResult<TItem extends AnyItem> {
+interface PreviewResult<TItem extends Item> {
   diff: Pick<Transaction<TItem>, 'items' | 'tracks'> | null;
   changes: boolean;
 }
@@ -183,7 +185,7 @@ class WriteFailed extends Error {}
  * A Timeline. `TCommands` are its Commands, which `createTimeline` takes from the Plugins of its list. Code that gets a
  * Timeline without them, such as a View or a component below a context, names the Commands it runs: `run<Contract>`.
  */
-export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands extends object = NoCommands> {
+export interface TimelineInstance<TItem extends Item = Item, TCommands extends object = NoCommands> {
   /**
    * The state of the Timeline. A listener runs outside the Command that runs, so its Transactions are not labeled as
    * the Command's.
@@ -192,7 +194,7 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
     /** The Items by id. For controlled Items, the ones that the owner passed last. */
     readonly items: Readable<ReadonlyMap<string, TItem>>;
     /** The Tracks by id. For controlled Tracks, the ones that the owner passed last. */
-    readonly tracks: Readable<ReadonlyMap<string, AnyTrack>>;
+    readonly tracks: Readable<ReadonlyMap<string, Track>>;
     /** The Tracks in display order, without the Tracks below a collapsed one. */
     readonly visibleTracks: Readable<readonly VisibleTrack[]>;
     readonly selection: Readable<Selection>;
@@ -274,7 +276,7 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
    * The options of an Item that a level sets, where the most specific level wins. The package of an option fills in its
    * default, as `itemOptionsOf` of `@timelined/presets` does. Throws for an Item that does not exist.
    */
-  getItemOptions(id: string): Readonly<Partial<ItemOptions>>;
+  getPartialItemOptions(id: string): Readonly<Partial<ItemOptions>>;
   /** The attributes that the Plugins give the element of an Item. Throws for an Item that does not exist. */
   getItemAttributes(id: string): Readonly<Record<string, string>>;
   /**
@@ -307,7 +309,7 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
    * one with its id, and a removed one goes if it is there, with the Items that are still on a removed Track.
    */
   apply(
-    diff: { items?: RecordsDiff<TItem> | undefined; tracks?: RecordsDiff<AnyTrack> | undefined },
+    diff: { items?: RecordsDiff<TItem> | undefined; tracks?: RecordsDiff<Track> | undefined },
     meta?: TransactionMeta,
   ): Transaction<TItem> | null;
   /** Listens to an event. Returns the function that stops listening. */
@@ -326,7 +328,7 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
  * saw of a change is its place, so a change of another field leaves a Preview on, which shows the new value. An id
  * that was no Item before has not moved.
  */
-function movedAway(before: AnyItem | undefined, after: AnyItem | undefined): boolean {
+function movedAway(before: Item | undefined, after: Item | undefined): boolean {
   if (before === undefined) {
     return false;
   }
@@ -358,7 +360,7 @@ function byId<TRecord extends { id: string }>(
 }
 
 /** A Timeline without Plugins: it renders, pans, zooms and plays, and nothing can be selected or edited. */
-export function createTimeline<TItem extends AnyItem = AnyItem>(
+export function createTimeline<TItem extends Item = Item>(
   options?: TimelineOptions<TItem> & { plugins?: undefined },
 ): TimelineInstance<TItem>;
 /**
@@ -368,14 +370,14 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
  * loosely, by name.
  */
 export function createTimeline<
-  TItem extends AnyItem = AnyItem,
+  TItem extends Item = Item,
   const TPlugins extends readonly AnyPlugin<TItem>[] = readonly AnyPlugin<TItem>[],
 >(
   options: Omit<TimelineOptions<TItem, BindableCommands<TPlugins>>, 'plugins'> & {
     plugins?: TPlugins | undefined;
   } & CheckPlugins<TPlugins>,
 ): TimelineInstance<TItem, CommandsOf<TPlugins>>;
-export function createTimeline<TItem extends AnyItem = AnyItem>(
+export function createTimeline<TItem extends Item = Item>(
   initialOptions: object = {},
   // biome-ignore lint/suspicious/noExplicitAny: the overloads type the result, and this signature takes both of them.
 ): TimelineInstance<TItem, any> {
@@ -399,7 +401,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   // What the owner of controlled records was last told. A change that the owner did not take leaves the base of the
   // Preview, which then shows the records as they are.
   const reportedItems = createReported<ReadonlyMap<string, TItem>>(() => batch(refreshPreview));
-  const reportedTracks = createReported<ReadonlyMap<string, AnyTrack>>(() => batch(refreshPreview));
+  const reportedTracks = createReported<ReadonlyMap<string, Track>>(() => batch(refreshPreview));
 
   // Each call of `use`, so its remover removes its own entry, also when the same Plugin was added twice.
   const addedEntries: { plugin: AnyPlugin<TItem> }[] = [];
@@ -461,7 +463,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
 
   // Item records are immutable, so the options of one stay the same until the Tracks or the options change.
   let optionsCache: {
-    tracks: ReadonlyMap<string, AnyTrack>;
+    tracks: ReadonlyMap<string, Track>;
     itemOptions: PartialItemOptions;
     itemTypes: TimelineConfig<TItem>['itemTypes'];
     byItem: WeakMap<TItem, Partial<ItemOptions>>;
@@ -475,7 +477,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   }
 
   /** The Tracks that a Transaction builds on, as `baseItems`. */
-  function baseTracks(): ReadonlyMap<string, AnyTrack> {
+  function baseTracks(): ReadonlyMap<string, Track> {
     return reportedTracks.get() ?? tracks.get();
   }
 
@@ -716,7 +718,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
   /** Runs `use` with a draft of these records, which a `transact` inside it joins. */
   function withDraft<TResult>(
     fromItems: ReadonlyMap<string, TItem>,
-    fromTracks: ReadonlyMap<string, AnyTrack>,
+    fromTracks: ReadonlyMap<string, Track>,
     newId: DraftContext<TItem>['newItemId'],
     use: (current: Draft<TItem>) => TResult,
   ): TResult {
@@ -1092,7 +1094,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
       return timeline.transact(tx => writeDiff(tx, diff), meta);
     },
     getItem: id => items.get().get(id),
-    getItemOptions(id) {
+    getPartialItemOptions(id) {
       const item = items.get().get(id);
       if (!item) {
         throw new TimelinedError('unknown-item', `The Item "${id}" does not exist.`);

@@ -1,4 +1,4 @@
-import type { AnyItem, TimelineInstance, TransactionWriter } from '@timelined/core';
+import type { Item, TimelineInstance, TransactionWriter } from '@timelined/core';
 import type { GestureChange, SplitChange } from './change';
 import { changed, takesChange } from './change';
 import { checkFinite, checkInteger } from './check';
@@ -8,7 +8,7 @@ import { itemOptionsOf } from './item-options';
 import type { GrabPart } from './messages';
 
 /** The Items of the Selection, in its order. An id that is not an Item, or not yet, is left out. */
-export function selectedItems(timeline: TimelineInstance): AnyItem[] {
+export function selectedItems(timeline: TimelineInstance): Item[] {
   return timeline.state.selection.get().ids.flatMap(id => timeline.getItem(id) ?? []);
 }
 
@@ -16,7 +16,7 @@ export function selectedItems(timeline: TimelineInstance): AnyItem[] {
  * The selected Items whose options let them take a move or a resize: the group of that change. Every Gesture and
  * Command that moves or resizes the selected Items starts from it, so they agree on which Items change.
  */
-export function itemsTaking(timeline: TimelineInstance, change: GestureChange): AnyItem[] {
+export function itemsTaking(timeline: TimelineInstance, change: GestureChange): Item[] {
   return selectedItems(timeline).filter(item => takesChange(item, itemOptionsOf(timeline, item.id), change));
 }
 

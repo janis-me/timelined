@@ -1,7 +1,7 @@
 import { checkItem } from './check';
 import { TimelinedError } from './errors';
 import { checkTrackOrder, type OrderKey, orderAfter } from './order';
-import { type AnyItem, type AnyTrack, byTime, type Selection, touches } from './records';
+import { byTime, type Item, type Selection, type Track, touches } from './records';
 
 /** The changes to one kind of record. A record that ends up as it started is in none of the three. */
 export interface RecordsDiff<TRecord> {
@@ -47,7 +47,7 @@ export interface TransactionMeta {
 }
 
 /** One committed change of the document. */
-export interface Transaction<TItem extends AnyItem = AnyItem> {
+export interface Transaction<TItem extends Item = Item> {
   /** From `createId` of the Timeline, or else a random UUID. */
   id: string;
   /** Where the Transaction came from. */
@@ -59,7 +59,7 @@ export interface Transaction<TItem extends AnyItem = AnyItem> {
   /** The changes to the Items. */
   items: RecordsDiff<TItem>;
   /** The changes to the Tracks. */
-  tracks: RecordsDiff<AnyTrack>;
+  tracks: RecordsDiff<Track>;
   /**
    * The Selection before the Transaction, and after it: with what `tx.setSelection` set, and without the Items that
    * it removed. With controlled Items those go only when the owner passes the Items back, so `after` can still have
@@ -69,7 +69,7 @@ export interface Transaction<TItem extends AnyItem = AnyItem> {
 }
 
 /** What the function of `transact` and a `beforeCommit` hook write with. */
-export interface TransactionWriter<TItem extends AnyItem = AnyItem> {
+export interface TransactionWriter<TItem extends Item = Item> {
   /** Ends the Transaction without a change: `transact` returns `null`, and nothing is emitted. */
   abort(): void;
   /** What changed since the start of the Transaction, squashed, as the committed Transaction will have it. */
@@ -77,7 +77,7 @@ export interface TransactionWriter<TItem extends AnyItem = AnyItem> {
   /** An Item as the Transaction has it so far. */
   getItem(id: string): TItem | undefined;
   /** A Track as the Transaction has it so far. */
-  getTrack(id: string): AnyTrack | undefined;
+  getTrack(id: string): Track | undefined;
   /** The Items of a Track that overlap a range of times, as the Transaction has them so far, in time order. */
   queryRange(trackId: string | undefined, start: number, end: number): TItem[];
   /**
@@ -98,14 +98,14 @@ export interface TransactionWriter<TItem extends AnyItem = AnyItem> {
    * Adds a Track. Throws for an id that another Track has. A Track without an order key gets one after its siblings,
    * unless a sibling has none.
    */
-  addTrack(track: AnyTrack): void;
+  addTrack(track: Track): void;
   /**
    * Changes the fields of the patch on a Track. Throws for a Track that does not exist. A Track that moves to another
    * parent goes after its new siblings, unless the patch sets `order`.
    */
-  updateTrack(id: string, patch: Partial<Omit<AnyTrack, 'id'>>): void;
+  updateTrack(id: string, patch: Partial<Omit<Track, 'id'>>): void;
   /** Sets the whole Track: replaces the one with its id, which keeps its place in the order, or adds it. */
-  putTrack(track: AnyTrack): void;
+  putTrack(track: Track): void;
   /** Also removes the Items of the Track and every Track below it. */
   removeTrack(id: string): void;
   /**
@@ -116,16 +116,16 @@ export interface TransactionWriter<TItem extends AnyItem = AnyItem> {
   setSelection(selection: Selection): void;
 }
 
-interface DraftResult<TItem extends AnyItem> {
+interface DraftResult<TItem extends Item> {
   /** The same map as before when no Item changed. */
   items: ReadonlyMap<string, TItem>;
   /** The same map as before when no Track changed. */
-  tracks: ReadonlyMap<string, AnyTrack>;
+  tracks: ReadonlyMap<string, Track>;
   transaction: Pick<Transaction<TItem>, 'items' | 'tracks'>;
 }
 
 /** The changes of a running Transaction, before it commits. */
-export interface Draft<TItem extends AnyItem> {
+export interface Draft<TItem extends Item> {
   /** What the function of `transact` and the hooks write with. */
   writer: TransactionWriter<TItem>;
   /** Starts a round of hooks. `roundChanged` then says whether a record differs from how the round found it. */
@@ -278,7 +278,7 @@ function createRecords<TRecord extends { id: string }>(base: ReadonlyMap<string,
 }
 
 /** What a draft needs from its Timeline: the Items of a Track as they were, and the ids of new Items. */
-export interface DraftContext<TItem extends AnyItem> {
+export interface DraftContext<TItem extends Item> {
   /** The Items of a Track that overlap a range of times in the records that the draft starts from. */
   queryBase(trackId: string | undefined, start: number, end: number): TItem[];
   /** The id of a new Item made from `source`. */
@@ -286,9 +286,9 @@ export interface DraftContext<TItem extends AnyItem> {
 }
 
 /** A draft that collects changes against the Items and Tracks it starts from, and leaves them as they are. */
-export function createDraft<TItem extends AnyItem>(
+export function createDraft<TItem extends Item>(
   baseItems: ReadonlyMap<string, TItem>,
-  baseTracks: ReadonlyMap<string, AnyTrack>,
+  baseTracks: ReadonlyMap<string, Track>,
   context: DraftContext<TItem>,
 ): Draft<TItem> {
   const items = createRecords(baseItems, 'Item');

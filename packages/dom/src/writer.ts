@@ -1,4 +1,4 @@
-import type { AnyItem, Preview, Readable, View } from '@timelined/core';
+import type { Item, Preview, Readable, View } from '@timelined/core';
 import { type Cleanup, combine } from './cleanup';
 import { writeWhilePlaying } from './playing';
 import { firstItem, type Registry } from './registry';
@@ -27,7 +27,7 @@ function withPrevious<T>(readable: Readable<T>, listener: (next: T, previous: T)
 }
 
 /** The ids whose records differ between two maps of Items, with the ones that only one of them has. */
-function changedIds(next: ReadonlyMap<string, AnyItem>, previous: ReadonlyMap<string, AnyItem>): Set<string> {
+function changedIds(next: ReadonlyMap<string, Item>, previous: ReadonlyMap<string, Item>): Set<string> {
   const ids = new Set<string>();
   for (const [id, item] of next) {
     if (previous.get(id) !== item) {
@@ -149,7 +149,7 @@ export function createWriter(view: View, registry: Registry): Writer {
    * The overlap of every registered Item on a Track that one of these records was or is on, and of the records
    * themselves, so an Item that is gone while its element is still registered loses it.
    */
-  const writeOverlapOn = (records: Iterable<AnyItem | undefined>): void => {
+  const writeOverlapOn = (records: Iterable<Item | undefined>): void => {
     const tracks = new Set<string | undefined>();
     const ids = new Set<string>();
     for (const record of records) {

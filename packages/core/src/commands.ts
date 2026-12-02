@@ -1,4 +1,4 @@
-import type { AnyItem } from './records';
+import type { Item } from './records';
 import type { TimelineInstance } from './timeline';
 import type { View } from './view';
 
@@ -45,7 +45,7 @@ export type CommandFunctions<TCommands extends object = NoCommands> = string ext
     };
 
 /** What a Command gets besides its argument. `TCommands` are the Commands that it may run through the Timeline. */
-export interface CommandContext<TItem extends AnyItem = AnyItem, TCommands extends object = NoCommands> {
+export interface CommandContext<TItem extends Item = Item, TCommands extends object = NoCommands> {
   /** The Timeline that runs the Command. */
   timeline: TimelineInstance<TItem, TCommands>;
   /** The View that the input came through, such as a key. `null` for a call from code. */
@@ -56,7 +56,7 @@ export interface CommandContext<TItem extends AnyItem = AnyItem, TCommands exten
  * The definition of a Command: what a Plugin brings for each Command in `commands`. `TArgs` is its argument,
  * `undefined` for one that takes none, and `TCommands` are the Commands that it may run through the Timeline.
  */
-export interface CommandDef<TArgs, TItem extends AnyItem = AnyItem, TCommands extends object = NoCommands> {
+export interface CommandDef<TArgs, TItem extends Item = Item, TCommands extends object = NoCommands> {
   /**
    * Does what the Command does. Returns `false` when it did nothing, and a key bound to it then goes to the page.
    * Returning nothing counts as `true`.
@@ -69,6 +69,6 @@ export interface CommandDef<TArgs, TItem extends AnyItem = AnyItem, TCommands ex
  * The definition of each Command of `TCommands`, which may run `TSees` through the Timeline: the type of the `commands`
  * of a Plugin. Each Command of the interface needs one.
  */
-export type CommandDefs<TCommands extends object, TItem extends AnyItem = AnyItem, TSees extends object = TCommands> = {
+export type CommandDefs<TCommands extends object, TItem extends Item = Item, TSees extends object = TCommands> = {
   [TName in keyof TCommands]-?: CommandDef<ArgumentOf<TCommands, TName>, TItem, TSees>;
 };

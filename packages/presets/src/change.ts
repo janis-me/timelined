@@ -1,4 +1,4 @@
-import type { AnyItem, VisibleTrack } from '@timelined/core';
+import type { Item, VisibleTrack } from '@timelined/core';
 import type { EditorItemOptions } from './item-options';
 
 /**
@@ -20,7 +20,7 @@ export interface SplitChange {
  * Whether the options of an Item allow a change, and for a resize, whether it has a duration. An Item that is not
  * selectable takes no change, also when it was selected before its options said so.
  */
-export function takesChange(item: AnyItem, options: EditorItemOptions, change: GestureChange): boolean {
+export function takesChange(item: Item, options: EditorItemOptions, change: GestureChange): boolean {
   if (!options.selectable) {
     return false;
   }
@@ -33,9 +33,9 @@ export function takesChange(item: AnyItem, options: EditorItemOptions, change: G
 /** What a change does to an Item. A resize of a Point changes nothing. */
 export function changed(
   visibleTracks: readonly VisibleTrack[],
-  item: AnyItem,
+  item: Item,
   change: GestureChange,
-): Partial<Pick<AnyItem, 'start' | 'duration' | 'trackId'>> {
+): Partial<Pick<Item, 'start' | 'duration' | 'trackId'>> {
   if (change.kind === 'move') {
     return moved(visibleTracks, item, change.delta, change.trackDelta);
   }
@@ -50,10 +50,10 @@ export function changed(
 /** What a move changes on an Item. It stays on its Track when the Track delta leads off the Tracks. */
 function moved(
   visibleTracks: readonly VisibleTrack[],
-  item: AnyItem,
+  item: Item,
   delta: number,
   trackDelta: number,
-): Pick<AnyItem, 'start' | 'trackId'> {
+): Pick<Item, 'start' | 'trackId'> {
   if (trackDelta === 0) {
     return { start: item.start + delta };
   }

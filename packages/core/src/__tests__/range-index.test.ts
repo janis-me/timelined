@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createRangeIndex } from '../range-index';
-import type { AnyItem } from '../records';
+import type { Item } from '../records';
 
-function ids(items: AnyItem[]): string[] {
+function ids(items: Item[]): string[] {
   return items.map(item => item.id);
 }
 
-function indexOf(items: AnyItem[]) {
-  const index = createRangeIndex<AnyItem>();
+function indexOf(items: Item[]) {
+  const index = createRangeIndex<Item>();
   index.reset(items);
   return index;
 }
@@ -153,7 +153,7 @@ describe('the range index with an Item that is much longer than the others', () 
 
   it('contains a short Item that became as long', () => {
     const index = indexWithLong();
-    const from = short[0] as AnyItem;
+    const from = short[0] as Item;
 
     index.apply({ ...none, updated: { 'short-0': [from, { ...from, duration: 200_000 }] } }, []);
 
@@ -177,7 +177,7 @@ function randomNumbers(seed: number): (below: number) => number {
 describe('the range index after 4000 random changes to three Tracks', () => {
   const random = randomNumbers(42);
   const trackIds = [undefined, 'video', 'audio'];
-  const item = (id: string): AnyItem => {
+  const item = (id: string): Item => {
     const trackId = trackIds[random(3)];
     return {
       id,
@@ -232,7 +232,7 @@ describe('the range index after a diff with more changes than it follows one by 
     const after = before.map(from => ({ ...from, start: from.start + 5000 }));
     const index = indexOf(before);
     index.query(undefined, 0, 0);
-    const updated = Object.fromEntries(before.map((from, n) => [from.id, [from, after[n]] as [AnyItem, AnyItem]]));
+    const updated = Object.fromEntries(before.map((from, n) => [from.id, [from, after[n]] as [Item, Item]]));
 
     index.apply({ ...none, updated }, after);
 

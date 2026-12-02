@@ -1,5 +1,5 @@
 import { TimelinedError } from './errors';
-import type { AnyItem } from './records';
+import type { Item } from './records';
 
 function fail(name: string, expected: string, value: unknown): never {
   throw new TimelinedError('invalid-argument', `${name} has to be ${expected}, and is ${String(value)}.`);
@@ -49,7 +49,7 @@ export function checkAboveZero(name: string, value: number): void {
 
 /** Throws for an Item whose start is not finite, or whose duration is not finite or below 0. */
 // The names are only built for a value that fails, because this runs for every Item.
-export function checkItem(item: AnyItem): void {
+export function checkItem(item: Item): void {
   if (!Number.isFinite(item.start)) {
     fail(`The start of the Item "${item.id}"`, 'a finite number', item.start);
   }

@@ -1,7 +1,7 @@
-import { type AnyItem, createTimeline, type Plugin } from '@timelined/core';
+import { createTimeline, type Item, type Plugin } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
-const plugin: Plugin<AnyItem, { own: undefined }> = { name: 'own', commands: { own: { run: () => undefined } } };
+const plugin: Plugin<Item, { own: undefined }> = { name: 'own', commands: { own: { run: () => undefined } } };
 const binding = { key: 'x', command: 'own' } as const;
 
 /** A Timeline with each option of its config set once, as the first render of a component passes them. */

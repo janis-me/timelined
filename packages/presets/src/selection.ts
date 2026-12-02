@@ -1,8 +1,8 @@
 import {
-  type AnyItem,
   type Binding,
   batch,
   endOf,
+  type Item,
   type Plugin,
   type PluginCommands,
   type PointerHandler,
@@ -47,7 +47,7 @@ const selectionBindings: readonly Binding<SelectionCommands>[] = [
  * A click on an Item selects it alone, with Mod it toggles it, and with Shift it selects the range from the anchor to
  * it. It also moves the Focus there. A click on empty space clears the Selection, unless Shift or Mod is held.
  */
-const selectionPointer: PointerHandler<AnyItem, PluginCommands<SelectionCommands, SelectionUses>> = {
+const selectionPointer: PointerHandler<Item, PluginCommands<SelectionCommands, SelectionUses>> = {
   click({ target, shift, mod }, { timeline, view }) {
     if (target.kind === 'empty') {
       if (!(shift || mod)) {
@@ -100,7 +100,7 @@ function selectOnly(anchors: Anchors, timeline: TimelineInstance, ids: readonly 
 }
 
 /** The ids of a range of the Selection from one Item to another, as a Shift-click or Shift and an arrow key select. */
-export type SelectionRange = (context: { from: AnyItem; to: AnyItem; timeline: TimelineInstance }) => readonly string[];
+export type SelectionRange = (context: { from: Item; to: Item; timeline: TimelineInstance }) => readonly string[];
 
 /**
  * The Items of a range by default: the ones in the time span from the start of the earlier to the end of the later,
@@ -120,7 +120,7 @@ export const defaultSelectionRange: SelectionRange = ({ from, to, timeline }) =>
   }
   const start = Math.min(from.start, to.start);
   const end = Math.max(endOf(from), endOf(to));
-  const inside = (item: AnyItem) =>
+  const inside = (item: Item) =>
     item.duration === undefined
       ? item.start >= start && item.start <= end
       : item.start < end && item.start + item.duration > start;
@@ -143,11 +143,11 @@ export interface SelectionOptions {
  */
 export function selectionPlugin({
   range = defaultSelectionRange,
-}: SelectionOptions = {}): Plugin<AnyItem, SelectionCommands, SelectionUses> {
+}: SelectionOptions = {}): Plugin<Item, SelectionCommands, SelectionUses> {
   const anchors: Anchors = new WeakMap();
   // The ids of each Selection as a set, made once for all its Items.
   const selectedSets = new WeakMap<readonly string[], ReadonlySet<string>>();
-  const rangeOf = (timeline: TimelineInstance, from: AnyItem, to: AnyItem): string[] =>
+  const rangeOf = (timeline: TimelineInstance, from: Item, to: Item): string[] =>
     selectable(timeline, range({ from, to, timeline }));
   return {
     name: 'selection',

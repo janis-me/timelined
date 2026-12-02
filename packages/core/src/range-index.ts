@@ -1,8 +1,8 @@
-import { type AnyItem, byTime, endOf } from './records';
+import { byTime, endOf, type Item } from './records';
 import type { RecordsDiff } from './transaction';
 
 /** Finds the Items of a Track that overlap a range of times, without looking at every Item. */
-export interface RangeIndex<TItem extends AnyItem> {
+export interface RangeIndex<TItem extends Item> {
   /** Both ends of the range count. The result is in time order, and Items with the same start are in the order of their ids. */
   query(trackId: string | undefined, start: number, end: number): TItem[];
   /** Replaces every Item. The index is built again on the next query. */
@@ -48,7 +48,7 @@ function firstNot<TItem>(items: readonly TItem[], isBefore: (item: TItem) => boo
 }
 
 /** Eight times the duration that nine of ten Items do not exceed. */
-function limitFor(items: readonly AnyItem[]): number {
+function limitFor(items: readonly Item[]): number {
   if (items.length < MIN_SIZE_FOR_LIMIT) {
     return Number.POSITIVE_INFINITY;
   }
@@ -57,7 +57,7 @@ function limitFor(items: readonly AnyItem[]): number {
   return common > 0 ? common * 8 : Number.POSITIVE_INFINITY;
 }
 
-function build<TItem extends AnyItem>(items: readonly TItem[]): TrackIndex<TItem> {
+function build<TItem extends Item>(items: readonly TItem[]): TrackIndex<TItem> {
   const limit = limitFor(items);
   const index: TrackIndex<TItem> = { sorted: [], long: [], longest: 0, limit, sizeAtLimit: items.length };
   for (const item of items) {
@@ -73,7 +73,7 @@ function build<TItem extends AnyItem>(items: readonly TItem[]): TrackIndex<TItem
   return index;
 }
 
-function insert<TItem extends AnyItem>(index: TrackIndex<TItem>, item: TItem): void {
+function insert<TItem extends Item>(index: TrackIndex<TItem>, item: TItem): void {
   const duration = item.duration ?? 0;
   if (duration > index.limit) {
     index.long.push(item);
@@ -87,7 +87,7 @@ function insert<TItem extends AnyItem>(index: TrackIndex<TItem>, item: TItem): v
   }
 }
 
-function remove<TItem extends AnyItem>(index: TrackIndex<TItem>, item: TItem): void {
+function remove<TItem extends Item>(index: TrackIndex<TItem>, item: TItem): void {
   const at = firstNot(index.sorted, other => byTime(other, item) < 0);
   if (index.sorted[at]?.id === item.id) {
     index.sorted.splice(at, 1);
@@ -97,7 +97,7 @@ function remove<TItem extends AnyItem>(index: TrackIndex<TItem>, item: TItem): v
 }
 
 /** An empty range index. */
-export function createRangeIndex<TItem extends AnyItem>(): RangeIndex<TItem> {
+export function createRangeIndex<TItem extends Item>(): RangeIndex<TItem> {
   let source: Iterable<TItem> = [];
   // Built by the first query, so Items that are replaced as a whole and never queried cost nothing.
   let tracks: Map<string | undefined, TrackIndex<TItem>> | null = null;

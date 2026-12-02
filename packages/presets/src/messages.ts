@@ -1,10 +1,10 @@
-import type { AnyItem } from '@timelined/core';
+import type { Item } from '@timelined/core';
 
 /** What keys grab of the selected Items: their start edge, their end edge, or the whole Items. */
 export type GrabPart = 'start' | 'end' | 'item';
 
 /** What the message about a step of keys gets, in a grab or a nudge. */
-export interface StepMessageContext<TItem extends AnyItem = AnyItem> {
+export interface StepMessageContext<TItem extends Item = Item> {
   /** The Items that the step moves. */
   items: readonly TItem[];
   /** The part of the Items that the step moves. A nudge moves the whole Items. */
@@ -23,7 +23,7 @@ export interface StepMessageContext<TItem extends AnyItem = AnyItem> {
  * The texts that screen readers announce while keys edit Items. Each returns the text, and an empty text announces
  * nothing. Replace them to change the words or the language.
  */
-export interface Messages<TItem extends AnyItem = AnyItem> {
+export interface Messages<TItem extends Item = Item> {
   /** Keys grabbed the selected Items. `name` is the label, or else the id, of the Item with the Focus. */
   grab(context: { items: readonly TItem[]; name: string; part: GrabPart }): string;
   /** Another part of the grabbed Items was picked. */

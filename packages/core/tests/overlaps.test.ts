@@ -1,8 +1,8 @@
-import { type AnyItem, createTimeline } from '@timelined/core';
+import { createTimeline, type Item } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 /** `a` from 0 to 100 and `b` from 50 to 150 overlap on `t1`. `c` from 150 to 250 touches `b`. `d` is on `t2`. */
-function setup(extra: AnyItem[] = []) {
+function setup(extra: Item[] = []) {
   return createTimeline({
     defaultTracks: [{ id: 't1' }, { id: 't2' }],
     defaultItems: [

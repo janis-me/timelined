@@ -1,8 +1,11 @@
 import type { PartialItemOptions } from './item-options';
 import type { OrderKey } from './order';
 
-/** The loose base type of an Item. A Span has a `duration`, a Point does not. */
-export interface AnyItem {
+/**
+ * The base type of an Item, which an app extends with its own fields: `interface Clip extends Item { src: string }`. A
+ * Span has a `duration`, a Point does not.
+ */
+export interface Item {
   id: string;
   /** Names the kind of Item. An adapter picks the renderer by it. */
   type?: string;
@@ -19,22 +22,22 @@ export interface AnyItem {
 }
 
 /** The time where an Item ends: its start plus its duration, or its start for a Point. */
-export function endOf(item: AnyItem): number {
+export function endOf(item: Item): number {
   return item.start + (item.duration ?? 0);
 }
 
 /** Whether an Item is on a Track and touches the time from `start` to `end`, both included. */
-export function touches(item: AnyItem, trackId: string | undefined, start: number, end: number): boolean {
+export function touches(item: Item, trackId: string | undefined, start: number, end: number): boolean {
   return item.trackId === trackId && item.start <= end && endOf(item) >= start;
 }
 
 /** Sorts Items by start, and Items with the same start by id, so the order does not depend on the order of records. */
-export function byTime(a: AnyItem, b: AnyItem): number {
+export function byTime(a: Item, b: Item): number {
   return a.start - b.start || Number(a.id > b.id) - Number(a.id < b.id);
 }
 
-/** The loose base type of a Track. Tracks form a tree through `parentId`. */
-export interface AnyTrack {
+/** The base type of a Track, which an app extends with its own fields as an Item. Tracks form a tree through `parentId`. */
+export interface Track {
   id: string;
   /** The Track that this one is below. Without one, the Track is at the top level. */
   parentId?: string;

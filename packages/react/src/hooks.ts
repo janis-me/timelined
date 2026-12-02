@@ -1,11 +1,11 @@
 import {
-  type AnyItem,
   type AnyPlugin,
   type BindableCommands,
   type CheckPlugins,
   type CommandsOf,
   createTimeline,
   createView,
+  type Item,
   type Readable,
   type Selection,
   type Tick,
@@ -34,7 +34,7 @@ export function useValue<T>(readable: Readable<T>): T {
  * type AppTimeline = TimelineInstance<Clip, CommandsOf<typeof plugins>>;
  * const timeline = useTimeline<AppTimeline>();
  */
-export function useTimeline<TTimeline extends TimelineInstance<AnyItem, object> = TimelineInstance>(): TTimeline {
+export function useTimeline<TTimeline extends TimelineInstance<Item, object> = TimelineInstance>(): TTimeline {
   const timeline = use(TimelineContext);
   if (!timeline) {
     throw new Error('useTimeline must be called inside a <Timeline.Provider> or a <Timeline.Root>.');
@@ -63,12 +63,12 @@ export function useSetOptions<TOptions extends object>(
  * Mounts the Timeline while the component is on the page, so the setups of its Plugins run while one of its users is.
  * Every user mounts it: the setups are undone when the last one goes.
  */
-export function useMount(timeline: TimelineInstance<AnyItem, object> | null): void {
+export function useMount(timeline: TimelineInstance<Item, object> | null): void {
   useEffect(() => timeline?.mount(), [timeline]);
 }
 
 /** A Timeline without Plugins that lives as long as the component. It gets the options of every render. */
-export function useCreateTimeline<TItem extends AnyItem = AnyItem>(
+export function useCreateTimeline<TItem extends Item = Item>(
   options?: TimelineOptions<TItem> & { plugins?: undefined },
 ): TimelineInstance<TItem>;
 /**
@@ -77,7 +77,7 @@ export function useCreateTimeline<TItem extends AnyItem = AnyItem>(
  * Plugins, which the Timeline sets up again.
  */
 export function useCreateTimeline<
-  TItem extends AnyItem = AnyItem,
+  TItem extends Item = Item,
   const TPlugins extends readonly AnyPlugin<TItem>[] = readonly AnyPlugin<TItem>[],
 >(
   options: Omit<TimelineOptions<TItem, BindableCommands<TPlugins>>, 'plugins'> & {
@@ -85,7 +85,7 @@ export function useCreateTimeline<
   } & CheckPlugins<TPlugins>,
 ): TimelineInstance<TItem, CommandsOf<TPlugins>>;
 // biome-ignore lint/suspicious/noExplicitAny: the overloads type the result, and this signature takes both of them.
-export function useCreateTimeline(options: object = {}): TimelineInstance<AnyItem, any> {
+export function useCreateTimeline(options: object = {}): TimelineInstance<Item, any> {
   // The cast: the overloads take the options, typed by the Plugins of their list.
   const timelineOptions = options as TimelineOptions;
   const [timeline] = useState(() => createTimeline(timelineOptions));
@@ -108,7 +108,7 @@ export function useCreateView(timeline: TimelineInstance, options: ViewOptions =
  * Every Item of the Timeline above, by id. The component renders again on every change of the Items. `TItem` is the
  * claim of the caller, as in `useTimeline`.
  */
-export function useItems<TItem extends AnyItem = AnyItem>(): ReadonlyMap<string, TItem> {
+export function useItems<TItem extends Item = Item>(): ReadonlyMap<string, TItem> {
   return useValue(useTimeline<TimelineInstance<TItem>>().state.items);
 }
 
@@ -117,7 +117,7 @@ export function useItems<TItem extends AnyItem = AnyItem>(): ReadonlyMap<string,
  * changes, as a Transaction keeps the objects of the Items it does not change. `TItem` is the claim of the caller, as in
  * `useTimeline`.
  */
-export function useItem<TItem extends AnyItem = AnyItem>(id: string): TItem | undefined {
+export function useItem<TItem extends Item = Item>(id: string): TItem | undefined {
   return useItemOf(useTimeline<TimelineInstance<TItem>>(), id);
 }
 
@@ -127,7 +127,7 @@ export function useItem<TItem extends AnyItem = AnyItem>(id: string): TItem | un
  * of the part that shows: a component that uses it renders again in every frame in which the Preview changes its
  * Item. The DOM package places the Item without it. `TItem` is the claim of the caller, as in `useTimeline`.
  */
-export function usePreviewItem<TItem extends AnyItem = AnyItem>(id: string): TItem | undefined {
+export function usePreviewItem<TItem extends Item = Item>(id: string): TItem | undefined {
   const timeline = useTimeline<TimelineInstance<TItem>>();
   const subscribe = useCallback(
     (onChange: () => void) => {
@@ -145,7 +145,7 @@ export function usePreviewItem<TItem extends AnyItem = AnyItem>(id: string): TIt
 }
 
 /** `useItem` for a given Timeline. An Item that only the Preview has, such as a part that a hook adds, is found too. */
-export function useItemOf<TItem extends AnyItem>(timeline: TimelineInstance<TItem>, id: string): TItem | undefined {
+export function useItemOf<TItem extends Item>(timeline: TimelineInstance<TItem>, id: string): TItem | undefined {
   const subscribe = useCallback((onChange: () => void) => timeline.state.items.subscribe(onChange), [timeline]);
   // The Preview is read and not subscribed to: an Item that only it has comes in a new list of ids, which renders it.
   const get = () => timeline.state.items.get().get(id) ?? timeline.state.preview.get()?.items.get(id);

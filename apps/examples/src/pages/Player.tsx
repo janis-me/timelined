@@ -1,6 +1,6 @@
 import {
-  type AnyItem,
   type CommandsOf,
+  type Item,
   Timeline,
   type TimelineInstance,
   useCreateTimeline,
@@ -13,7 +13,7 @@ import {
 import { playbackPlugin } from '@timelined/react/presets';
 import { type ReactNode, useEffect } from 'react';
 
-const chapters: AnyItem[] = [
+const chapters: Item[] = [
   { id: 'welcome', start: 0, duration: 12_000, label: 'Welcome' },
   { id: 'setup', start: 12_000, duration: 25_000, label: 'Setup' },
   { id: 'first-steps', start: 37_000, duration: 41_000, label: 'First steps' },
@@ -22,7 +22,7 @@ const chapters: AnyItem[] = [
 ];
 
 /** A button inside the Item jumps to the start of the chapter, and works with the keyboard. */
-function Chapter({ item }: { item: AnyItem }): ReactNode {
+function Chapter({ item }: { item: Item }): ReactNode {
   const timeline = useTimeline<PlayerTimeline>();
   return (
     <Timeline.Item className="chapter">
@@ -73,7 +73,7 @@ function Controls({ view }: { view: View }): ReactNode {
 const plugins = [playbackPlugin()];
 
 /** The Timeline of the page, with the Commands of its Plugins, for the components below its Provider. */
-type PlayerTimeline = TimelineInstance<AnyItem, CommandsOf<typeof plugins>>;
+type PlayerTimeline = TimelineInstance<Item, CommandsOf<typeof plugins>>;
 
 /** A Timeline that nothing edits: chapters to jump to, and a playhead that the View follows. */
 export function Player(): ReactNode {

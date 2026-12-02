@@ -1,10 +1,10 @@
 import {
-  type AnyItem,
-  type AnyTrack,
   type CommandsOf,
+  type Item,
   type Plugin,
   Timeline,
   type TimelineInstance,
+  type Track,
   useCreateTimeline,
   usePlaying,
   usePreviewItem,
@@ -15,7 +15,7 @@ import { type Constraint, editingPlugin, editorPreset, type ItemPatch } from '@t
 import type { ReactNode } from 'react';
 import { TryThis } from '../TryThis';
 
-const tracks: AnyTrack[] = [{ id: 'voice' }, { id: 'music' }];
+const tracks: Track[] = [{ id: 'voice' }, { id: 'music' }];
 
 const trackNames: Record<string, string> = { voice: 'Voice', music: 'Music' };
 
@@ -23,7 +23,7 @@ const trackNames: Record<string, string> = { voice: 'Voice', music: 'Music' };
  * A region plays a part of a recording: from `offset` into it, for its duration. `seed` stands for the samples of the
  * recording, and `length` is how long the recording is. All in milliseconds.
  */
-interface Region extends AnyItem {
+interface Region extends Item {
   seed: number;
   offset: number;
   length: number;
@@ -56,7 +56,7 @@ const regions: Region[] = [
 ];
 
 /** An Item component gets the loose Item type, so the fields of the app are checked before they are read. */
-function isRegion(item: AnyItem): item is Region {
+function isRegion(item: Item): item is Region {
   return 'seed' in item && 'offset' in item && 'length' in item;
 }
 
@@ -92,7 +92,7 @@ function waveformPath(seed: number, length: number): string {
 }
 
 /** The part of the recording that the region plays, cut out of the whole waveform by the view box of the drawing. */
-function RegionItem({ item }: { item: AnyItem }): ReactNode {
+function RegionItem({ item }: { item: Item }): ReactNode {
   // As a trim shows it while it goes on, so the sound stays in place during the drag and not only after it.
   const shown = usePreviewItem(item.id) ?? item;
   if (!(isRegion(item) && isRegion(shown))) {
@@ -166,7 +166,7 @@ const keepSoundInPlace: Plugin<Region> = {
 const plugins = [...editorPreset({ editing: editingPlugin({ constraints }) }), keepSoundInPlace];
 
 /** The Timeline of the page, with the Commands of its Plugins, for the components below its Provider. */
-type AudioTimeline = TimelineInstance<AnyItem, CommandsOf<typeof plugins>>;
+type AudioTimeline = TimelineInstance<Item, CommandsOf<typeof plugins>>;
 
 function Transport(): ReactNode {
   const timeline = useTimeline<AudioTimeline>();

@@ -1,9 +1,9 @@
-import { type AnyItem, createTimeline, type Transaction } from '@timelined/core';
+import { createTimeline, type Item, type Transaction } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 /** `a` and `b`, with `a` selected. */
 function setup() {
-  const timeline = createTimeline<AnyItem>({
+  const timeline = createTimeline<Item>({
     defaultItems: [
       { id: 'a', start: 0, duration: 100 },
       { id: 'b', start: 200, duration: 100 },

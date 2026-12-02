@@ -1,4 +1,4 @@
-import type { AnyItem, AnyTrack } from './records';
+import type { Item, Track } from './records';
 
 /**
  * The options of an Item, by name. The core has none: a package adds its own by declaration merging, as
@@ -22,13 +22,13 @@ export type PartialItemOptions = { [Key in keyof ItemOptions]?: ItemOptions[Key]
  * What all Items of one type share, by the name in `item.type`. A package adds fields to it by declaration merging,
  * as `@timelined/presets` adds `onSplit`. `_TItem` is the type of the Items, for those fields: the core has none.
  */
-export interface ItemTypeDef<_TItem extends AnyItem = AnyItem> {
+export interface ItemTypeDef<_TItem extends Item = Item> {
   /** The options of the type. They win over the Track and the Timeline, and lose to the options of an Item. */
   options?: PartialItemOptions;
 }
 
 /** The type of an Item, "default" for an Item without one. */
-function itemTypeOf<TItem extends AnyItem>(
+function itemTypeOf<TItem extends Item>(
   item: TItem,
   itemTypes: Readonly<Record<string, ItemTypeDef<TItem>>> | undefined,
 ): ItemTypeDef<TItem> | undefined {
@@ -40,9 +40,9 @@ function itemTypeOf<TItem extends AnyItem>(
  * from the inside out, and the Timeline. An undefined value falls back to the next level. An option that no level sets
  * is left out.
  */
-export function resolveItemOptions<TItem extends AnyItem>(
+export function resolveItemOptions<TItem extends Item>(
   item: TItem,
-  tracks: ReadonlyMap<string, AnyTrack>,
+  tracks: ReadonlyMap<string, Track>,
   timelineOptions: PartialItemOptions | undefined,
   itemTypes: Readonly<Record<string, ItemTypeDef<TItem>>> | undefined,
 ): Partial<ItemOptions> {

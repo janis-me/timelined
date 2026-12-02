@@ -1,12 +1,12 @@
 import {
-  type AnyItem,
-  type AnyTrack,
+  type Item,
   invertDiff,
   type Plugin,
   type Readable,
   type RecordsDiff,
   TimelinedError,
   type TimelineInstance,
+  type Track,
   type Transaction,
 } from '@timelined/core';
 import { composeDiffs } from './compose';
@@ -54,7 +54,7 @@ export interface HistoryState {
 }
 
 /** The history Plugin, with its state and its actions, which also work outside of a key or a Command. */
-export interface HistoryPlugin<TItem extends AnyItem = AnyItem> extends Plugin<TItem, HistoryCommands> {
+export interface HistoryPlugin<TItem extends Item = Item> extends Plugin<TItem, HistoryCommands> {
   /** What the history can do now. A listener runs when `canUndo` or `canRedo` changes. */
   readonly state: Readable<HistoryState>;
   /** Returns whether a step was undone. False before the Timeline is mounted. */
@@ -66,9 +66,9 @@ export interface HistoryPlugin<TItem extends AnyItem = AnyItem> extends Plugin<T
 }
 
 /** One step: what it changed, and of which Command, source and records it came, for the grouping. */
-interface Step<TItem extends AnyItem> {
+interface Step<TItem extends Item> {
   items: RecordsDiff<TItem>;
-  tracks: RecordsDiff<AnyTrack>;
+  tracks: RecordsDiff<Track>;
   command: string | undefined;
   source: Transaction['source'];
   /** When its last change was recorded, in milliseconds. */
@@ -100,7 +100,8 @@ const changes = (diffs: Diffs): boolean => touchedIds(diffs).size > 0;
  * `remote`), its own (source `history`), and those whose `meta.history` is `'ignore'`. An undo makes the inverted diff
  * with `timeline.apply`, so it keeps a change made since to other fields, and goes through the owner of controlled
  * Items. An undo restores the Selection from before the step, and a redo the one from after it. Make it once, and
- * pass the same object to the Timeline. It keeps the history of one Timeline: set up on another one, it starts empty.
+ * pass the same object to the Timeline. It keeps the history of one Timeline: set up on another one, it starts empty,
+ * and its setup throws while it is still mounted on the first one, so make one for each Timeline.
  * `TItem` is the Item type of that Timeline.
  *
  * ```ts
@@ -108,7 +109,7 @@ const changes = (diffs: Diffs): boolean => touchedIds(diffs).size > 0;
  * const timeline = createTimeline({ plugins: [...editorPreset(), undo] });
  * ```
  */
-export function historyPlugin<TItem extends AnyItem = AnyItem>(options: HistoryOptions = {}): HistoryPlugin<TItem> {
+export function historyPlugin<TItem extends Item = Item>(options: HistoryOptions = {}): HistoryPlugin<TItem> {
   const { limit = 100, groupWithin = 500, bindings = true } = options;
   const done: Step<TItem>[] = [];
   const undone: Step<TItem>[] = [];
@@ -235,6 +236,13 @@ export function historyPlugin<TItem extends AnyItem = AnyItem>(options: HistoryO
         ]
       : [],
     setup(own) {
+      if (timeline && timeline !== own) {
+        // One object holds the steps of one Timeline: make one for each Timeline.
+        throw new TimelinedError(
+          'invalid-argument',
+          'This history Plugin is mounted on another Timeline. Make one historyPlugin() for each Timeline.',
+        );
+      }
       if (recordedOn !== own) {
         plugin.clear();
         recordedOn = own;

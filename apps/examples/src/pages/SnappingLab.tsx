@@ -1,8 +1,8 @@
 import {
-  type AnyItem,
-  type AnyTrack,
+  type Item,
   Timeline,
   type TimelineInstance,
+  type Track,
   useCreateTimeline,
   useCreateView,
   useValue,
@@ -22,12 +22,12 @@ import { TryThis } from '../TryThis';
 // made again, for each snap distance.
 const others = editorPreset({ snapping: false });
 
-const tracks: AnyTrack[] = [{ id: 'markers' }, { id: 'a' }, { id: 'b' }];
+const tracks: Track[] = [{ id: 'markers' }, { id: 'a' }, { id: 'b' }];
 
 const trackNames: Record<string, string> = { markers: 'Markers', a: 'Clips A', b: 'Clips B' };
 
 // Milliseconds.
-const items: AnyItem[] = [
+const items: Item[] = [
   { id: 'm1', trackId: 'markers', start: 2350, label: 'Beat', type: 'marker' },
   { id: 'm2', trackId: 'markers', start: 5120, label: 'Drop', type: 'marker' },
   { id: 'a1', trackId: 'a', start: 500, duration: 1700, label: 'A1' },
@@ -36,7 +36,7 @@ const items: AnyItem[] = [
   { id: 'b2', trackId: 'b', start: 4800, duration: 1600, label: 'B2' },
 ];
 
-function Clip({ item }: { item: AnyItem }): ReactNode {
+function Clip({ item }: { item: Item }): ReactNode {
   return (
     <Timeline.Item>
       <Timeline.ResizeHandle edge="start" />
@@ -46,7 +46,7 @@ function Clip({ item }: { item: AnyItem }): ReactNode {
   );
 }
 
-function Marker({ item }: { item: AnyItem }): ReactNode {
+function Marker({ item }: { item: Item }): ReactNode {
   return <Timeline.Item className="marker">{item.label}</Timeline.Item>;
 }
 

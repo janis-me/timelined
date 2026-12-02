@@ -9,11 +9,11 @@ declare module '@timelined/core' {
   }
 }
 
-describe('getItemOptions', () => {
+describe('getPartialItemOptions', () => {
   it('gives no option that no level sets, as the core has none of its own', () => {
     const timeline = createTimeline({ defaultItems: [{ id: 'a', start: 0, duration: 100 }] });
 
-    expect(timeline.getItemOptions('a')).toEqual({});
+    expect(timeline.getPartialItemOptions('a')).toEqual({});
   });
 
   it('gives each option from the most specific level that sets it', () => {
@@ -23,7 +23,7 @@ describe('getItemOptions', () => {
       itemOptions: { locked: false, color: 'red' },
     });
 
-    expect(timeline.getItemOptions('a')).toEqual({ locked: true, color: 'blue' });
+    expect(timeline.getPartialItemOptions('a')).toEqual({ locked: true, color: 'blue' });
   });
 
   it('takes the defaults of a Plugin below the options of the Timeline', () => {
@@ -33,6 +33,6 @@ describe('getItemOptions', () => {
       itemOptions: { color: 'blue' },
     });
 
-    expect(timeline.getItemOptions('a')).toEqual({ locked: true, color: 'blue' });
+    expect(timeline.getPartialItemOptions('a')).toEqual({ locked: true, color: 'blue' });
   });
 });

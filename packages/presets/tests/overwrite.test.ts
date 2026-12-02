@@ -1,10 +1,10 @@
-import { type AnyItem, createTimeline, type TimelineOptions } from '@timelined/core';
+import { createTimeline, type Item, type TimelineOptions } from '@timelined/core';
 import { overwritePlugin } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 
 /** `long` from 0 to 1000 on `t1`, `short` from 2000 to 2100 on `t1`, and `other` from 0 to 1000 on `t2`. */
 function setup(options: Omit<TimelineOptions, 'plugins'> = {}) {
-  const timeline = createTimeline<AnyItem>({
+  const timeline = createTimeline<Item>({
     defaultTracks: [{ id: 't1' }, { id: 't2' }],
     defaultItems: [
       { id: 'long', trackId: 't1', start: 0, duration: 1000 },
@@ -105,7 +105,7 @@ describe('the overwrite hook', () => {
   });
 
   it('does not let a part it cut go on to cut an overlap that was there before', () => {
-    const timeline = createTimeline<AnyItem>({
+    const timeline = createTimeline<Item>({
       defaultItems: [
         { id: 'a', start: 0, duration: 1000 },
         { id: 'b', start: 800, duration: 400 },

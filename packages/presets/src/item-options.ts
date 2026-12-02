@@ -43,10 +43,10 @@ const filled = new WeakMap<Partial<ItemOptions>, Readonly<EditorItemOptions>>();
  * ones that no level sets. Throws for an Item that does not exist.
  */
 export function itemOptionsOf(
-  timeline: Pick<TimelineInstance, 'getItemOptions'>,
+  timeline: Pick<TimelineInstance, 'getPartialItemOptions'>,
   id: string,
 ): Readonly<EditorItemOptions> {
-  const resolved = timeline.getItemOptions(id);
+  const resolved = timeline.getPartialItemOptions(id);
   let options = filled.get(resolved);
   if (!options) {
     options = { ...defaultItemOptions, ...resolved };

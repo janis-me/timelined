@@ -1,4 +1,4 @@
-import { type AnyItem, createTimeline, createView, type Plugin, type TimelineInstance } from '@timelined/core';
+import { createTimeline, createView, type Item, type Plugin, type TimelineInstance } from '@timelined/core';
 import { type EditorPresetOptions, editorPreset, type FocusCommands } from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +12,7 @@ const duplicate = expect.objectContaining({ code: 'duplicate-plugin' });
 /** A Plugin with a Command that counts its runs. */
 function counter(name = 'counter') {
   const runs = vi.fn();
-  const plugin: Plugin<AnyItem, HelloCommands> = { name, commands: { hello: { run: runs } } };
+  const plugin: Plugin<Item, HelloCommands> = { name, commands: { hello: { run: runs } } };
   return { plugin, runs };
 }
 
@@ -63,7 +63,7 @@ describe('a Plugin', () => {
       plugins: [{ name: 'locks', itemOptions: { movable: false, removable: false } }],
     });
 
-    const { movable, removable } = timeline.getItemOptions('a');
+    const { movable, removable } = timeline.getPartialItemOptions('a');
     expect([movable, removable]).toEqual([true, false]);
   });
 
@@ -74,7 +74,7 @@ describe('a Plugin', () => {
       plugins: [{ name: 'clips', itemTypes: { clip: { options: { removable: false } } } }],
     });
 
-    const { movable, removable } = timeline.getItemOptions('a');
+    const { movable, removable } = timeline.getPartialItemOptions('a');
     expect([movable, removable]).toEqual([false, false]);
   });
 
@@ -290,7 +290,7 @@ describe('the setups while a Timeline is mounted', () => {
   });
 
   it('see the Items that the same setOptions gives', () => {
-    const timeline = createTimeline<AnyItem>({ items: [] });
+    const timeline = createTimeline<Item>({ items: [] });
     timeline.mount();
     const focus: Plugin = { name: 'focus-first', setup: own => own.setFocus('a') };
 
@@ -303,7 +303,7 @@ describe('the setups while a Timeline is mounted', () => {
 describe('the beforeCommit hook of a Plugin', () => {
   it('runs from the next round on when a hook adds it during a Transaction', () => {
     const added = vi.fn();
-    const timeline = createTimeline<AnyItem>({ defaultItems: [{ id: 'a', start: 0, duration: 10 }] });
+    const timeline = createTimeline<Item>({ defaultItems: [{ id: 'a', start: 0, duration: 10 }] });
     let once = false;
     timeline.use({
       name: 'adder',
