@@ -1,4 +1,5 @@
-import type { GestureChange, TimelineInstance } from '@timelined/core';
+import type { TimelineInstance } from '@timelined/core';
+import type { GestureChange } from '@timelined/presets';
 import { constrain, itemsTaking, writeChange } from '@timelined/presets';
 
 /**

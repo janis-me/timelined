@@ -1,12 +1,13 @@
+import { createTimeline, createView, type ListOption, type ViewOptions } from '@timelined/core';
+import type { SnapContext, SnapSource } from '@timelined/presets';
 import {
-  createTimeline,
-  createView,
-  type SnapContext,
-  type SnapSource,
-  type TimelineOptions,
-  type ViewOptions,
-} from '@timelined/core';
-import { defaultSnapSources, editorPreset, gridSnap, itemsSnap, playheadSnap } from '@timelined/presets';
+  defaultSnapSources,
+  editorPreset,
+  gridSnap,
+  itemsSnap,
+  playheadSnap,
+  snappingPlugin,
+} from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 
 const invalid = expect.objectContaining({ code: 'invalid-argument' });
@@ -15,7 +16,7 @@ const invalid = expect.objectContaining({ code: 'invalid-argument' });
  * At 1 px per time unit, so a px is a time unit. `a` is selected, on the first Track from 100 to 200. `b` is on the
  * second Track from 500 to 600. Only the edges of other Items are snapped to, unless `snapSources` says otherwise.
  */
-function setup(snapSources: TimelineOptions['snapSources'] = [itemsSnap()], viewOptions: ViewOptions = {}) {
+function setup(snapSources: ListOption<SnapSource> = [itemsSnap()], viewOptions: ViewOptions = {}) {
   const timeline = createTimeline({
     plugins: editorPreset(),
     defaultTracks: [{ id: 't1' }, { id: 't2' }],
@@ -24,7 +25,7 @@ function setup(snapSources: TimelineOptions['snapSources'] = [itemsSnap()], view
       { id: 'b', trackId: 't2', start: 500, duration: 100 },
     ],
     defaultSelection: { kind: 'item', ids: ['a'] },
-    snapSources,
+    lists: { snapSources },
   });
   const view = createView(timeline, { defaultViewport: { zoom: 1 }, ...viewOptions });
   view.setWidth(2000);
@@ -172,7 +173,11 @@ describe('the priority of a snap source', () => {
 describe('a drag of a very large Selection', () => {
   it('snaps without an error, also with more edges than a function call can take arguments', () => {
     const items = Array.from({ length: 150_000 }, (_, index) => ({ id: `i${index}`, start: index * 10, duration: 5 }));
-    const timeline = createTimeline({ plugins: editorPreset(), defaultItems: items, snapSources: [playheadSnap()] });
+    const timeline = createTimeline({
+      plugins: editorPreset(),
+      defaultItems: items,
+      lists: { snapSources: [playheadSnap()] },
+    });
     timeline.commands.selectAll();
     const view = createView(timeline, { defaultViewport: { zoom: 1 } });
     view.setWidth(1000);
@@ -250,10 +255,12 @@ describe('the snap state of a View', () => {
   it('is null when a Constraint keeps the Items from reaching the time', () => {
     const { timeline, view, dragBy } = setup();
     timeline.setOptions({
-      constraints: defaults => [
-        ...defaults,
-        { key: 'short', apply: p => (p.kind === 'split' ? p : { ...p, delta: Math.min(p.delta, 250) }) },
-      ],
+      lists: {
+        constraints: defaults => [
+          ...defaults,
+          { key: 'short', apply: p => (p.kind === 'split' ? p : { ...p, delta: Math.min(p.delta, 250) }) },
+        ],
+      },
     });
 
     dragBy(295);
@@ -397,5 +404,23 @@ describe('the Mod key during a drag', () => {
     view.input({ type: 'dragMove', x: 445, trackIndex: 0, mod: false });
 
     expect(shownStart()).toBe(400);
+  });
+});
+
+describe('the sources option of the snapping Plugin', () => {
+  it('replaces the default snap sources', () => {
+    const timeline = createTimeline({ plugins: [snappingPlugin({ sources: [playheadSnap()] })] });
+
+    expect(timeline.state.config.get().lists.snapSources?.map(source => source.key)).toEqual(['playhead']);
+  });
+
+  it('gets the default snap sources with a function, and returns the list to use', () => {
+    const timeline = createTimeline({
+      plugins: [snappingPlugin({ sources: defaults => defaults.filter(source => source.key !== 'grid') })],
+    });
+
+    expect(timeline.state.config.get().lists.snapSources?.map(source => source.key)).toEqual(
+      defaultSnapSources.map(source => source.key).filter(key => key !== 'grid'),
+    );
   });
 });

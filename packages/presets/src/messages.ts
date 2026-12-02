@@ -1,4 +1,7 @@
-import type { AnyItem, GrabPart } from '@timelined/core';
+import type { AnyItem } from '@timelined/core';
+
+/** What keys grab of the selected Items: their start edge, their end edge, or the whole Items. */
+export type GrabPart = 'start' | 'end' | 'item';
 
 /** What the message about a step of keys gets, in a grab or a nudge. */
 export interface StepMessageContext<TItem extends AnyItem = AnyItem> {

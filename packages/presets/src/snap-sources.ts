@@ -1,4 +1,37 @@
-import { type AnyItem, endOf, type GestureChange, type Snap, type SnapContext, type SnapSource } from '@timelined/core';
+import { type AnyItem, endOf, type Snap, type TimelineInstance, type TimeRange, type View } from '@timelined/core';
+import type { GestureChange } from './change';
+
+/** What a snap source gets to give its times. New fields may be added to the context. */
+export interface SnapContext<TItem extends AnyItem = AnyItem> {
+  /** The Timeline of the drag. */
+  timeline: TimelineInstance<TItem>;
+  /** The View of the drag. Its zoom decides how far in time the reach in px is. */
+  view: View;
+  /** The times around the edges that move, as far as the reach goes. Only candidates in it can win. */
+  range: TimeRange;
+  /** The Items that move. Their own edges are no candidates. */
+  items: readonly TItem[];
+}
+
+/** Gives times that a drag snaps to when an edge that moves comes close to one of them. */
+export interface SnapSource<TItem extends AnyItem = AnyItem> {
+  /** Names the source, so a list can replace one of the defaults. */
+  key: string;
+  /**
+   * A time of a source with a higher priority wins over a closer time of one with a lower priority, when both are within
+   * reach. 0 without it. The grid has -1, so it counts only when no edge or Playhead is within reach.
+   */
+  priority?: number;
+  /** The times to snap to, in the unit of the TimeModel. Times outside `context.range` are ignored. */
+  candidates(context: SnapContext<TItem>): readonly number[];
+}
+
+declare module '@timelined/core' {
+  interface PluginLists<_TItem extends AnyItem = AnyItem> {
+    /** What a drag snaps to. The snapping Plugin gives `defaultSnapSources`, which its `sources` option replaces. */
+    snapSources: SnapSource<_TItem>;
+  }
+}
 
 /** The ticks of the View at its current zoom, the same ones as the Ruler's. */
 export function gridSnap(): SnapSource {

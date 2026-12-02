@@ -11,7 +11,6 @@ export type {
   CommandFunctions,
   NoCommands,
 } from './commands';
-export type { Constraint, ConstraintContext, Proposal, ProposalOf } from './constraints';
 export type { TimelinedErrorCode } from './errors';
 export { TimelinedError } from './errors';
 export type { CreateIdContext } from './ids';
@@ -25,10 +24,14 @@ export type {
   CheckPlugins,
   CommandsOf,
   ListOption,
+  ListOptions,
+  Lists,
   Plugin,
   PluginCommands,
+  PluginLists,
   TimelineConfig,
 } from './plugins';
+export { applyListOption } from './plugins';
 export type {
   DragSession,
   PointerClick,
@@ -43,14 +46,11 @@ export type {
   AnyItem,
   AnyTrack,
   Focus,
-  GestureChange,
-  GrabPart,
   Selection,
-  SplitChange,
   VisibleTrack,
 } from './records';
 export { endOf } from './records';
-export type { Snap, SnapContext, SnapSource } from './snapping';
+export type { Snap } from './snapping';
 export type { Tick, TickRequest, TimeModel } from './time-model';
 export { frames, milliseconds } from './time-model';
 export type {

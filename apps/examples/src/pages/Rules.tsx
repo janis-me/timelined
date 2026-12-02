@@ -1,13 +1,12 @@
 import {
   type AnyItem,
   type AnyTrack,
-  type Constraint,
   type ItemTypeDef,
   Timeline,
   useCreateTimeline,
   useTimeline,
 } from '@timelined/react';
-import { durationConstraint, editorPreset } from '@timelined/react/presets';
+import { type Constraint, durationConstraint, editorPreset } from '@timelined/react/presets';
 import { type ReactNode, useMemo, useState } from 'react';
 import { TryThis } from '../TryThis';
 
@@ -140,7 +139,14 @@ export function Rules(): ReactNode {
     ],
     [rules],
   );
-  const timeline = useCreateTimeline({ defaultItems: items, defaultTracks: tracks, constraints, itemTypes, plugins });
+  const timeline = useCreateTimeline({
+    defaultItems: items,
+    defaultTracks: tracks,
+    // The Timeline option, as the rules change at runtime: the Constraints of the editing Plugin go to the function.
+    lists: { constraints },
+    itemTypes,
+    plugins,
+  });
 
   return (
     <main>

@@ -1,4 +1,5 @@
-import { type Constraint, createTimeline, createView, type Transaction } from '@timelined/core';
+import { createTimeline, createView, type Transaction } from '@timelined/core';
+import type { Constraint } from '@timelined/presets';
 import { durationConstraint, editorPreset, grabMode, splitItem } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 import type { PresetOptions } from './fixtures/options';
@@ -124,7 +125,7 @@ describe('the split Command', () => {
 
   it('leaves a Preview alone when a Constraint rejects the split', () => {
     const noSplit: Constraint = { key: 'no-split', apply: proposal => (proposal.kind === 'split' ? null : proposal) };
-    const { timeline } = setup({ constraints: defaults => [...defaults, noSplit] });
+    const { timeline } = setup({ lists: { constraints: defaults => [...defaults, noSplit] } });
     showChange(timeline, { kind: 'move', delta: 10, trackDelta: 0 });
 
     timeline.commands.split({ at: 180 });
@@ -186,7 +187,9 @@ describe('the ids of the right parts', () => {
 describe('a split and the Constraints', () => {
   it('is rejected when a part would be shorter than the minimum duration', () => {
     const { timeline, transactions } = setup({
-      constraints: defaults => [...defaults.filter(rule => rule.key !== 'duration'), durationConstraint({ min: 40 })],
+      lists: {
+        constraints: defaults => [...defaults.filter(rule => rule.key !== 'duration'), durationConstraint({ min: 40 })],
+      },
     });
 
     timeline.commands.split({ at: 180 });
@@ -204,7 +207,7 @@ describe('a split and the Constraints', () => {
 
   it('can be rejected by a rule of the app, which keeps the key from the page', () => {
     const noSplit: Constraint = { key: 'no-split', apply: proposal => (proposal.kind === 'split' ? null : proposal) };
-    const { timeline, transactions } = setup({ constraints: defaults => [...defaults, noSplit] });
+    const { timeline, transactions } = setup({ lists: { constraints: defaults => [...defaults, noSplit] } });
 
     expect([timeline.commands.split({ at: 180 }), transactions.length]).toEqual([true, 0]);
   });
@@ -218,7 +221,7 @@ describe('a split and the Constraints', () => {
         return proposal;
       },
     };
-    const { timeline } = setup({ constraints: defaults => [...defaults, spy] });
+    const { timeline } = setup({ lists: { constraints: defaults => [...defaults, spy] } });
 
     timeline.commands.split({ at: 180 });
 
@@ -230,7 +233,7 @@ describe('a split and the Constraints', () => {
       key: 'later',
       apply: proposal => (proposal.kind === 'split' ? { ...proposal, at: 250 } : proposal),
     };
-    const { timeline, itemsOn } = setup({ constraints: defaults => [...defaults, later] });
+    const { timeline, itemsOn } = setup({ lists: { constraints: defaults => [...defaults, later] } });
 
     timeline.commands.split({ at: 180 });
 
@@ -245,7 +248,7 @@ describe('a split and the Constraints', () => {
       key: 'outside',
       apply: proposal => (proposal.kind === 'split' ? { ...proposal, at: 900 } : proposal),
     };
-    const { timeline, transactions } = setup({ constraints: defaults => [...defaults, outside] });
+    const { timeline, transactions } = setup({ lists: { constraints: defaults => [...defaults, outside] } });
 
     expect([timeline.commands.split({ at: 180 }), transactions.length]).toEqual([true, 0]);
   });
@@ -255,7 +258,7 @@ describe('a split and the Constraints', () => {
       key: 'later',
       apply: proposal => (proposal.kind === 'split' ? { ...proposal, at: 250 } : proposal),
     };
-    const { timeline, itemsOn } = setup({ constraints: defaults => [later, ...defaults] });
+    const { timeline, itemsOn } = setup({ lists: { constraints: defaults => [later, ...defaults] } });
 
     timeline.commands.split({ at: 180 });
 
@@ -264,7 +267,7 @@ describe('a split and the Constraints', () => {
 
   it('throws when a Constraint turns it into another kind of change', () => {
     const toMove: Constraint = { key: 'to-move', apply: () => ({ kind: 'move', delta: 0, trackDelta: 0 }) };
-    const { timeline } = setup({ constraints: defaults => [...defaults, toMove] });
+    const { timeline } = setup({ lists: { constraints: defaults => [...defaults, toMove] } });
 
     expect(() => timeline.commands.split({ at: 180 })).toThrow(invalid);
   });

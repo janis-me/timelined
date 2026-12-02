@@ -187,7 +187,7 @@ describe('the announcements of a nudge', () => {
   });
 
   it('say that it cannot go further when the Constraints stop it', () => {
-    const { timeline, messages } = setup({ constraints: [{ key: 'frozen', apply: () => null }] });
+    const { timeline, messages } = setup({ lists: { constraints: [{ key: 'frozen', apply: () => null }] } });
 
     timeline.commands.nudge({ direction: 'later' });
 
@@ -266,7 +266,7 @@ describe('the messages option of the editing Plugin', () => {
 
   it('replaces the text of a nudge that the Constraints stop', () => {
     const { timeline, messages } = setup({
-      constraints: [{ key: 'frozen', apply: () => null }],
+      lists: { constraints: [{ key: 'frozen', apply: () => null }] },
       plugins: editorPreset({ editing: editingPlugin({ messages: { limit: () => 'Geht nicht weiter.' } }) }),
     });
 

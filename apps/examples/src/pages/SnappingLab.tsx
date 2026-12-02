@@ -1,14 +1,13 @@
 import {
   type AnyItem,
   type AnyTrack,
-  type SnapSource,
   Timeline,
   useCreateTimeline,
   useCreateView,
   useValue,
   type View,
 } from '@timelined/react';
-import { editorPreset, gridSnap, itemsSnap, playheadSnap } from '@timelined/react/presets';
+import { editorPreset, gridSnap, itemsSnap, playheadSnap, type SnapSource } from '@timelined/react/presets';
 import { type ReactNode, useMemo, useState } from 'react';
 import { TryThis } from '../TryThis';
 
@@ -118,7 +117,7 @@ export function SnappingLab(): ReactNode {
     ],
     [sources],
   );
-  const timeline = useCreateTimeline({ defaultItems: items, defaultTracks: tracks, snapSources, plugins });
+  const timeline = useCreateTimeline({ defaultItems: items, defaultTracks: tracks, lists: { snapSources }, plugins });
   const view = useCreateView(timeline, { defaultViewport: { zoom: 0.12 }, snapPx });
 
   return (

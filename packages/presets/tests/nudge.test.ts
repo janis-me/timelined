@@ -118,7 +118,7 @@ describe('the nudge Command', () => {
 
   it('obeys the Constraints', () => {
     const { timeline, view } = setup({
-      constraints: defaults => [...defaults, { key: 'frozen', apply: () => null }],
+      lists: { constraints: defaults => [...defaults, { key: 'frozen', apply: () => null }] },
     });
 
     timeline.run({ command: 'nudge', args: { direction: 'later' } }, view);
