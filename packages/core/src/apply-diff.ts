@@ -1,4 +1,4 @@
-import type { AnyItem, AnyTrack } from './records';
+import type { Item, Track } from './records';
 import type { RecordsDiff, TransactionWriter } from './transaction';
 
 /** The entry of an id, only when the record has it itself, so an id such as `toString` is not read from a prototype. */
@@ -116,9 +116,9 @@ function putChanges<TRecord extends object>(
  * Writes the changes of a diff from outside into a Transaction, as `timeline.apply` does. Records are put before any is
  * removed: an Item can go to a Track that comes back, and Items move away from a Track before it is removed.
  */
-export function writeDiff<TItem extends AnyItem>(
+export function writeDiff<TItem extends Item>(
   tx: TransactionWriter<TItem>,
-  diff: { items?: RecordsDiff<TItem> | undefined; tracks?: RecordsDiff<AnyTrack> | undefined },
+  diff: { items?: RecordsDiff<TItem> | undefined; tracks?: RecordsDiff<Track> | undefined },
 ): void {
   putChanges(
     diff.tracks,

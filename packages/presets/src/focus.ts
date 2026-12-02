@@ -1,4 +1,4 @@
-import { type AnyItem, type Binding, batch, type Plugin } from '@timelined/core';
+import { type Binding, batch, type Item, type Plugin } from '@timelined/core';
 import { type FocusDirection, neighbourOf } from './neighbour';
 import type { SelectionCommands } from './selection';
 import { arrows } from './shared';
@@ -31,7 +31,7 @@ const focusBindings = Object.entries(arrows).flatMap(([key, direction]): Binding
 ]);
 
 /** Moving the Focus between Items, with the keys for it. */
-export function focusPlugin(): Plugin<AnyItem, FocusCommands, FocusUses> {
+export function focusPlugin(): Plugin<Item, FocusCommands, FocusUses> {
   return {
     name: 'focus',
     commands: {

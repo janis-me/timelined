@@ -1,4 +1,4 @@
-import { type AnyItem, type AnyTrack, Timeline, type TimelineInstance, useTimeline } from '@timelined/react';
+import { type Item, Timeline, type TimelineInstance, type Track, useTimeline } from '@timelined/react';
 import { editorPreset } from '@timelined/react/presets';
 import { type ReactNode, useEffect, useState } from 'react';
 
@@ -23,9 +23,9 @@ function randomNumbers(seed: number): (below: number) => number {
 }
 
 /** On each Track, clips of 0.2 to 2 seconds, one after the other with gaps of up to half a second. */
-function createData({ tracks, itemsPerTrack }: Size): { tracks: AnyTrack[]; items: AnyItem[] } {
+function createData({ tracks, itemsPerTrack }: Size): { tracks: Track[]; items: Item[] } {
   const random = randomNumbers(1);
-  const items: AnyItem[] = [];
+  const items: Item[] = [];
   for (let track = 0; track < tracks; track++) {
     let start = random(500);
     for (let item = 0; item < itemsPerTrack; item++) {

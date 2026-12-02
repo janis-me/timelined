@@ -1,18 +1,18 @@
-import { type AnyItem, endOf, TimelinedError, type TimelineInstance, type VisibleTrack } from '@timelined/core';
+import { endOf, type Item, TimelinedError, type TimelineInstance, type VisibleTrack } from '@timelined/core';
 import type { GestureChange, SplitChange } from './change';
 import { checkAboveZero, checkAtMost, checkFinite, checkInteger, checkLimit, checkNotNegative } from './check';
 import { itemOptionsOf } from './item-options';
 
 /** A change of one kind for a group of Items: a `Proposal` whose kind is known. */
-export type ProposalOf<TChange extends GestureChange | SplitChange, TItem extends AnyItem = AnyItem> = TChange & {
+export type ProposalOf<TChange extends GestureChange | SplitChange, TItem extends Item = Item> = TChange & {
   readonly items: readonly TItem[];
 };
 
 /** A change for a group of Items, before it is made: the Items and what would happen to all of them. */
-export type Proposal<TItem extends AnyItem = AnyItem> = ProposalOf<GestureChange | SplitChange, TItem>;
+export type Proposal<TItem extends Item = Item> = ProposalOf<GestureChange | SplitChange, TItem>;
 
 /** What a Constraint gets besides the Proposal. New fields may be added to the context. */
-export interface ConstraintContext<TItem extends AnyItem = AnyItem> {
+export interface ConstraintContext<TItem extends Item = Item> {
   /** The Timeline of the Items, to read other Items, the Tracks or the options of an Item. */
   timeline: TimelineInstance<TItem>;
 }
@@ -22,7 +22,7 @@ export interface ConstraintContext<TItem extends AnyItem = AnyItem> {
  * unchanged, a narrower one, or `null` to reject it. It cannot change which Items move, so no Item ever moves alone.
  * A rule that is only about some kinds of change returns the others unchanged.
  */
-export interface Constraint<TItem extends AnyItem = AnyItem> {
+export interface Constraint<TItem extends Item = Item> {
   /** Names the rule, so a list can replace one of the defaults. */
   key: string;
   /** Returns the change to make, which must be of the kind of the Proposal, or `null`. Its Items are ignored. */
@@ -30,7 +30,7 @@ export interface Constraint<TItem extends AnyItem = AnyItem> {
 }
 
 declare module '@timelined/core' {
-  interface PluginLists<_TItem extends AnyItem = AnyItem> {
+  interface PluginLists<_TItem extends Item = Item> {
     /**
      * The rules for every move, resize and split of a group of Items, in order. The editing Plugin gives
      * `defaultConstraints`, which its `constraints` option replaces.
@@ -42,7 +42,7 @@ declare module '@timelined/core' {
 /** The Track delta that keeps a whole group of Items on Tracks. 0 when one of them is on a Track that is not visible. */
 export function limitedTrackDelta(
   visibleTracks: readonly VisibleTrack[],
-  group: readonly AnyItem[],
+  group: readonly Item[],
   trackDelta: number,
 ): number {
   if (trackDelta === 0) {
@@ -64,7 +64,7 @@ export function limitedTrackDelta(
 }
 
 /** The Track delta that keeps a group of Items on Tracks, counting only the Items whose options let them change Track. */
-export function groupTrackDelta(timeline: TimelineInstance, items: readonly AnyItem[], trackDelta: number): number {
+export function groupTrackDelta(timeline: TimelineInstance, items: readonly Item[], trackDelta: number): number {
   return limitedTrackDelta(
     timeline.state.visibleTracks.get(),
     items.filter(item => itemOptionsOf(timeline, item.id).trackChangeable),
@@ -96,8 +96,8 @@ export function durationConstraint({
   min = 1,
   max = Number.POSITIVE_INFINITY,
 }: {
-  min?: number;
-  max?: number;
+  min?: number | undefined;
+  max?: number | undefined;
 } = {}): Constraint {
   checkNotNegative('The min of durationConstraint', min);
   // Infinity is no limit, and NaN would make every resize fail later.
@@ -146,8 +146,8 @@ export function boundsConstraint({
   start: startOption = 0,
   end: endOption = Number.POSITIVE_INFINITY,
 }: {
-  start?: number;
-  end?: number;
+  start?: number | undefined;
+  end?: number | undefined;
 } = {}): Constraint {
   // An infinity of either sign is no bound on its side.
   const start = startOption === Number.POSITIVE_INFINITY ? Number.NEGATIVE_INFINITY : startOption;
@@ -187,7 +187,7 @@ export function boundsConstraint({
 export const defaultConstraints: readonly Constraint[] = [tracksConstraint(), durationConstraint(), boundsConstraint()];
 
 /** The change after every Constraint, or `null` when one of them rejected it. */
-export function constrained<TItem extends AnyItem, TChange extends GestureChange | SplitChange>(
+export function constrained<TItem extends Item, TChange extends GestureChange | SplitChange>(
   constraints: readonly Constraint<TItem>[],
   proposal: ProposalOf<TChange, TItem>,
   context: ConstraintContext<TItem>,

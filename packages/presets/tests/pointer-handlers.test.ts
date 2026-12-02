@@ -52,7 +52,15 @@ describe('a drag handler of a Plugin', () => {
 
     view.input(onItem);
 
-    expect(drag.mock.calls[0]?.[0]).toEqual({ target: { kind: 'item', id: 'a' }, x: 150, time: 150, trackIndex: 0 });
+    expect(drag.mock.calls[0]?.[0]).toEqual({
+      target: { kind: 'item', id: 'a' },
+      x: 150,
+      time: 150,
+      trackIndex: 0,
+      shift: false,
+      alt: false,
+      mod: false,
+    });
   });
 
   it('leaves the drag to the Plugins before it when it returns null', () => {
@@ -78,14 +86,14 @@ describe('a drag handler of a Plugin', () => {
 });
 
 describe('a drag session', () => {
-  it('gets each move with its time, its Track and the Mod key', () => {
+  it('gets each move with its time, its Track and the modifier keys', () => {
     const tool = session();
     const { view } = setup(handlers({ drag: () => tool }));
     view.input(onItem);
 
     view.input({ type: 'dragMove', x: 300, trackIndex: 1, mod: true });
 
-    expect(tool.move.mock.calls).toEqual([[{ x: 300, time: 300, trackIndex: 1, mod: true }]]);
+    expect(tool.move.mock.calls).toEqual([[{ x: 300, time: 300, trackIndex: 1, shift: false, alt: false, mod: true }]]);
   });
 
   it('gets the move again when the View pans under a pointer that stands still', () => {
@@ -96,7 +104,9 @@ describe('a drag session', () => {
 
     view.panBy(100);
 
-    expect(tool.move.mock.calls.at(-1)).toEqual([{ x: 300, time: 400, trackIndex: 0, mod: false }]);
+    expect(tool.move.mock.calls.at(-1)).toEqual([
+      { x: 300, time: 400, trackIndex: 0, shift: false, alt: false, mod: false },
+    ]);
   });
 
   it('is cancelled when the drag ends cancelled', () => {
@@ -153,7 +163,7 @@ describe('a click handler of a Plugin', () => {
 
     expect([timeline.state.selection.get().ids, click.mock.calls[0]?.[0]]).toEqual([
       [],
-      { target: { kind: 'item', id: 'a' }, x: 150, time: 150, shift: true, mod: false },
+      { target: { kind: 'item', id: 'a' }, x: 150, time: 150, shift: true, alt: false, mod: false },
     ]);
   });
 

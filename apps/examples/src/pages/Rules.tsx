@@ -1,11 +1,4 @@
-import {
-  type AnyItem,
-  type AnyTrack,
-  type ItemTypeDef,
-  Timeline,
-  useCreateTimeline,
-  useTimeline,
-} from '@timelined/react';
+import { type Item, type ItemTypeDef, Timeline, type Track, useCreateTimeline, useTimeline } from '@timelined/react';
 import { type Constraint, durationConstraint, editorPreset } from '@timelined/react/presets';
 import { type ReactNode, useMemo, useState } from 'react';
 import { TryThis } from '../TryThis';
@@ -13,17 +6,17 @@ import { TryThis } from '../TryThis';
 // Made once, outside of a render: new Plugin objects would set up again and start over.
 const plugins = editorPreset();
 
-const tracks: AnyTrack[] = [{ id: 'video' }, { id: 'voice' }, { id: 'music' }];
+const tracks: Track[] = [{ id: 'video' }, { id: 'voice' }, { id: 'music' }];
 
 const trackNames: Record<string, string> = { video: 'Video', voice: 'Voice', music: 'Music' };
 
 /** What a Track holds. A clip of one kind belongs on a Track of the same kind. */
 const trackKinds: Record<string, 'video' | 'audio'> = { video: 'video', voice: 'audio', music: 'audio' };
 
-const kindOf = (item: AnyItem): 'video' | 'audio' => (item.type === 'audio' ? 'audio' : 'video');
+const kindOf = (item: Item): 'video' | 'audio' => (item.type === 'audio' ? 'audio' : 'video');
 
 // Milliseconds.
-const items: AnyItem[] = [
+const items: Item[] = [
   { id: 'shot-1', trackId: 'video', start: 500, duration: 3000, label: 'Shot 1' },
   { id: 'shot-2', trackId: 'video', start: 3500, duration: 2500, label: 'Shot 2' },
   { id: 'title', trackId: 'video', start: 6500, duration: 1500, label: 'Title', type: 'title' },
@@ -34,7 +27,7 @@ const items: AnyItem[] = [
 
 const classNames: Record<string, string> = { audio: 'audio', title: 'title' };
 
-function Clip({ item }: { item: AnyItem }): ReactNode {
+function Clip({ item }: { item: Item }): ReactNode {
   return (
     <Timeline.Item className={classNames[item.type ?? '']}>
       <Timeline.ResizeHandle edge="start" />

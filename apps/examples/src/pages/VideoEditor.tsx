@@ -1,13 +1,13 @@
 import {
-  type AnyItem,
-  type AnyTrack,
   type Binding,
   type CommandsOf,
   frames,
+  type Item,
   type KeyMode,
   type Plugin,
   Timeline,
   type TimelineInstance,
+  type Track,
   useCreateTimeline,
   useCreateView,
   usePlaying,
@@ -30,12 +30,12 @@ import { TryThis } from '../TryThis';
 
 const FPS = 30;
 
-const tracks: AnyTrack[] = [{ id: 'titles' }, { id: 'video' }, { id: 'audio' }];
+const tracks: Track[] = [{ id: 'titles' }, { id: 'video' }, { id: 'audio' }];
 
 const trackNames: Record<string, string> = { titles: 'Titles', video: 'Video', audio: 'Audio' };
 
 // Every time is a frame.
-const items: AnyItem[] = [
+const items: Item[] = [
   { id: 'opening', trackId: 'video', start: 0, duration: 90, label: 'Opening' },
   { id: 'interview', trackId: 'video', start: 90, duration: 240, label: 'Interview' },
   { id: 'b-roll', trackId: 'video', start: 330, duration: 150, label: 'B-roll' },
@@ -46,7 +46,7 @@ const items: AnyItem[] = [
 ];
 
 /** A clip with a handle at each edge that a drag resizes it with. */
-function Clip({ item, className }: { item: AnyItem; className?: string }): ReactNode {
+function Clip({ item, className }: { item: Item; className?: string }): ReactNode {
   return (
     <Timeline.Item className={className}>
       <Timeline.ResizeHandle edge="start" />
@@ -56,11 +56,11 @@ function Clip({ item, className }: { item: AnyItem; className?: string }): React
   );
 }
 
-function Title({ item }: { item: AnyItem }): ReactNode {
+function Title({ item }: { item: Item }): ReactNode {
   return <Clip item={item} className="title" />;
 }
 
-function AudioClip({ item }: { item: AnyItem }): ReactNode {
+function AudioClip({ item }: { item: Item }): ReactNode {
   return <Clip item={item} className="audio" />;
 }
 
@@ -126,7 +126,7 @@ const toolBindings: readonly Binding<ToolCommands>[] = [
  * `editorPreset`, so its presses and keys come first. With the select tool it takes nothing, and they select and drag
  * as before.
  */
-const tools: Plugin<AnyItem, ToolCommands, Pick<SelectionCommands, 'select'> & Pick<EditingCommands, 'split'>> = {
+const tools: Plugin<Item, ToolCommands, Pick<SelectionCommands, 'select'> & Pick<EditingCommands, 'split'>> = {
   name: 'tools',
   commands: {
     pickTool: {
@@ -163,7 +163,7 @@ const plugins = [...editorPreset({ editing: editingPlugin({ constraints }) }), u
 const withoutSnapping = plugins.filter(plugin => plugin.name !== 'snapping');
 
 /** The Timeline of the page, with the Commands of its Plugins, for the components below its Provider. */
-type EditorTimeline = TimelineInstance<AnyItem, CommandsOf<typeof plugins>>;
+type EditorTimeline = TimelineInstance<Item, CommandsOf<typeof plugins>>;
 
 function Transport({ snap, onSnapChange }: { snap: boolean; onSnapChange: (snap: boolean) => void }): ReactNode {
   const timeline = useTimeline<EditorTimeline>();

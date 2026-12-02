@@ -167,7 +167,10 @@ export function createViewDom(view: View): ViewDom {
     },
 
     ruler(element, options) {
-      const cleanup = register(registry.rulers, element, { seekOnDrag: options?.seekOnDrag ?? true });
+      // A Ruler that is no longer registered seeks no more, so its cursor says so.
+      const cleanup = register(registry.rulers, element, { seekOnDrag: options?.seekOnDrag ?? true }, () =>
+        element.removeAttribute('data-seekable'),
+      );
       if (activeRoot) {
         writer.rulers();
       }

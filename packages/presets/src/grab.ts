@@ -1,9 +1,9 @@
 import {
-  type AnyItem,
   type Binding,
   batch,
   type CommandDef,
   endOf,
+  type Item,
   type Plugin,
   type PreviewRequest,
   type TimelineInstance,
@@ -69,7 +69,7 @@ const grabBindings: readonly Binding<GrabCommands>[] = [
 interface Grab {
   part: GrabPart;
   change: GestureChange;
-  items: readonly AnyItem[];
+  items: readonly Item[];
 }
 
 const sameChange = (a: GestureChange, b: GestureChange): boolean =>
@@ -84,19 +84,19 @@ function grabbedId(timeline: TimelineInstance, grab: Grab): string | undefined {
 }
 
 /** The Item that a grab is said about, as it is committed. */
-function grabbedItem(timeline: TimelineInstance, grab: Grab): AnyItem | undefined {
+function grabbedItem(timeline: TimelineInstance, grab: Grab): Item | undefined {
   const id = grabbedId(timeline, grab);
   return id === undefined ? undefined : timeline.getItem(id);
 }
 
 /** The Item that a grab is said about, as the Preview shows it. */
-function shownItem(timeline: TimelineInstance, grab: Grab): AnyItem | undefined {
+function shownItem(timeline: TimelineInstance, grab: Grab): Item | undefined {
   const id = grabbedId(timeline, grab);
   return id === undefined ? undefined : (timeline.state.preview.get()?.items.get(id) ?? timeline.getItem(id));
 }
 
 /** The time of the grabbed part of an Item: its end for a resize of the end, else its start. */
-function timeOfGrab(change: GestureChange, shown: AnyItem): number {
+function timeOfGrab(change: GestureChange, shown: Item): number {
   return change.kind === 'resize' && change.edge === 'end' ? endOf(shown) : shown.start;
 }
 
@@ -125,15 +125,14 @@ function stepped(
   return { ...current, delta: current.delta + Math.round(keyStepFrom(timeline, view, from, direction, large) - from) };
 }
 
-/**
- * Moving and resizing with keys alone: grab a part, step it, and drop or cancel it, with the keys for it. `messages`
- * replaces the texts that it says, in place of the ones of `defaultMessages`.
- */
-export function grabPlugin({
-  messages: own = {},
-}: {
+/** The options of `grabPlugin`. */
+export interface GrabOptions {
+  /** Replaces the texts that a grab says, in place of the ones of `defaultMessages`. */
   messages?: Partial<Messages> | undefined;
-} = {}): Plugin<AnyItem, GrabCommands, GrabUses> {
+}
+
+/** Moving and resizing with keys alone: grab a part, step it, and drop or cancel it, with the keys for it. */
+export function grabPlugin({ messages: own = {} }: GrabOptions = {}): Plugin<Item, GrabCommands, GrabUses> {
   const messages = { ...defaultMessages, ...own };
   // Each grab by the write of its Preview, so it is the grab of a Timeline exactly while that Preview is shown, and one
   // Plugin object serves several Timelines.
@@ -150,7 +149,7 @@ export function grabPlugin({
   };
 
   /** The grab of the Preview, with the Item it is said about as the Preview shows it and the time of its part there. */
-  function shownGrab(timeline: TimelineInstance): { grab: Grab; item: AnyItem; time: number } | null {
+  function shownGrab(timeline: TimelineInstance): { grab: Grab; item: Item; time: number } | null {
     const grab = active(timeline);
     const item = grab ? shownItem(timeline, grab) : undefined;
     return grab && item ? { grab, item, time: timeOfGrab(grab.change, item) } : null;
@@ -162,7 +161,7 @@ export function grabPlugin({
     // Before setPreview, so a listener of the Preview finds the grab. A write that throws leaves an entry that nothing
     // reads.
     grabs.set(write, next);
-    timeline.setPreview({ ids, write, meta: { source: 'user', command: next.change.kind }, mode: grabMode });
+    timeline.setPreview({ ids, write, meta: { source: 'user', command: next.change.kind }, keyMode: grabMode });
   }
 
   /** Says that a grab was cancelled, with the time of its part where the Items are now. */
@@ -175,7 +174,7 @@ export function grabPlugin({
   }
 
   /** Ends the grab without a change, and says so. A Preview that is not of this grab stays. */
-  const cancelGrab: CommandDef<undefined, AnyItem, GrabCommands> = {
+  const cancelGrab: CommandDef<undefined, Item, GrabCommands> = {
     run({ timeline }) {
       const current = active(timeline);
       if (!current) {

@@ -1,8 +1,8 @@
-import { type AnyItem, endOf, type Snap, type TimelineInstance, type TimeRange, type View } from '@timelined/core';
+import { endOf, type Item, type Snap, type TimelineInstance, type TimeRange, type View } from '@timelined/core';
 import type { GestureChange } from './change';
 
 /** What a snap source gets to give its times. New fields may be added to the context. */
-export interface SnapContext<TItem extends AnyItem = AnyItem> {
+export interface SnapContext<TItem extends Item = Item> {
   /** The Timeline of the drag. */
   timeline: TimelineInstance<TItem>;
   /** The View of the drag. Its zoom decides how far in time the reach in px is. */
@@ -14,7 +14,7 @@ export interface SnapContext<TItem extends AnyItem = AnyItem> {
 }
 
 /** Gives times that a drag snaps to when an edge that moves comes close to one of them. */
-export interface SnapSource<TItem extends AnyItem = AnyItem> {
+export interface SnapSource<TItem extends Item = Item> {
   /** Names the source, so a list can replace one of the defaults. */
   key: string;
   /**
@@ -27,7 +27,7 @@ export interface SnapSource<TItem extends AnyItem = AnyItem> {
 }
 
 declare module '@timelined/core' {
-  interface PluginLists<_TItem extends AnyItem = AnyItem> {
+  interface PluginLists<_TItem extends Item = Item> {
     /** What a drag snaps to. The snapping Plugin gives `defaultSnapSources`, which its `sources` option replaces. */
     snapSources: SnapSource<_TItem>;
   }
@@ -75,7 +75,7 @@ export function playheadSnap(): SnapSource {
 export const defaultSnapSources: readonly SnapSource[] = [itemsSnap(), playheadSnap(), gridSnap()];
 
 /** The times of the edges that a change moves, after the change. */
-function movingEdges(items: readonly AnyItem[], change: GestureChange): number[] {
+function movingEdges(items: readonly Item[], change: GestureChange): number[] {
   return items.flatMap(item => {
     const end = item.duration === undefined ? [] : [endOf(item)];
     if (change.kind === 'move') {
@@ -90,7 +90,7 @@ function movingEdges(items: readonly AnyItem[], change: GestureChange): number[]
  * with the snap, or `null` when nothing was within reach. The pair of the source with the highest priority wins, and of
  * those the closest one.
  */
-export function snapped<TItem extends AnyItem>(
+export function snapped<TItem extends Item>(
   sources: readonly SnapSource<TItem>[],
   change: GestureChange,
   reach: number,

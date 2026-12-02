@@ -1,4 +1,4 @@
-import { type AnyItem, type AnyTrack, createTimeline, createView } from '@timelined/core';
+import { createTimeline, createView, type Item, type Track } from '@timelined/core';
 import { defaultItemOptions, editorPreset, itemOptionsOf } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 import type { PresetOptions } from './fixtures/options';
@@ -9,7 +9,7 @@ const unknownItem = expect.objectContaining({ code: 'unknown-item' });
 /** `inner` is a Track inside `outer`. `a` is on `inner`, `b` on `outer`, both 100 long and selected. */
 function setup(
   { plugins = editorPreset(), ...options }: PresetOptions = {},
-  overrides: { a?: Partial<AnyItem>; tracks?: AnyTrack[] } = {},
+  overrides: { a?: Partial<Item>; tracks?: Track[] } = {},
 ) {
   const timeline = createTimeline({
     defaultTracks: overrides.tracks ?? [{ id: 'outer' }, { id: 'inner', parentId: 'outer' }],
@@ -51,7 +51,7 @@ describe('the options of an Item', () => {
   it('are the defaults below what a level sets', () => {
     const { timeline } = setup({ itemOptions: { movable: false } });
 
-    expect([timeline.getItemOptions('a'), itemOptionsOf(timeline, 'a')]).toEqual([
+    expect([timeline.getPartialItemOptions('a'), itemOptionsOf(timeline, 'a')]).toEqual([
       { movable: false },
       { ...defaultItemOptions, movable: false },
     ]);
@@ -60,7 +60,7 @@ describe('the options of an Item', () => {
   it('come from the itemOptions of the Timeline', () => {
     const { timeline } = setup({ itemOptions: { movable: false } });
 
-    expect(timeline.getItemOptions('a').movable).toBe(false);
+    expect(timeline.getPartialItemOptions('a').movable).toBe(false);
   });
 
   it('come from the Track before the Timeline', () => {
@@ -69,7 +69,7 @@ describe('the options of an Item', () => {
       { tracks: [{ id: 'outer' }, { id: 'inner', parentId: 'outer', itemOptions: { movable: true } }] },
     );
 
-    expect(timeline.getItemOptions('a').movable).toBe(true);
+    expect(timeline.getPartialItemOptions('a').movable).toBe(true);
   });
 
   it('come from a Track above the Track of the Item', () => {
@@ -83,7 +83,7 @@ describe('the options of an Item', () => {
       },
     );
 
-    expect(timeline.getItemOptions('a').removable).toBe(false);
+    expect(timeline.getPartialItemOptions('a').removable).toBe(false);
   });
 
   it('come from the inner Track before the Track above it', () => {
@@ -97,7 +97,7 @@ describe('the options of an Item', () => {
       },
     );
 
-    expect(timeline.getItemOptions('a').removable).toBe(true);
+    expect(timeline.getPartialItemOptions('a').removable).toBe(true);
   });
 
   it('come from the Item type before the Track', () => {
@@ -106,7 +106,7 @@ describe('the options of an Item', () => {
       { tracks: [{ id: 'outer' }, { id: 'inner', parentId: 'outer', itemOptions: { resizable: 'end' } }] },
     );
 
-    expect(timeline.getItemOptions('a').resizable).toBe('none');
+    expect(timeline.getPartialItemOptions('a').resizable).toBe('none');
   });
 
   it('come from the type "default" for an Item without a type', () => {
@@ -121,13 +121,13 @@ describe('the options of an Item', () => {
       { a: { options: { movable: true } } },
     );
 
-    expect(timeline.getItemOptions('a').movable).toBe(true);
+    expect(timeline.getPartialItemOptions('a').movable).toBe(true);
   });
 
   it('fall back to the next level for an option that is undefined', () => {
     const { timeline } = setup({ itemOptions: { movable: false } }, { a: { options: { movable: undefined } } });
 
-    expect(timeline.getItemOptions('a').movable).toBe(false);
+    expect(timeline.getPartialItemOptions('a').movable).toBe(false);
   });
 
   it('are read from the options of the Timeline as they are at the call', () => {
@@ -135,13 +135,13 @@ describe('the options of an Item', () => {
 
     timeline.setOptions({ itemOptions: { removable: false } });
 
-    expect(timeline.getItemOptions('a').removable).toBe(false);
+    expect(timeline.getPartialItemOptions('a').removable).toBe(false);
   });
 
   it('throw for an Item that does not exist', () => {
     const { timeline } = setup();
 
-    expect(() => timeline.getItemOptions('gone')).toThrow(unknownItem);
+    expect(() => timeline.getPartialItemOptions('gone')).toThrow(unknownItem);
   });
 });
 
@@ -405,5 +405,37 @@ describe('the onSplit hook of an Item type', () => {
       ['a', 100, 50, 'a until 150'],
       ['a-right', 150, 50, 'a from 150'],
     ]);
+  });
+});
+
+describe('options that change during a drag', () => {
+  /** A drag of `a` by 50 px at 1 px per time unit, with `a` and `b` selected. Snapping is off. */
+  function dragging(tracks?: Track[]) {
+    const { timeline } = setup({ plugins: editorPreset({ snapping: false }) }, tracks ? { tracks } : {});
+    const view = createView(timeline, { defaultViewport: { zoom: 1 } });
+    view.setWidth(1000);
+    view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 150, trackIndex: 1 });
+    view.input({ type: 'dragMove', x: 200, trackIndex: 1 });
+    return { timeline, view };
+  }
+
+  it('leave an Item where it is in the Preview once they keep it from moving', () => {
+    const { timeline } = dragging();
+
+    timeline.transact(tx => tx.updateItem('a', { options: { movable: false } }));
+
+    expect([
+      timeline.state.preview.get()?.items.get('a')?.start,
+      timeline.state.preview.get()?.items.get('b')?.start,
+    ]).toEqual([100, 350]);
+  });
+
+  it('keep the commit from moving it, also when they come from its Track', () => {
+    const { timeline, view } = dragging();
+
+    timeline.transact(tx => tx.updateTrack('inner', { itemOptions: { movable: false } }));
+    view.input({ type: 'dragEnd', cancelled: false });
+
+    expect([timeline.getItem('a')?.start, timeline.getItem('b')?.start]).toEqual([100, 350]);
   });
 });

@@ -1,8 +1,8 @@
 import {
-  type AnyItem,
   type BeforeCommitContext,
   createTimeline,
   createView,
+  type Item,
   type Plugin,
   type Transaction,
   type TransactionWriter,
@@ -198,7 +198,7 @@ describe('the Preview of a move', () => {
   });
 
   it('is what the commit makes of controlled Items that the owner has not passed back yet', () => {
-    const reported: AnyItem[][] = [];
+    const reported: Item[][] = [];
     const timeline = createTimeline({
       items: [
         { id: 'a', start: 0, duration: 100 },
@@ -245,7 +245,7 @@ describe('the Preview of a move', () => {
   });
 
   it('and its commit move a controlled Item from where the owner was last told it is', () => {
-    const reported: AnyItem[][] = [];
+    const reported: Item[][] = [];
     const timeline = controlledTimeline(next => reported.push(next));
     timeline.transact(tx => tx.updateItem('a', { start: 30 }));
     showChange(timeline, { kind: 'move', delta: 50, trackDelta: 0 });
@@ -294,7 +294,7 @@ describe('the Preview of a move', () => {
 });
 
 /** Controlled Items `a` and `b`, with `a` selected, and an owner that never passes a change back. */
-function controlledTimeline(onItemsChange: (next: AnyItem[]) => void = () => undefined) {
+function controlledTimeline(onItemsChange: (next: Item[]) => void = () => undefined) {
   return createTimeline({
     items: [
       { id: 'a', start: 0, duration: 100 },

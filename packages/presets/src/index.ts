@@ -11,9 +11,9 @@ export {
 } from './constraints';
 export type { DragModifier, DragModifierContext } from './drag-modifiers';
 export { constrain, itemsTaking, writeChange } from './edit-rules';
-export { type EditingCommands, editingPlugin } from './editing';
+export { type EditingCommands, type EditingOptions, editingPlugin } from './editing';
 export { type FocusCommands, focusPlugin } from './focus';
-export { type GrabCommands, grabPlugin } from './grab';
+export { type GrabCommands, type GrabOptions, grabPlugin } from './grab';
 export { grabMode } from './grab-mode';
 export type { HistoryCommands, HistoryOptions, HistoryPlugin, HistoryState } from './history';
 export { historyPlugin } from './history';
@@ -26,6 +26,7 @@ export { type EditorPreset, type EditorPresetOptions, editorPreset } from './pre
 export {
   defaultSelectionRange,
   type SelectionCommands,
+  type SelectionOptions,
   type SelectionRange,
   selectionPlugin,
 } from './selection';
@@ -37,5 +38,5 @@ export {
   type SnapContext,
   type SnapSource,
 } from './snap-sources';
-export { snappingPlugin } from './snapping';
+export { type SnappingOptions, snappingPlugin } from './snapping';
 export { type ItemPatch, splitItem } from './split';

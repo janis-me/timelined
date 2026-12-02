@@ -1,8 +1,8 @@
 import {
-  type AnyItem,
-  type AnyTrack,
+  type Item,
   Timeline,
   type TimelineInstance,
+  type Track,
   type TransactionWriter,
   useCreateTimeline,
   useCreateView,
@@ -63,8 +63,8 @@ export function Editor({
   selected,
   write,
 }: {
-  items: AnyItem[];
-  tracks?: AnyTrack[];
+  items: Item[];
+  tracks?: Track[];
   selected?: boolean;
   write?: (tx: TransactionWriter) => void;
 }): ReactNode {
@@ -95,7 +95,7 @@ export function ControlledEditor({
   accept,
   write,
 }: {
-  items: AnyItem[];
+  items: Item[];
   accept: boolean;
   write: (tx: TransactionWriter) => void;
 }): ReactNode {
@@ -116,7 +116,7 @@ export function ControlledEditor({
 }
 
 /** A Provider that gets its Timeline through the `timeline` prop, with the Item `a` selected. */
-export function ProviderWithOwnTimeline({ items }: { items: AnyItem[] }): ReactNode {
+export function ProviderWithOwnTimeline({ items }: { items: Item[] }): ReactNode {
   const timeline = useCreateTimeline({ defaultItems: items, defaultSelection: { kind: 'item', ids: ['a'] } });
   return (
     <Timeline.Provider timeline={timeline}>
@@ -126,7 +126,7 @@ export function ProviderWithOwnTimeline({ items }: { items: AnyItem[] }): ReactN
 }
 
 /** A Root that gets its Timeline through the `timeline` prop, with the Item `a` selected. */
-export function RootWithOwnTimeline({ items }: { items: AnyItem[] }): ReactNode {
+export function RootWithOwnTimeline({ items }: { items: Item[] }): ReactNode {
   const timeline: TimelineInstance = useCreateTimeline({
     defaultItems: items,
     defaultSelection: { kind: 'item', ids: ['a'] },
@@ -139,7 +139,7 @@ export function RootWithOwnTimeline({ items }: { items: AnyItem[] }): ReactNode 
 }
 
 /** An Item component for the type `clip`. */
-export function Clip({ item }: { item: AnyItem }): ReactNode {
+export function Clip({ item }: { item: Item }): ReactNode {
   return <Timeline.Item className="clip">clip {item.id}</Timeline.Item>;
 }
 
@@ -161,7 +161,7 @@ export function ZoomControl(): ReactNode {
  * A Root with a Ruler that gets its View through the `view` prop. Outside the Root, "Zoom in" doubles the zoom,
  * "Pan" pans by 50 px and the output shows the zoom.
  */
-export function RootWithOwnView({ items }: { items: AnyItem[] }): ReactNode {
+export function RootWithOwnView({ items }: { items: Item[] }): ReactNode {
   const timeline = useCreateTimeline({ defaultItems: items });
   const view = useCreateView(timeline, { defaultViewport: { zoom: 0.05 } });
   const { zoom } = useViewport(view);
@@ -277,7 +277,7 @@ export function ControlledHookEditor({
   items: initialItems,
   write,
 }: {
-  items: AnyItem[];
+  items: Item[];
   write: (tx: TransactionWriter) => void;
 }): ReactNode {
   const [items, setItems] = useState(initialItems);
@@ -309,7 +309,7 @@ export function OwnViewWithLaterLimit(): ReactNode {
   );
 }
 
-function ClipWithHandles({ item }: { item: AnyItem }): ReactNode {
+function ClipWithHandles({ item }: { item: Item }): ReactNode {
   return (
     <Timeline.Item>
       <Timeline.ResizeHandle edge="start" />
@@ -328,7 +328,7 @@ export function Clips({
   snapGuide,
   timeline,
 }: {
-  items: AnyItem[];
+  items: Item[];
   snapGuide?: boolean;
   timeline?: TimelineInstance;
 }): ReactNode {
@@ -372,7 +372,7 @@ export function WithState<T>({
 }
 
 /** An Item component that notes each of its renders in `clipRenders`. */
-export function CountedClip({ item }: { item: AnyItem }): ReactNode {
+export function CountedClip({ item }: { item: Item }): ReactNode {
   clipRenders.push(item.id);
   return <Timeline.Item>{item.id}</Timeline.Item>;
 }

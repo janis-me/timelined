@@ -1,10 +1,10 @@
 import {
-  type AnyItem,
-  type AnyTrack,
   type CommandsOf,
   frames,
+  type Item,
   Timeline,
   type TimelineInstance,
+  type Track,
   useCreateTimeline,
   useItems,
   usePlaying,
@@ -19,7 +19,7 @@ import { TryThis } from '../TryThis';
 const plugins = editorPreset();
 
 /** The Timeline of the page, with the Commands of its Plugins, for the components below its Provider. */
-type KeyframesTimeline = TimelineInstance<AnyItem, CommandsOf<typeof plugins>>;
+type KeyframesTimeline = TimelineInstance<Item, CommandsOf<typeof plugins>>;
 
 const FPS = 30;
 
@@ -31,10 +31,10 @@ const properties: Record<string, { name: string; unit: string }> = {
   opacity: { name: 'Opacity', unit: '%' },
 };
 
-const tracks: AnyTrack[] = Object.keys(properties).map(id => ({ id }));
+const tracks: Track[] = Object.keys(properties).map(id => ({ id }));
 
 /** A keyframe is a Point: the property has `value` at its frame, and moves in a straight line to the next one. */
-interface Keyframe extends AnyItem {
+interface Keyframe extends Item {
   value: number;
 }
 
@@ -67,7 +67,7 @@ const keyframes: Keyframe[] = [
 /** A keyframe belongs to its property. */
 const itemOptions = { trackChangeable: false };
 
-function isKeyframe(item: AnyItem): item is Keyframe {
+function isKeyframe(item: Item): item is Keyframe {
   return 'value' in item;
 }
 
@@ -84,7 +84,7 @@ function valueAt(timeline: TimelineInstance, trackId: string, time: number): num
 }
 
 /** A diamond on its frame, named by the label of the Item for screen readers. */
-function KeyframeItem({ item }: { item: AnyItem }): ReactNode {
+function KeyframeItem({ item }: { item: Item }): ReactNode {
   return <Timeline.Item className="keyframe" aria-label={item.label} />;
 }
 

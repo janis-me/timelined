@@ -24,6 +24,10 @@ description: Moving, resizing, splitting and removing the selected Items.
 
 A drag shows a Preview and commits one Transaction when it ends. Every edit goes through the Constraints first: by default a move stops at the first and the last Track, an Item stays at least 1 long, and nothing goes before 0. Pass `constraints` to `editingPlugin` to replace them or add your own, or give a Plugin of your own `lists: { constraints }`.
 
+## Options
+
+<auto-type-table cwd path="../../packages/presets/src/editing.ts" name="EditingOptions" />
+
 ## Commands
 
 <auto-type-table cwd path="../../packages/presets/src/editing.ts" name="EditingCommands" />

@@ -1,4 +1,4 @@
-import { type AnyTrack, createTimeline, invertDiff, orderBetween } from '@timelined/core';
+import { createTimeline, invertDiff, orderBetween, type Track } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 const rows = (timeline: ReturnType<typeof createTimeline>) =>
@@ -81,7 +81,7 @@ describe('the order of Tracks', () => {
   });
 
   it('keeps the order of controlled Tracks without keys as the records have it, and writes no key into them', () => {
-    const tracks: AnyTrack[] = [{ id: 'b' }, { id: 'a' }];
+    const tracks: Track[] = [{ id: 'b' }, { id: 'a' }];
     const timeline = createTimeline({ tracks, onTracksChange: () => undefined });
 
     expect([rows(timeline), tracks]).toEqual([
@@ -91,7 +91,7 @@ describe('the order of Tracks', () => {
   });
 
   it('adds a Track after controlled siblings without keys, and gives it no key', () => {
-    let tracks: AnyTrack[] = [{ id: 'b' }, { id: 'a' }];
+    let tracks: Track[] = [{ id: 'b' }, { id: 'a' }];
     const timeline = createTimeline({
       tracks,
       onTracksChange: next => {

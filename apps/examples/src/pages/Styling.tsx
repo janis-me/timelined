@@ -1,4 +1,4 @@
-import { type AnyItem, type AnyTrack, Timeline, useCreateTimeline, useItems } from '@timelined/react';
+import { type Item, Timeline, type Track, useCreateTimeline, useItems } from '@timelined/react';
 import { editorPreset } from '@timelined/react/presets';
 import { type ReactNode, useState } from 'react';
 import { TryThis } from '../TryThis';
@@ -13,10 +13,10 @@ const people: Record<string, { name: string; role: string }> = {
   chloe: { name: 'Chloe Martin', role: 'Sound' },
 };
 
-const tracks: AnyTrack[] = Object.keys(people).map(id => ({ id }));
+const tracks: Track[] = Object.keys(people).map(id => ({ id }));
 
 /** A task of the production, with how much of it is done, from 0 to 1. */
-interface Task extends AnyItem {
+interface Task extends Item {
   progress: number;
 }
 
@@ -30,7 +30,7 @@ const tasks: Task[] = [
   { id: 'mix', trackId: 'chloe', start: 10_000, duration: 2000, label: 'Mix', progress: 0 },
 ];
 
-function isTask(item: AnyItem): item is Task {
+function isTask(item: Item): item is Task {
   return 'progress' in item;
 }
 
@@ -41,7 +41,7 @@ const initialsOf = (name: string): string =>
     .join('');
 
 /** A task as a card: its name and a bar of how much of it is done. */
-function TaskItem({ item }: { item: AnyItem }): ReactNode {
+function TaskItem({ item }: { item: Item }): ReactNode {
   const progress = isTask(item) ? item.progress : 0;
   return (
     <Timeline.Item className="task">

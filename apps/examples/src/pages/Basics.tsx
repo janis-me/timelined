@@ -1,9 +1,9 @@
 import {
-  type AnyItem,
-  type AnyTrack,
   type CommandsOf,
+  type Item,
   Timeline,
   type TimelineInstance,
+  type Track,
   useCreateView,
   usePlaying,
   useSelection,
@@ -18,13 +18,13 @@ import { type ReactNode, useState } from 'react';
 const plugins = editorPreset();
 
 /** The Timeline of the page, with the Commands of its Plugins, for the components below its Provider. */
-type BasicsTimeline = TimelineInstance<AnyItem, CommandsOf<typeof plugins>>;
+type BasicsTimeline = TimelineInstance<Item, CommandsOf<typeof plugins>>;
 
-const tracks: AnyTrack[] = [{ id: 'video' }, { id: 'audio' }, { id: 'music', parentId: 'audio' }];
+const tracks: Track[] = [{ id: 'video' }, { id: 'audio' }, { id: 'music', parentId: 'audio' }];
 
 const trackNames: Record<string, string> = { video: 'Video', audio: 'Audio', music: 'Music' };
 
-const initialItems: AnyItem[] = [
+const initialItems: Item[] = [
   { id: 'intro', trackId: 'video', start: 0, duration: 1500, label: 'Intro' },
   { id: 'scene', trackId: 'video', start: 1500, duration: 2500, label: 'Scene' },
   { id: 'title', trackId: 'video', start: 4500, label: 'Title', type: 'marker' },
@@ -32,7 +32,7 @@ const initialItems: AnyItem[] = [
   { id: 'theme', trackId: 'music', start: 0, duration: 5000, label: 'Theme' },
 ];
 
-function Marker({ item }: { item: AnyItem }): ReactNode {
+function Marker({ item }: { item: Item }): ReactNode {
   return <Timeline.Item className="marker">{item.label}</Timeline.Item>;
 }
 
@@ -109,7 +109,7 @@ function ViewControls({ view }: { view: View }): ReactNode {
   );
 }
 
-function Header({ track, level }: { track: AnyTrack; level: number }): ReactNode {
+function Header({ track, level }: { track: Track; level: number }): ReactNode {
   const timeline = useTimeline<BasicsTimeline>();
   const hasChildren = tracks.some(other => other.parentId === track.id);
   return (

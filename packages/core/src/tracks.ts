@@ -1,15 +1,15 @@
 import { byOrder, type OrderKey, orderAfter, orderBetween } from './order';
-import type { AnyTrack, VisibleTrack } from './records';
+import type { Track, VisibleTrack } from './records';
 
 /**
  * The Tracks in display order, each after its parent, without the Tracks below a collapsed one. Without Tracks it is
  * the one implicit Track, which has no `trackId`.
  */
-export function toVisibleTracks(tracks: ReadonlyMap<string, AnyTrack>): VisibleTrack[] {
+export function toVisibleTracks(tracks: ReadonlyMap<string, Track>): VisibleTrack[] {
   if (tracks.size === 0) {
     return [{ trackId: undefined, level: 1 }];
   }
-  const children = new Map<string | undefined, AnyTrack[]>();
+  const children = new Map<string | undefined, Track[]>();
   for (const track of tracks.values()) {
     const siblings = children.get(track.parentId) ?? [];
     siblings.push(track);
@@ -33,7 +33,7 @@ export function toVisibleTracks(tracks: ReadonlyMap<string, AnyTrack>): VisibleT
  * key of the next sibling that has one. When that next key is not above, it gets one after every key of its siblings,
  * so no two siblings share a key.
  */
-export function withOrder(tracks: readonly AnyTrack[]): AnyTrack[] {
+export function withOrder(tracks: readonly Track[]): Track[] {
   const highest = new Map<string | undefined, OrderKey>();
   return tracks.map((track, index) => {
     const last = highest.get(track.parentId);

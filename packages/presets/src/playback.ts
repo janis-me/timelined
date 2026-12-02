@@ -1,4 +1,4 @@
-import type { AnyItem, Binding, Plugin, PointerHandler } from '@timelined/core';
+import type { Binding, Item, Plugin, PointerHandler } from '@timelined/core';
 import { checkFinite } from './check';
 
 /** The Commands of the playback Plugin. */
@@ -17,7 +17,7 @@ export interface PlaybackCommands {
 const playbackBindings: readonly Binding<PlaybackCommands>[] = [{ key: 'Space', command: 'togglePlay' }];
 
 /** A click on the Ruler moves the Clock there, and a drag on it moves the Clock with the pointer. */
-const rulerPointer: PointerHandler<AnyItem, PlaybackCommands> = {
+const rulerPointer: PointerHandler<Item, PlaybackCommands> = {
   click({ target, time }, { timeline, view }) {
     if (target.kind !== 'ruler') {
       return false;
@@ -40,7 +40,7 @@ const rulerPointer: PointerHandler<AnyItem, PlaybackCommands> = {
 };
 
 /** Playing, pausing and seeking the Clock, with the key for it and by click or drag on the Ruler. */
-export function playbackPlugin(): Plugin<AnyItem, PlaybackCommands> {
+export function playbackPlugin(): Plugin<Item, PlaybackCommands> {
   return {
     name: 'playback',
     commands: {

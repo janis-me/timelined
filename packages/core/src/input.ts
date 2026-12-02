@@ -1,4 +1,5 @@
 import type { KeyPress } from './bindings';
+import type { PointerModifiers } from './pointer';
 
 /** What an input event hit. An `itemEdge` is a ResizeHandle at the start or the end of an Item. */
 export type Target =
@@ -9,20 +10,21 @@ export type Target =
 
 /**
  * A neutral input event: an input that is already recognized, such as a click, with what it hit. Every `x` is in px
- * from the left edge of the Viewport, and `mod` is the Command key on Apple devices and Ctrl elsewhere. A click and
+ * from the left edge of the Viewport. `shift`, `alt` and `mod` are the modifier keys of a pointer event, not held
+ * without them, and `mod` is the Command key on Apple devices and Ctrl elsewhere. A click and
  * the start of a drag go to the pointer handlers of the Plugins, the last Plugin first: the View maps nothing itself.
  */
 export type ViewInput =
   /** A click where the pointer was. It goes to the handlers until one takes it, and `input` returns whether one did. */
-  | { type: 'click'; target: Target; x: number; shift?: boolean | undefined; mod?: boolean | undefined }
+  | ({ type: 'click'; target: Target; x: number } & Partial<PointerModifiers>)
   /**
    * The start of a drag, where the pointer went down. `trackIndex` is the index of the Track under the pointer, or
    * `null` when it is over none. It goes to the handlers until one takes it, and `input` returns whether a drag
    * started.
    */
-  | { type: 'dragStart'; target: Target; x: number; trackIndex: number | null }
+  | ({ type: 'dragStart'; target: Target; x: number; trackIndex: number | null } & Partial<PointerModifiers>)
   /** A move of the pointer of the drag that started last. */
-  | { type: 'dragMove'; x: number; trackIndex: number | null; mod?: boolean | undefined }
+  | ({ type: 'dragMove'; x: number; trackIndex: number | null } & Partial<PointerModifiers>)
   /** The end of the drag that started last, or its cancel when `cancelled` is true. */
   | { type: 'dragEnd'; cancelled: boolean }
   /** Moves the Viewport by `px`. A positive value moves it to later times. */

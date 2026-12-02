@@ -1,7 +1,7 @@
 // A React user installs and imports only this package.
 export * from '@timelined/core';
 export * from '@timelined/dom';
-export type { ItemComponent } from './context';
+export type { ItemComponent, ItemComponents } from './context';
 export {
   useCreateTimeline,
   useCreateView,

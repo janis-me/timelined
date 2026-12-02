@@ -1,7 +1,7 @@
-import { type AnyItem, type CreateIdContext, createTimeline, type TransactionWriter } from '@timelined/core';
+import { type CreateIdContext, createTimeline, type Item, type TransactionWriter } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
-const a: AnyItem = { id: 'a', start: 0, duration: 100 };
+const a: Item = { id: 'a', start: 0, duration: 100 };
 
 const copyId = (context: CreateIdContext): string =>
   context.kind === 'item' ? `${context.source.id}-copy` : 'transaction';

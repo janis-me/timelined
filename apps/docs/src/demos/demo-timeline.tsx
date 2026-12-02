@@ -1,8 +1,8 @@
-import { type AnyItem, Timeline } from '@timelined/react';
+import { type Item, Timeline } from '@timelined/react';
 import { trackNames } from './data';
 
 /** An Item with a handle at each edge, which a drag resizes from. */
-function Clip({ item }: { item: AnyItem }) {
+function Clip({ item }: { item: Item }) {
   return (
     <Timeline.Item>
       <Timeline.ResizeHandle edge="start" />

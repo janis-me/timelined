@@ -135,7 +135,7 @@ describe('the grab Command', () => {
 
     timeline.commands.grab({});
 
-    expect(timeline.state.preview.get()?.mode).toBe(grabMode);
+    expect(timeline.state.preview.get()?.keyMode).toBe(grabMode);
   });
 });
 
@@ -169,7 +169,7 @@ describe('the grab mode', () => {
   it('is on for a Preview of another Plugin that claims it, so a grab Plugin of the app can replace ours', () => {
     const { timeline, grabbing } = setup();
 
-    timeline.setPreview({ ids: ['a'], write: tx => tx.updateItem('a', { start: 150 }), mode: grabMode });
+    timeline.setPreview({ ids: ['a'], write: tx => tx.updateItem('a', { start: 150 }), keyMode: grabMode });
 
     expect(grabbing()).toBe(true);
   });

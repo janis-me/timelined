@@ -1,10 +1,10 @@
-import { type AnyItem, createTimeline, type Transaction, type TransactionWriter } from '@timelined/core';
+import { createTimeline, type Item, type Transaction, type TransactionWriter } from '@timelined/core';
 import { constrain, editorPreset, itemsTaking } from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 
 /** `a` from 0 to 100 and `b` from 200 to 300, on the implicit Track. */
 function setup() {
-  const timeline = createTimeline<AnyItem>({
+  const timeline = createTimeline<Item>({
     defaultItems: [
       { id: 'a', start: 0, duration: 100 },
       { id: 'b', start: 200, duration: 100 },
@@ -48,9 +48,9 @@ describe('setPreview', () => {
     const { timeline } = setup();
     const mode = { active: () => false, exclusive: true };
 
-    timeline.setPreview({ ids: ['a'], write: moveA(50), mode });
+    timeline.setPreview({ ids: ['a'], write: moveA(50), keyMode: mode });
 
-    expect(timeline.state.preview.get()?.mode).toBe(mode);
+    expect(timeline.state.preview.get()?.keyMode).toBe(mode);
   });
 
   it('ends the Preview with null', () => {
@@ -105,7 +105,7 @@ describe('commitPreview', () => {
 
   it('runs the write again on the Items as they are then', () => {
     const write = vi.fn((tx: TransactionWriter) => {
-      const a = tx.getItem('a') as AnyItem;
+      const a = tx.getItem('a') as Item;
       tx.updateItem('a', { start: a.start + 10 });
     });
     const { timeline } = setup();
@@ -160,7 +160,7 @@ describe('a Preview whose Items change underneath it', () => {
   });
 
   it('stays when the owner of controlled Items passes new objects with the same values', () => {
-    const items: AnyItem[] = [{ id: 'a', start: 0, duration: 100 }];
+    const items: Item[] = [{ id: 'a', start: 0, duration: 100 }];
     const timeline = createTimeline({ items, onItemsChange: () => undefined });
     timeline.setPreview({ ids: ['a'], write: moveA(50) });
 
@@ -209,7 +209,7 @@ describe('a Preview whose hook throws', () => {
 
 describe('a Preview of controlled Items', () => {
   it('stays when the owner passes new objects with the same nested values', () => {
-    const items: AnyItem[] = [{ id: 'a', start: 0, duration: 100, options: { movable: true } }];
+    const items: Item[] = [{ id: 'a', start: 0, duration: 100, options: { movable: true } }];
     const timeline = createTimeline({ items, onItemsChange: () => undefined });
     timeline.setPreview({ ids: ['a'], write: moveA(50) });
 
@@ -219,7 +219,7 @@ describe('a Preview of controlled Items', () => {
   });
 
   it('stays for an id that is not an Item yet while other Items change', () => {
-    const items: AnyItem[] = [{ id: 'a', start: 0, duration: 100 }];
+    const items: Item[] = [{ id: 'a', start: 0, duration: 100 }];
     const timeline = createTimeline({ items, onItemsChange: () => undefined });
     timeline.setPreview({ ids: ['a', 'soon'], write: moveA(50) });
 

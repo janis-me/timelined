@@ -1,4 +1,4 @@
-import type { AnyItem, TimelineInstance, View } from '@timelined/core';
+import type { Item, TimelineInstance, View } from '@timelined/core';
 import { itemOptionsOf } from './item-options';
 import type { GrabPart, Messages } from './messages';
 
@@ -34,7 +34,7 @@ export const formatTime = (timeline: TimelineInstance, at: number): string => ti
 export function announceStep(
   timeline: TimelineInstance,
   message: Messages['step'],
-  step: { items: readonly AnyItem[]; part: GrabPart; item: AnyItem; time: number; trackChanged: boolean },
+  step: { items: readonly Item[]; part: GrabPart; item: Item; time: number; trackChanged: boolean },
 ): void {
   const { items, part, item, time, trackChanged } = step;
   const trackIndex = timeline.state.visibleTracks

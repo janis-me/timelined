@@ -1,4 +1,4 @@
-import { type AnyItem, type AnyTrack, createTimeline, orderBetween, type Transaction } from '@timelined/core';
+import { createTimeline, type Item, orderBetween, type Track, type Transaction } from '@timelined/core';
 import { type EditorPreset, editorPreset } from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +12,7 @@ const audio = { id: 'audio', order: orderBetween(video.order) };
 
 describe('controlled Items', () => {
   it('stay as they are after a Transaction', () => {
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
 
     timeline.transact(tx => tx.updateItem('a', { start: 500 }));
 
@@ -20,8 +20,8 @@ describe('controlled Items', () => {
   });
 
   it('are reported to onItemsChange as they would be after the Transaction', () => {
-    const onItemsChange = vi.fn<(items: AnyItem[], transaction: Transaction) => void>();
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items: [a, b], onItemsChange });
+    const onItemsChange = vi.fn<(items: Item[], transaction: Transaction) => void>();
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items: [a, b], onItemsChange });
 
     const transaction = timeline.transact(tx => tx.updateItem('a', { start: 500 }));
 
@@ -29,8 +29,8 @@ describe('controlled Items', () => {
   });
 
   it('are reported with an earlier Transaction that the owner did not answer yet', () => {
-    const onItemsChange = vi.fn<(items: AnyItem[], transaction: Transaction) => void>();
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items: [a], onItemsChange });
+    const onItemsChange = vi.fn<(items: Item[], transaction: Transaction) => void>();
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items: [a], onItemsChange });
     const c = { id: 'c', start: 5000 };
     const d = { id: 'd', start: 6000 };
 
@@ -44,9 +44,9 @@ describe('controlled Items', () => {
   });
 
   it('are reported without an earlier Transaction that the owner answered with the same Items', () => {
-    const onItemsChange = vi.fn<(items: AnyItem[], transaction: Transaction) => void>();
+    const onItemsChange = vi.fn<(items: Item[], transaction: Transaction) => void>();
     const items = [a];
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items, onItemsChange });
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items, onItemsChange });
     const c = { id: 'c', start: 5000 };
     const d = { id: 'd', start: 6000 };
 
@@ -58,8 +58,8 @@ describe('controlled Items', () => {
   });
 
   it('are reported without an earlier Transaction that the owner left unanswered, once the code that made it is done', async () => {
-    const onItemsChange = vi.fn<(items: AnyItem[], transaction: Transaction) => void>();
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items: [a], onItemsChange });
+    const onItemsChange = vi.fn<(items: Item[], transaction: Transaction) => void>();
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items: [a], onItemsChange });
     const c = { id: 'c', start: 5000 };
     const d = { id: 'd', start: 6000 };
 
@@ -71,8 +71,8 @@ describe('controlled Items', () => {
   });
 
   it('keep an earlier Transaction that the owner did not answer when another option is set', () => {
-    const onItemsChange = vi.fn<(items: AnyItem[], transaction: Transaction) => void>();
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items: [a], onItemsChange });
+    const onItemsChange = vi.fn<(items: Item[], transaction: Transaction) => void>();
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items: [a], onItemsChange });
     const c = { id: 'c', start: 5000 };
     const d = { id: 'd', start: 6000 };
 
@@ -84,7 +84,7 @@ describe('controlled Items', () => {
   });
 
   it('become uncontrolled when the option is set to undefined, and keep their value', () => {
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
 
     timeline.setOptions({ items: undefined });
     timeline.transact(tx => tx.removeItem('a'));
@@ -93,7 +93,7 @@ describe('controlled Items', () => {
   });
 
   it('change when the owner passes the next Items back', () => {
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
 
     timeline.setOptions({ items: [moved, b] });
 
@@ -101,7 +101,7 @@ describe('controlled Items', () => {
   });
 
   it('emit the transaction event for a Transaction', () => {
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
     const listener = vi.fn();
     timeline.on('transaction', listener);
 
@@ -111,7 +111,7 @@ describe('controlled Items', () => {
   });
 
   it('emit no transaction event when the owner passes Items back', () => {
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
     const listener = vi.fn();
     timeline.on('transaction', listener);
 
@@ -122,7 +122,7 @@ describe('controlled Items', () => {
 
   it('do not report to onItemsChange when the owner passes Items back', () => {
     const onItemsChange = vi.fn();
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items: [a, b], onItemsChange });
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items: [a, b], onItemsChange });
 
     timeline.setOptions({ items: [b] });
 
@@ -131,7 +131,7 @@ describe('controlled Items', () => {
 
   it('do not notify a subscriber when the owner passes the same array again', () => {
     const items = [a, b];
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items });
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items });
     const listener = vi.fn();
     timeline.state.items.subscribe(listener);
 
@@ -141,7 +141,7 @@ describe('controlled Items', () => {
   });
 
   it('stay controlled when other options are set', () => {
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
 
     timeline.setOptions({ onItemsChange: () => undefined });
     timeline.transact(tx => tx.removeItem('a'));
@@ -150,7 +150,7 @@ describe('controlled Items', () => {
   });
 
   it('keep a removed Item in the Selection until the owner passes the Items back', () => {
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
     timeline.commands.select({ ids: ['a', 'b'] });
 
     timeline.transact(tx => tx.removeItem('a'));
@@ -159,7 +159,7 @@ describe('controlled Items', () => {
   });
 
   it('take an Item out of the Selection when the owner passes the Items without it', () => {
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items: [a, b] });
     timeline.commands.select({ ids: ['a', 'b'] });
 
     timeline.setOptions({ items: [b] });
@@ -168,7 +168,7 @@ describe('controlled Items', () => {
   });
 
   it('win over default Items', () => {
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), items: [a], defaultItems: [b] });
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), items: [a], defaultItems: [b] });
 
     expect([...timeline.state.items.get().keys()]).toEqual(['a']);
   });
@@ -176,8 +176,8 @@ describe('controlled Items', () => {
 
 describe('uncontrolled Items', () => {
   it('are reported to onItemsChange as they are after a Transaction', () => {
-    const onItemsChange = vi.fn<(items: AnyItem[], transaction: Transaction) => void>();
-    const timeline = createTimeline<AnyItem, EditorPreset>({
+    const onItemsChange = vi.fn<(items: Item[], transaction: Transaction) => void>();
+    const timeline = createTimeline<Item, EditorPreset>({
       plugins: editorPreset(),
       defaultItems: [a, b],
       onItemsChange,
@@ -189,7 +189,7 @@ describe('uncontrolled Items', () => {
   });
 
   it('keep a Selection of ids that are no Items when a Transaction changes only Tracks', () => {
-    const timeline = createTimeline<AnyItem, EditorPreset>({
+    const timeline = createTimeline<Item, EditorPreset>({
       plugins: editorPreset(),
       defaultSelection: { kind: 'item', ids: ['later'] },
     });
@@ -201,7 +201,7 @@ describe('uncontrolled Items', () => {
 
   it('are not reported to onItemsChange when a Transaction changes only Tracks', () => {
     const onItemsChange = vi.fn();
-    const timeline = createTimeline<AnyItem, EditorPreset>({
+    const timeline = createTimeline<Item, EditorPreset>({
       plugins: editorPreset(),
       defaultItems: [a],
       defaultTracks: [video],
@@ -216,7 +216,7 @@ describe('uncontrolled Items', () => {
 
 describe('controlled Tracks', () => {
   it('stay as they are after a Transaction', () => {
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), tracks: [video] });
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), tracks: [video] });
 
     timeline.transact(tx => tx.addTrack(audio));
 
@@ -224,8 +224,8 @@ describe('controlled Tracks', () => {
   });
 
   it('are reported to onTracksChange as they would be after the Transaction', () => {
-    const onTracksChange = vi.fn<(tracks: AnyTrack[], transaction: Transaction) => void>();
-    const timeline = createTimeline<AnyItem, EditorPreset>({
+    const onTracksChange = vi.fn<(tracks: Track[], transaction: Transaction) => void>();
+    const timeline = createTimeline<Item, EditorPreset>({
       plugins: editorPreset(),
       tracks: [video],
       onTracksChange,
@@ -237,8 +237,8 @@ describe('controlled Tracks', () => {
   });
 
   it('are reported with an earlier Transaction that the owner did not answer yet', () => {
-    const onTracksChange = vi.fn<(tracks: AnyTrack[], transaction: Transaction) => void>();
-    const timeline = createTimeline<AnyItem, EditorPreset>({
+    const onTracksChange = vi.fn<(tracks: Track[], transaction: Transaction) => void>();
+    const timeline = createTimeline<Item, EditorPreset>({
       plugins: editorPreset(),
       tracks: [video],
       onTracksChange,
@@ -252,7 +252,7 @@ describe('controlled Tracks', () => {
   });
 
   it('change when the owner passes the next Tracks back, and so do the visible Tracks', () => {
-    const timeline = createTimeline<AnyItem, EditorPreset>({ plugins: editorPreset(), tracks: [video] });
+    const timeline = createTimeline<Item, EditorPreset>({ plugins: editorPreset(), tracks: [video] });
 
     timeline.setOptions({ tracks: [video, audio] });
 
@@ -266,8 +266,8 @@ describe('controlled Tracks', () => {
 describe('controlled Items with uncontrolled Tracks', () => {
   it('keep the Items of a removed Track until the owner passes the Items back', () => {
     const clip = { id: 'clip', start: 0, trackId: 'video' };
-    const onItemsChange = vi.fn<(items: AnyItem[], transaction: Transaction) => void>();
-    const timeline = createTimeline<AnyItem, EditorPreset>({
+    const onItemsChange = vi.fn<(items: Item[], transaction: Transaction) => void>();
+    const timeline = createTimeline<Item, EditorPreset>({
       plugins: editorPreset(),
       items: [clip],
       defaultTracks: [video],
@@ -286,7 +286,7 @@ describe('an error in a change callback', () => {
   it('goes to onError, and the transaction event is still emitted', () => {
     const error = new Error('callback failed');
     const onError = vi.fn();
-    const timeline = createTimeline<AnyItem, EditorPreset>({
+    const timeline = createTimeline<Item, EditorPreset>({
       plugins: editorPreset(),
       defaultItems: [a],
       onError,

@@ -1,10 +1,10 @@
-import { type AnyItem, endOf, type TimelineInstance, type TransactionWriter } from '@timelined/core';
+import { endOf, type Item, type TimelineInstance, type TransactionWriter } from '@timelined/core';
 
 /** The fields of an Item that `onSplit` may change. */
-export type ItemPatch<TItem extends AnyItem> = Partial<Omit<TItem, 'id' | 'trackId' | 'start' | 'duration'>>;
+export type ItemPatch<TItem extends Item> = Partial<Omit<TItem, 'id' | 'trackId' | 'start' | 'duration'>>;
 
 declare module '@timelined/core' {
-  interface ItemTypeDef<_TItem extends AnyItem = AnyItem> {
+  interface ItemTypeDef<_TItem extends Item = Item> {
     /**
      * Changes the two parts of a split, for data of the type such as where the media of the right part starts. It gets
      * the Item before the split and returns a patch for each part. The id, the Track and the times stay those of
@@ -15,7 +15,7 @@ declare module '@timelined/core' {
 }
 
 /** Whether a time is inside a Span, and not on one of its edges, so a split there leaves two parts. */
-export const isInside = (item: AnyItem, time: number): boolean =>
+export const isInside = (item: Item, time: number): boolean =>
   item.duration !== undefined && item.start < time && time < endOf(item);
 
 /**
@@ -24,7 +24,7 @@ export const isInside = (item: AnyItem, time: number): boolean =>
  * when `at` is not inside the Item. The Constraints do not run. Throws when the id of the right part is taken, and
  * then leaves the Item as it was.
  */
-export function splitItem<TItem extends AnyItem>(
+export function splitItem<TItem extends Item>(
   timeline: TimelineInstance<TItem>,
   tx: TransactionWriter<TItem>,
   id: string,

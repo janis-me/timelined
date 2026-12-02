@@ -1,9 +1,9 @@
 import {
-  type AnyItem,
   type CommandCall,
   type CommandDef,
   createTimeline,
   createView,
+  type Item,
   type NoCommands,
   type Plugin,
   type PluginCommands,
@@ -20,11 +20,11 @@ interface AppCommands {
 function app(
   run: CommandDef<
     AppCommands['selectFirst'],
-    AnyItem,
+    Item,
     PluginCommands<AppCommands, Pick<SelectionCommands, 'select'>>
   >['run'],
 ) {
-  const plugin: Plugin<AnyItem, AppCommands, Pick<SelectionCommands, 'select'>> = {
+  const plugin: Plugin<Item, AppCommands, Pick<SelectionCommands, 'select'>> = {
     name: 'app',
     commands: { selectFirst: { run } },
   };
@@ -103,7 +103,7 @@ describe('a Command of the app', () => {
   });
 
   it('replaces the Command of an earlier Plugin with its name', () => {
-    const keep: Plugin<AnyItem, Pick<SelectionCommands, 'clearSelection'>> = {
+    const keep: Plugin<Item, Pick<SelectionCommands, 'clearSelection'>> = {
       name: 'keep',
       commands: { clearSelection: { run: () => false } },
     };
@@ -157,11 +157,11 @@ describe('a Command that a key runs', () => {
 
 describe('the Bindings of the config', () => {
   it('gives the Bindings of the Plugins in list order without the option', () => {
-    const one: Plugin<AnyItem, NoCommands, Pick<EditingCommands, 'remove'>> = {
+    const one: Plugin<Item, NoCommands, Pick<EditingCommands, 'remove'>> = {
       name: 'one',
       bindings: [{ key: 'x', command: 'remove' }],
     };
-    const two: Plugin<AnyItem, NoCommands, Pick<PlaybackCommands, 'play'>> = {
+    const two: Plugin<Item, NoCommands, Pick<PlaybackCommands, 'play'>> = {
       name: 'two',
       bindings: [{ key: 'y', command: 'play' }],
     };

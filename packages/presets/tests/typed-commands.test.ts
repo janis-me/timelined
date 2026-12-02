@@ -1,4 +1,4 @@
-import { type AnyItem, type AnyPlugin, createTimeline, createView, type Plugin } from '@timelined/core';
+import { type AnyPlugin, createTimeline, createView, type Item, type Plugin } from '@timelined/core';
 import {
   type EditorPreset,
   type EditorPresetOptions,
@@ -15,7 +15,7 @@ interface RazorCommands {
   cut: { at: number };
 }
 
-const razor = (): Plugin<AnyItem, RazorCommands> => ({ name: 'razor', commands: { cut: { run: () => true } } });
+const razor = (): Plugin<Item, RazorCommands> => ({ name: 'razor', commands: { cut: { run: () => true } } });
 
 describe('the Commands of a Timeline', () => {
   it('are those of the Plugins of its list, with their arguments', () => {
@@ -65,7 +65,7 @@ describe('the Commands of a Timeline', () => {
 
   it('are those of the list named with the Item type, which TypeScript does not infer when the Item type is given', () => {
     const plugins = [playbackPlugin()];
-    const timeline = createTimeline<AnyItem, typeof plugins>({ plugins });
+    const timeline = createTimeline<Item, typeof plugins>({ plugins });
 
     expectTypeOf(timeline.commands.seek).toEqualTypeOf<(args: { time: number }) => boolean>();
     expect('seek' in timeline.commands).toBe(true);
@@ -80,7 +80,7 @@ describe('the Commands of a Timeline', () => {
   });
 
   it('leave out those of a slot of editorPreset that may hold a Plugin of the app or not', () => {
-    const make = (playback?: Plugin<AnyItem, { stop: undefined }>) =>
+    const make = (playback?: Plugin<Item, { stop: undefined }>) =>
       createTimeline({ plugins: editorPreset({ playback }) });
 
     // @ts-expect-error the playback Plugin may be replaced
@@ -88,7 +88,7 @@ describe('the Commands of a Timeline', () => {
   });
 
   it('take an argument that is a union, such as a boolean', () => {
-    const loop: Plugin<AnyItem, { loop: boolean }> = { name: 'loop', commands: { loop: { run: () => true } } };
+    const loop: Plugin<Item, { loop: boolean }> = { name: 'loop', commands: { loop: { run: () => true } } };
     const timeline = createTimeline({ plugins: [loop] });
 
     expectTypeOf(timeline.commands.loop).toEqualTypeOf<(args: boolean) => boolean>();
@@ -106,7 +106,7 @@ describe('the Commands of a Timeline', () => {
 describe('a list of Plugins that disagree on a Command', () => {
   it('does not compile when a Plugin uses a Command with other arguments than the one that brings it', () => {
     const run = vi.fn(() => true);
-    const selection: Plugin<AnyItem, { select: { id: string } }> = { name: 'selection', commands: { select: { run } } };
+    const selection: Plugin<Item, { select: { id: string } }> = { name: 'selection', commands: { select: { run } } };
     // @ts-expect-error the focus Plugin runs select with { ids }
     const timeline = createTimeline({ plugins: [selection, focusPlugin()], defaultItems: [{ id: 'a', start: 0 }] });
 
@@ -116,7 +116,7 @@ describe('a list of Plugins that disagree on a Command', () => {
   });
 
   it('compiles when the Plugin that brings a Command takes more than its user passes', () => {
-    const selection: Plugin<AnyItem, { select: { ids: readonly string[]; extend?: boolean } }> = {
+    const selection: Plugin<Item, { select: { ids: readonly string[]; extend?: boolean } }> = {
       name: 'selection',
       commands: { select: { run: () => true } },
     };
@@ -129,7 +129,7 @@ describe('a list of Plugins that disagree on a Command', () => {
   });
 
   it('does not compile when the Plugin that brings a Command may change what its user passes as readonly', () => {
-    const selection: Plugin<AnyItem, { select: { ids: string[] } }> = {
+    const selection: Plugin<Item, { select: { ids: string[] } }> = {
       name: 'selection',
       commands: { select: { run: () => true } },
     };
@@ -139,7 +139,7 @@ describe('a list of Plugins that disagree on a Command', () => {
   });
 
   it('does not compile when a Plugin after the spread of editorPreset brings one of its Commands with other arguments', () => {
-    const select: Plugin<AnyItem, { select: { id: string } }> = {
+    const select: Plugin<Item, { select: { id: string } }> = {
       name: 'own',
       commands: { select: { run: () => true } },
     };
@@ -150,7 +150,7 @@ describe('a list of Plugins that disagree on a Command', () => {
 
   it('does not compile when two Plugins bring one Command with other arguments, of which the later one runs', () => {
     const run = vi.fn(() => true);
-    const one: Plugin<AnyItem, { cut: { at: string } }> = { name: 'one', commands: { cut: { run } } };
+    const one: Plugin<Item, { cut: { at: string } }> = { name: 'one', commands: { cut: { run } } };
     // @ts-expect-error razor brings cut with { at: number }
     const timeline = createTimeline({ plugins: [one, razor()] });
 
@@ -179,7 +179,7 @@ describe('the bindings option', () => {
 
 describe('the code of a Plugin', () => {
   it('sees the Commands it uses of other Plugins as optional, because the app may leave them out', () => {
-    const plugin: Plugin<AnyItem, RazorCommands, Pick<SelectionCommands, 'select'>> = {
+    const plugin: Plugin<Item, RazorCommands, Pick<SelectionCommands, 'select'>> = {
       name: 'razor',
       commands: {
         cut: {

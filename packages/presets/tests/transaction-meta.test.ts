@@ -1,4 +1,4 @@
-import { type AnyItem, createTimeline, createView, type Plugin, type Transaction } from '@timelined/core';
+import { createTimeline, createView, type Item, type Plugin, type Transaction } from '@timelined/core';
 import { type EditingCommands, editorPreset } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 import type { PresetOptions } from './fixtures/options';
@@ -28,7 +28,7 @@ interface AppCommands {
   moveTwenty: undefined;
 }
 
-const moveTwenty: Plugin<AnyItem, AppCommands, Pick<EditingCommands, 'move'>> = {
+const moveTwenty: Plugin<Item, AppCommands, Pick<EditingCommands, 'move'>> = {
   name: 'app',
   commands: {
     moveTwenty: { run: ({ timeline }) => timeline.run({ command: 'move', args: { delta: 20 } }) },

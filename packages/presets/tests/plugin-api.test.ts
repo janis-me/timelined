@@ -1,4 +1,4 @@
-import { type AnyItem, createTimeline, createView, type Plugin, type TimelineInstance } from '@timelined/core';
+import { createTimeline, createView, type Item, type Plugin, type TimelineInstance } from '@timelined/core';
 import {
   constrain,
   editorPreset,
@@ -117,7 +117,7 @@ describe('itemsTaking, constrain and writeChange', () => {
 describe('a Plugin in the place of a default one', () => {
   it('has the same power through the public API, so its click handler selects with its own select Command', () => {
     const selected: string[][] = [];
-    const selection: Plugin<AnyItem, Pick<SelectionCommands, 'select'>> = {
+    const selection: Plugin<Item, Pick<SelectionCommands, 'select'>> = {
       name: 'selection',
       commands: {
         select: {

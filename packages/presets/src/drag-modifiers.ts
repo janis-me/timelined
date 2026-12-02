@@ -1,8 +1,8 @@
-import type { AnyItem, Snap, TimelineInstance, View } from '@timelined/core';
+import type { Item, Snap, TimelineInstance, View } from '@timelined/core';
 import type { GestureChange } from './change';
 
 /** What a drag modifier gets besides the change. New fields may be added to the context. */
-export interface DragModifierContext<TItem extends AnyItem = AnyItem> {
+export interface DragModifierContext<TItem extends Item = Item> {
   /** The Timeline of the drag. */
   timeline: TimelineInstance<TItem>;
   /** The View of the drag, for its zoom. */
@@ -17,7 +17,7 @@ export interface DragModifierContext<TItem extends AnyItem = AnyItem> {
  * Changes the change of a pointer drag before the Constraints, for each move of the pointer, as the snapping Plugin
  * snaps it. Keys do not go through it.
  */
-export interface DragModifier<TItem extends AnyItem = AnyItem> {
+export interface DragModifier<TItem extends Item = Item> {
   /** Names the modifier, so a list can replace one. */
   key: string;
   /**
@@ -31,7 +31,7 @@ export interface DragModifier<TItem extends AnyItem = AnyItem> {
 }
 
 declare module '@timelined/core' {
-  interface PluginLists<_TItem extends AnyItem = AnyItem> {
+  interface PluginLists<_TItem extends Item = Item> {
     /** What changes a pointer drag before the Constraints, in order, such as the snap of the snapping Plugin. */
     dragModifiers: DragModifier<_TItem>;
   }
@@ -43,7 +43,7 @@ const sameChange = (a: GestureChange, b: GestureChange): boolean =>
   (a.kind === 'move' ? b.kind === 'move' && a.trackDelta === b.trackDelta : b.kind === 'resize' && a.edge === b.edge);
 
 /** The change of a drag after every drag modifier of the Timeline, in order, with where it snapped. */
-export function modified<TItem extends AnyItem>(
+export function modified<TItem extends Item>(
   change: GestureChange,
   context: DragModifierContext<TItem>,
 ): { change: GestureChange; snap: Snap | undefined } {

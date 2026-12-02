@@ -83,12 +83,14 @@ const TIME_STATE_MS = 100;
 
 /** A Clock as state, in the unit of a TimeModel. */
 export interface ClockState {
-  /** The current time, updated ten times a second while playing. */
+  /** The current time, updated ten times a second while playing and active. */
   readonly time: Readable<number>;
   /** Whether the Clock is playing. */
   readonly playing: Readable<boolean>;
   /** The exact current time, with fractions. */
   now(): number;
+  /** Whether `time` follows the Clock ten times a second while it plays. Only then does a timer run. Off at first. */
+  setActive(active: boolean): void;
 }
 
 /** The state of a Clock, in the unit of a TimeModel. Its listener on the Clock is never removed. */
@@ -98,11 +100,13 @@ export function followClock(clock: Clock, timeModel: TimeModel): ClockState {
   const time = atom(now());
   const playing = atom(clock.playing);
   let timer: unknown = null;
+  let active = false;
   const follow = (): void => {
+    const run = active && clock.playing;
     // The timer first, so that a subscriber of the state that throws does not leave it running or missing.
-    if (clock.playing && timer === null) {
+    if (run && timer === null) {
       timer = setInterval(() => time.set(now()), TIME_STATE_MS);
-    } else if (!clock.playing && timer !== null) {
+    } else if (!run && timer !== null) {
       clearInterval(timer);
       timer = null;
     }
@@ -113,5 +117,13 @@ export function followClock(clock: Clock, timeModel: TimeModel): ClockState {
   };
   clock.subscribe(follow);
   follow();
-  return { time, playing, now };
+  return {
+    time,
+    playing,
+    now,
+    setActive(next) {
+      active = next;
+      follow();
+    },
+  };
 }

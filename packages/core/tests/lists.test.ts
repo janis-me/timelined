@@ -1,4 +1,4 @@
-import { type AnyItem, applyListOption, createTimeline, type Plugin } from '@timelined/core';
+import { applyListOption, createTimeline, type Item, type Plugin } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
 interface Marker {
@@ -8,7 +8,7 @@ interface Marker {
 
 // A list of a package on top of the core, as `@timelined/presets` adds `constraints` and `snapSources`.
 declare module '@timelined/core' {
-  interface PluginLists<_TItem extends AnyItem = AnyItem> {
+  interface PluginLists<_TItem extends Item = Item> {
     markers: Marker;
   }
 }

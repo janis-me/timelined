@@ -3,7 +3,7 @@ import type { AnyCommands, CommandDef, CommandDefs, NoCommands } from './command
 import { TimelinedError } from './errors';
 import type { ItemTypeDef, PartialItemOptions } from './item-options';
 import type { PointerHandler } from './pointer';
-import type { AnyItem } from './records';
+import type { Item } from './records';
 import type { BeforeCommitContext, BeforeCommitHook, TimelineInstance } from './timeline';
 import type { TransactionWriter } from './transaction';
 
@@ -14,24 +14,24 @@ import type { TransactionWriter } from './transaction';
  *
  * ```ts
  * declare module '@timelined/core' {
- *   interface PluginLists<_TItem extends AnyItem = AnyItem> {
+ *   interface PluginLists<_TItem extends Item = Item> {
  *     markers: { key: string; time: number };
  *   }
  * }
  * ```
  */
 // biome-ignore lint/suspicious/noEmptyInterface: packages add their lists to it by declaration merging.
-export interface PluginLists<_TItem extends AnyItem = AnyItem> {}
+export interface PluginLists<_TItem extends Item = Item> {}
 
 /** Entries for the lists of `PluginLists`, by name. */
-export type Lists<TItem extends AnyItem = AnyItem> = {
+export type Lists<TItem extends Item = Item> = {
   [Name in keyof PluginLists<TItem>]?: readonly PluginLists<TItem>[Name][];
 };
 
 /**
  * The Commands that a Plugin may run: its own, and those it uses of other Plugins, which may be missing. A pointer
  * handler that is defined apart from its Plugin is typed with it:
- * `PointerHandler<AnyItem, PluginCommands<MyCommands, MyUses>>`.
+ * `PointerHandler<Item, PluginCommands<MyCommands, MyUses>>`.
  */
 export type PluginCommands<TCommands extends object, TUses extends object> = TCommands & Partial<TUses>;
 
@@ -46,7 +46,7 @@ export type PluginCommands<TCommands extends object, TUses extends object> = TCo
  * comes from the Plugins of the list.
  */
 export interface Plugin<
-  TItem extends AnyItem = AnyItem,
+  TItem extends Item = Item,
   TCommands extends object = NoCommands,
   TUses extends object = NoCommands,
 > {
@@ -94,7 +94,7 @@ export interface Plugin<
  * the Commands of a Plugin typed as `AnyPlugin` are not known, so `timeline.commands` does not have them.
  */
 // biome-ignore lint/suspicious/noExplicitAny: a Plugin's Commands reach its code in both directions, so no other type takes every Plugin.
-export type AnyPlugin<TItem extends AnyItem = AnyItem> = Plugin<TItem, any, any>;
+export type AnyPlugin<TItem extends Item = Item> = Plugin<TItem, any, any>;
 
 type UnionToIntersection<TUnion> = (TUnion extends unknown ? (union: TUnion) => void : never) extends (
   intersection: infer TIntersection,
@@ -193,7 +193,7 @@ type CheckTyped<TPlugin, TAll> = [ClashingBrought<TPlugin>] extends [never]
  * Read it to see what is in effect, such as the Bindings for a list of the keys, or the snap sources for a drag of the
  * app that snaps as the editing Plugin does.
  */
-export interface TimelineConfig<TItem extends AnyItem = AnyItem> {
+export interface TimelineConfig<TItem extends Item = Item> {
   /** The Plugins, in order, each once. */
   plugins: readonly AnyPlugin<TItem>[];
   /** The Commands of every Plugin, by name. */
@@ -224,7 +224,7 @@ export const applyListOption = <T>(given: ListOption<T>, defaults: readonly T[])
   typeof given === 'function' ? given(defaults) : (given ?? defaults);
 
 /** The Plugins to use, in order: the same object once. Two Plugins with the same name are a mistake. */
-export function pluginList<TItem extends AnyItem>(plugins: readonly AnyPlugin<TItem>[]): AnyPlugin<TItem>[] {
+export function pluginList<TItem extends Item>(plugins: readonly AnyPlugin<TItem>[]): AnyPlugin<TItem>[] {
   const list: AnyPlugin<TItem>[] = [];
   for (const plugin of plugins) {
     const other = list.find(listed => listed.name === plugin.name);
@@ -271,7 +271,7 @@ function definedOver<T extends object>(under: T, over: T | undefined): T {
 // The hook of each Plugin, bound once, so it is the same function in every config.
 const hooksOf = new WeakMap<object, BeforeCommitHook<never>>();
 
-function hookOf<TItem extends AnyItem>(plugin: AnyPlugin<TItem>): BeforeCommitHook<TItem> | undefined {
+function hookOf<TItem extends Item>(plugin: AnyPlugin<TItem>): BeforeCommitHook<TItem> | undefined {
   const { beforeCommit } = plugin;
   if (!beforeCommit) {
     return undefined;
@@ -287,29 +287,40 @@ function hookOf<TItem extends AnyItem>(plugin: AnyPlugin<TItem>): BeforeCommitHo
 /** The options of a Timeline that its config is made from. */
 export const configKeys = ['plugins', 'bindings', 'lists', 'itemTypes', 'itemOptions'] as const;
 
+const isPlainObject = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
+
 /**
- * Whether two values of an option of the config are the same. `lists` is compared one level deep, so a new object
- * with the same lists, as a render passes it, keeps the config.
+ * Whether two values of an option of the config are the same, compared one level deep: two arrays with the same
+ * entries, or two objects with the same values, are, so a new array or object with the same contents, as a render
+ * passes it, keeps the config. A function is compared as itself.
  */
-export function sameConfigOption(key: (typeof configKeys)[number], a: unknown, b: unknown): boolean {
+export function sameConfigOption(a: unknown, b: unknown): boolean {
   if (a === b) {
     return true;
   }
-  if (key !== 'lists' || typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((entry, index) => entry === b[index]);
+  }
+  // Only plain objects: a Map or an instance of a class has no own keys to compare.
+  if (!(isPlainObject(a) && isPlainObject(b))) {
     return false;
   }
-  const [aLists, bLists] = [a as Record<string, unknown>, b as Record<string, unknown>];
-  const names = Object.keys(aLists);
-  return names.length === Object.keys(bLists).length && names.every(name => aLists[name] === bLists[name]);
+  const [aValues, bValues] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  const keys = Object.keys(aValues);
+  return (
+    keys.length === Object.keys(bValues).length &&
+    keys.every(key => Object.hasOwn(bValues, key) && aValues[key] === bValues[key])
+  );
 }
 
 /** The `lists` option of a Timeline: for each list, a list that replaces what the Plugins give, or a function that gets it. */
-export type ListOptions<TItem extends AnyItem = AnyItem> = {
+export type ListOptions<TItem extends Item = Item> = {
   [Name in keyof PluginLists<TItem>]?: ListOption<PluginLists<TItem>[Name]>;
 };
 
 /** Each list that a Plugin or the options give, merged by key, with the options on top. */
-function mergeLists<TItem extends AnyItem>(
+function mergeLists<TItem extends Item>(
   plugins: readonly AnyPlugin<TItem>[],
   options: ListOptions<TItem> | undefined,
 ): Lists<TItem> {
@@ -331,7 +342,7 @@ function mergeLists<TItem extends AnyItem>(
 }
 
 /** What the options of a Timeline add to the Plugins. */
-export interface ConfigOptions<TItem extends AnyItem> {
+export interface ConfigOptions<TItem extends Item> {
   bindings?: ListOption<Binding>;
   lists?: ListOptions<TItem> | undefined;
   itemTypes?: Readonly<Record<string, ItemTypeDef<TItem>>> | undefined;
@@ -342,7 +353,7 @@ export interface ConfigOptions<TItem extends AnyItem> {
  * The configuration of a Timeline: the parts of the Plugins in list order, and on top the options of the Timeline.
  * For Bindings and each list a list in the options replaces what the Plugins give, and a function gets it.
  */
-export function resolveConfig<TItem extends AnyItem>(
+export function resolveConfig<TItem extends Item>(
   plugins: readonly AnyPlugin<TItem>[],
   options: ConfigOptions<TItem>,
 ): TimelineConfig<TItem> {

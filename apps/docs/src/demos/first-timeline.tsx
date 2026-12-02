@@ -1,18 +1,18 @@
-import { type AnyItem, type AnyTrack, Timeline } from '@timelined/react';
+import { type Item, Timeline, type Track } from '@timelined/react';
 import { editorPreset } from '@timelined/react/presets';
 
 // Made once, outside of a render: new Plugin objects would set up again.
 const plugins = editorPreset();
 
-const tracks: AnyTrack[] = [{ id: 'video' }, { id: 'audio' }];
+const tracks: Track[] = [{ id: 'video' }, { id: 'audio' }];
 
-const items: AnyItem[] = [
+const items: Item[] = [
   { id: 'intro', trackId: 'video', start: 0, duration: 1500, label: 'Intro' },
   { id: 'voice', trackId: 'audio', start: 500, duration: 3000, label: 'Voice' },
 ];
 
 // An Item with a handle at each edge, to resize it with a drag.
-function Clip({ item }: { item: AnyItem }) {
+function Clip({ item }: { item: Item }) {
   return (
     <Timeline.Item>
       <Timeline.ResizeHandle edge="start" />
