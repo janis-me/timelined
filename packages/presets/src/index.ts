@@ -6,6 +6,7 @@ export { type GrabCommands, grabPlugin } from './grab';
 export { grabMode } from './grab-mode';
 export type { HistoryCommands, HistoryOptions, HistoryPlugin, HistoryState } from './history';
 export { historyPlugin } from './history';
+export { defaultItemOptions, type EditorItemOptions, itemOptionsOf } from './item-options';
 export type { Messages, StepMessageContext } from './messages';
 export { defaultMessages } from './messages';
 export { overwritePlugin } from './overwrite';

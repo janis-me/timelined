@@ -10,6 +10,7 @@ import type {
 import { changed, takesChange } from './change';
 import { checkFinite, checkInteger } from './check';
 import { constrained, groupTrackDelta } from './constraints';
+import { itemOptionsOf } from './item-options';
 
 /** The Items of the Selection, in its order. An id that is not an Item, or not yet, is left out. */
 export function selectedItems(timeline: TimelineInstance): AnyItem[] {
@@ -21,7 +22,7 @@ export function selectedItems(timeline: TimelineInstance): AnyItem[] {
  * Command that moves or resizes the selected Items starts from it, so they agree on which Items change.
  */
 export function itemsTaking(timeline: TimelineInstance, change: GestureChange): AnyItem[] {
-  return selectedItems(timeline).filter(item => takesChange(item, timeline.getItemOptions(item.id), change));
+  return selectedItems(timeline).filter(item => takesChange(item, itemOptionsOf(timeline, item.id), change));
 }
 
 /** The change that a Gesture on a part of the Items starts from: a move of the whole Items, or a resize of an edge. */
@@ -60,7 +61,7 @@ export function changeForItem(timeline: TimelineInstance, id: string, change: Ge
   return change.kind === 'move' &&
     change.trackDelta !== 0 &&
     timeline.getItem(id) !== undefined &&
-    !timeline.getItemOptions(id).trackChangeable
+    !itemOptionsOf(timeline, id).trackChangeable
     ? { ...change, trackDelta: 0 }
     : change;
 }

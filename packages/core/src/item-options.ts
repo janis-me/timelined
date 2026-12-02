@@ -1,36 +1,22 @@
 import type { AnyItem, AnyTrack } from './records';
 
-/** What may happen to an Item. */
-export interface ItemOptions {
-  /**
-   * Whether a click, a key or `select` can put it in the Selection. It can still get the Focus. Every edit is made to
-   * the Selection, so an Item that is not selectable is never moved, resized, split or removed by input.
-   */
-  selectable: boolean;
-  /** Whether a move can take it to another time or Track. */
-  movable: boolean;
-  /** Whether a move can take it to another Track. Without it, it moves in time only, while the rest of its group can change Track. */
-  trackChangeable: boolean;
-  /** Which edges a resize can move. */
-  resizable: 'both' | 'start' | 'end' | 'none';
-  /** Whether the remove Command can remove it. */
-  removable: boolean;
-  /** Whether the split Command can cut it into two. */
-  splittable: boolean;
-}
+/**
+ * The options of an Item, by name. The core has none: a package adds its own by declaration merging, as
+ * `@timelined/presets` adds `selectable`, `movable` and the others, and reads them with its defaults.
+ *
+ * ```ts
+ * declare module '@timelined/core' {
+ *   interface ItemOptions {
+ *     locked: boolean;
+ *   }
+ * }
+ * ```
+ */
+// biome-ignore lint/suspicious/noEmptyInterface: packages add their options to it by declaration merging.
+export interface ItemOptions {}
 
 /** Options of one level. An undefined option falls back to the next level. */
 export type PartialItemOptions = { [Key in keyof ItemOptions]?: ItemOptions[Key] | undefined };
-
-/** The options of an Item that no level sets: everything is allowed. */
-export const defaultItemOptions: Readonly<ItemOptions> = {
-  selectable: true,
-  movable: true,
-  trackChangeable: true,
-  resizable: 'both',
-  removable: true,
-  splittable: true,
-};
 
 /** What all Items of one type share, by the name in `item.type`. */
 export interface ItemTypeDef<TItem extends AnyItem = AnyItem> {
@@ -56,14 +42,15 @@ export function itemTypeOf<TItem extends AnyItem>(
 
 /**
  * The options of an Item, where the most specific level wins: the Item, its type, its Track and every Track above it
- * from the inside out, the Timeline, and at last `defaultItemOptions`. An undefined value falls back to the next level.
+ * from the inside out, and the Timeline. An undefined value falls back to the next level. An option that no level sets
+ * is left out.
  */
 export function resolveItemOptions<TItem extends AnyItem>(
   item: TItem,
   tracks: ReadonlyMap<string, AnyTrack>,
   timelineOptions: PartialItemOptions | undefined,
   itemTypes: Readonly<Record<string, ItemTypeDef<TItem>>> | undefined,
-): ItemOptions {
+): Partial<ItemOptions> {
   const levels: (PartialItemOptions | undefined)[] = [item.options, itemTypeOf(item, itemTypes)?.options];
   // A set of visited Tracks, so a cycle of parents cannot loop forever.
   const visited = new Set<string>();
@@ -72,14 +59,14 @@ export function resolveItemOptions<TItem extends AnyItem>(
     levels.push(tracks.get(id)?.itemOptions);
   }
   levels.push(timelineOptions);
-  const pick = <Key extends keyof ItemOptions>(key: Key): ItemOptions[Key] =>
-    levels.find(level => level?.[key] !== undefined)?.[key] ?? defaultItemOptions[key];
-  return {
-    selectable: pick('selectable'),
-    movable: pick('movable'),
-    trackChangeable: pick('trackChangeable'),
-    resizable: pick('resizable'),
-    removable: pick('removable'),
-    splittable: pick('splittable'),
-  };
+  const resolved: Record<string, unknown> = {};
+  for (const level of levels) {
+    for (const [key, value] of Object.entries(level ?? {})) {
+      if (value !== undefined && !(key in resolved)) {
+        resolved[key] = value;
+      }
+    }
+  }
+  // The cast: each value comes from a level of the same type.
+  return resolved as Partial<ItemOptions>;
 }

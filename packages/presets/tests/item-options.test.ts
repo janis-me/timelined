@@ -1,5 +1,5 @@
-import { type AnyItem, type AnyTrack, createTimeline, createView, defaultItemOptions } from '@timelined/core';
-import { editorPreset } from '@timelined/presets';
+import { type AnyItem, type AnyTrack, createTimeline, createView } from '@timelined/core';
+import { defaultItemOptions, editorPreset, itemOptionsOf } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 import type { PresetOptions } from './fixtures/options';
 import { showChange } from './fixtures/preview';
@@ -32,7 +32,7 @@ describe('the options of an Item', () => {
   it('allow everything without any option', () => {
     const { timeline } = setup();
 
-    expect(timeline.getItemOptions('a')).toEqual({
+    expect(itemOptionsOf(timeline, 'a')).toEqual({
       selectable: true,
       movable: true,
       trackChangeable: true,
@@ -45,7 +45,16 @@ describe('the options of an Item', () => {
   it('are the defaults that defaultItemOptions holds', () => {
     const { timeline } = setup();
 
-    expect(timeline.getItemOptions('a')).toEqual(defaultItemOptions);
+    expect(itemOptionsOf(timeline, 'a')).toEqual(defaultItemOptions);
+  });
+
+  it('are the defaults below what a level sets', () => {
+    const { timeline } = setup({ itemOptions: { movable: false } });
+
+    expect([timeline.getItemOptions('a'), itemOptionsOf(timeline, 'a')]).toEqual([
+      { movable: false },
+      { ...defaultItemOptions, movable: false },
+    ]);
   });
 
   it('come from the itemOptions of the Timeline', () => {
@@ -103,7 +112,7 @@ describe('the options of an Item', () => {
   it('come from the type "default" for an Item without a type', () => {
     const { timeline } = setup({ itemTypes: { default: { options: { splittable: false } } } });
 
-    expect([timeline.getItemOptions('b').splittable, timeline.getItemOptions('a').splittable]).toEqual([false, true]);
+    expect([itemOptionsOf(timeline, 'b').splittable, itemOptionsOf(timeline, 'a').splittable]).toEqual([false, true]);
   });
 
   it('come from the Item before its type', () => {

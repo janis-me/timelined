@@ -275,8 +275,11 @@ export interface TimelineInstance<TItem extends AnyItem = AnyItem, TCommands ext
   commitPreview(meta?: TransactionMeta): Transaction<TItem> | null;
   /** The Item with this id in `state.items`, or `undefined` when there is none. */
   getItem(id: string): TItem | undefined;
-  /** What may happen to an Item, from all the levels of options. Throws for an Item that does not exist. */
-  getItemOptions(id: string): ItemOptions;
+  /**
+   * The options of an Item that a level sets, where the most specific level wins. The package of an option fills in its
+   * default, as `itemOptionsOf` of `@timelined/presets` does. Throws for an Item that does not exist.
+   */
+  getItemOptions(id: string): Readonly<Partial<ItemOptions>>;
   /** The attributes that the Plugins give the element of an Item. Throws for an Item that does not exist. */
   getItemAttributes(id: string): Readonly<Record<string, string>>;
   /** The Items of a Track that overlap a range of times, in time order. `undefined` asks for the Items without a Track. */
@@ -426,7 +429,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     tracks: ReadonlyMap<string, AnyTrack>;
     itemOptions: PartialItemOptions;
     itemTypes: TimelineConfig<TItem>['itemTypes'];
-    byItem: WeakMap<TItem, ItemOptions>;
+    byItem: WeakMap<TItem, Partial<ItemOptions>>;
   } | null = null;
 
   const emitter = createEmitter<TimelineEvents<TItem>>(callSafely);
@@ -572,7 +575,7 @@ export function createTimeline<TItem extends AnyItem = AnyItem>(
     }
   }
 
-  function optionsOf(item: TItem): ItemOptions {
+  function optionsOf(item: TItem): Partial<ItemOptions> {
     const { itemOptions, itemTypes } = config.get();
     if (
       optionsCache?.tracks !== tracks.get() ||

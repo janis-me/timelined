@@ -15,6 +15,7 @@ import { checkFinite, checkInteger } from './check';
 import { defaultConstraints } from './constraints';
 import { constrain, itemsTaking, selectedItems, startChange, writeChange } from './edit-rules';
 import type { FocusCommands } from './focus';
+import { itemOptionsOf } from './item-options';
 import { defaultMessages, type Messages } from './messages';
 import type { SelectionCommands } from './selection';
 import { announceStep, keyStepFrom } from './shared';
@@ -79,7 +80,7 @@ function commitChange(timeline: TimelineInstance, change: GestureChange): Transa
 /** The selected Items whose options allow an edit: the option of that edit, and `selectable`. */
 function selectedAllowing(timeline: TimelineInstance, option: 'removable' | 'splittable'): AnyItem[] {
   return selectedItems(timeline).filter(item => {
-    const options = timeline.getItemOptions(item.id);
+    const options = itemOptionsOf(timeline, item.id);
     return options[option] && options.selectable;
   });
 }
@@ -240,7 +241,7 @@ export function editingPlugin({
     name: 'editing',
     // What a drag can do to the Item, for the cursor and the resize handles. Every edit is made to the Selection.
     itemAttributes(item, timeline) {
-      const options = timeline.getItemOptions(item.id);
+      const options = itemOptionsOf(timeline, item.id);
       if (!options.selectable) {
         return {};
       }
