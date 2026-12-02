@@ -21,7 +21,7 @@ export { defaultItemOptions, type EditorItemOptions, itemOptionsOf } from './ite
 export type { GrabPart, Messages, StepMessageContext } from './messages';
 export { defaultMessages } from './messages';
 export { overwritePlugin } from './overwrite';
-export { type PlaybackCommands, playbackPlugin } from './playback';
+export { type PlaybackCommands, type PlaybackOptions, playbackPlugin } from './playback';
 export { type EditorPreset, type EditorPresetOptions, editorPreset } from './preset';
 export {
   defaultSelectionRange,

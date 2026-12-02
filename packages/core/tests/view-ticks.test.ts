@@ -75,3 +75,25 @@ describe('the ticks of a View without overscan', () => {
     expect(tickTimes(view)).toEqual([0, 2, 4, 6, 8, 10]);
   });
 });
+
+describe('the ticks of a View after a zoom', () => {
+  it('are the same list while the window and the distance of the ticks stay the same, so a Ruler does not render again', () => {
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.1 } });
+    view.setWidth(100);
+    const before = view.state.ticks.get();
+
+    view.zoomBy(1.05, 50);
+
+    expect(view.state.ticks.get()).toBe(before);
+  });
+
+  it('are a new list when the zoom changes the distance of the ticks', () => {
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.1 } });
+    view.setWidth(100);
+    const before = tickTimes(view);
+
+    view.zoomBy(4, 50);
+
+    expect(tickTimes(view)).not.toEqual(before);
+  });
+});

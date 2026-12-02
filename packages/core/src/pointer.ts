@@ -73,6 +73,7 @@ export interface PointerContext<TItem extends Item = Item, TCommands extends obj
  * from where it went down, and a press that started no drag is a click.
  */
 export interface PointerHandler<TItem extends Item = Item, TCommands extends object = NoCommands> {
+  press?(event: PointerClick, context: PointerContext<TItem, TCommands>): void;
   click?(event: PointerClick, context: PointerContext<TItem, TCommands>): boolean;
   drag?(start: PointerDown, context: PointerContext<TItem, TCommands>): DragSession | null;
 }

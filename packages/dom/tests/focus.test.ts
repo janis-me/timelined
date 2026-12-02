@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mount, mountRegistered } from './fixtures/mount';
 
 describe('the Item element of the Item with the Focus', () => {
@@ -165,6 +165,34 @@ describe('an Item element that unregisters while nothing has the Focus', () => {
     unregister();
 
     expect(fixture.b.tabIndex).toBe(0);
+  });
+});
+
+describe('an Item element that registers again after it unregistered', () => {
+  it('comes after the others, so the Item that was next stays the stop of the Tab key', () => {
+    const fixture = mount();
+    const unregister = fixture.dom.item('a', fixture.a);
+    fixture.dom.item('b', fixture.b);
+    fixture.dom.root(fixture.root);
+    unregister();
+
+    fixture.dom.item('a', fixture.a);
+
+    expect([fixture.a.tabIndex, fixture.b.tabIndex]).toEqual([-1, 0]);
+  });
+});
+
+describe('the stop of the Tab key while nothing has the Focus', () => {
+  // Each lookup would leave an iterator of the Items open, and Firefox walks every open one on each delete from them.
+  it('is found without going through the Items again for each Item element that is written', () => {
+    const { timeline } = mountRegistered();
+    const entries = vi.spyOn(Map.prototype, 'entries');
+    onTestFinished(() => entries.mockRestore());
+
+    timeline.commands.select({ ids: ['a', 'b'] });
+    timeline.commands.select({ ids: [] });
+
+    expect(entries).not.toHaveBeenCalled();
   });
 });
 

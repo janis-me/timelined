@@ -69,6 +69,15 @@ describe('the snap guide element', () => {
     expect(guide.hasAttribute('data-hidden')).toBe(true);
   });
 
+  it('has no data-source when the drag ends, so CSS that shows the guide for a source does not show it hidden', () => {
+    const { view, guide, dragAToNearB } = mountGuide();
+    dragAToNearB();
+
+    view.input({ type: 'dragEnd', cancelled: false });
+
+    expect(guide.hasAttribute('data-source')).toBe(false);
+  });
+
   it('is written when it registers during a drag that snapped', () => {
     const { dom, root, dragAToNearB } = mountGuide();
     dragAToNearB();

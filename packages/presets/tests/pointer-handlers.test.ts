@@ -191,3 +191,54 @@ describe('a press that no handler takes', () => {
     expect(view.input({ type: 'click', target: { kind: 'item', id: 'a' }, x: 0 })).toBe(false);
   });
 });
+
+describe('the press handler of a Plugin', () => {
+  it('sees a click that a handler of a later Plugin takes', () => {
+    const press = vi.fn((_event: PointerClick) => undefined);
+    const { view } = setup(handlers({ press }), handlers({ click: () => true }));
+
+    view.input({ type: 'click', target: { kind: 'empty' }, x: 400 });
+
+    expect(press.mock.calls.map(([event]) => event)).toEqual([
+      { target: { kind: 'empty' }, x: 400, time: 400, shift: false, alt: false, mod: false },
+    ]);
+  });
+
+  it('sees the start of a drag that a handler of a later Plugin takes, with its time and what it hit', () => {
+    const press = vi.fn((_event: PointerClick) => undefined);
+    const { view } = setup(handlers({ press }), handlers({ drag: () => session() }));
+
+    view.input(onItem);
+
+    expect(press.mock.calls.map(([event]) => event)).toEqual([
+      { target: { kind: 'item', id: 'a' }, x: 150, time: 150, shift: false, alt: false, mod: false },
+    ]);
+  });
+
+  it('runs before the handler that takes the press', () => {
+    const calls: string[] = [];
+    const { view } = setup(
+      handlers({
+        press: () => {
+          calls.push('press');
+        },
+      }),
+      handlers({ click: () => calls.push('click') > 0 }),
+    );
+
+    view.input({ type: 'click', target: { kind: 'empty' }, x: 400 });
+
+    expect(calls).toEqual(['press', 'click']);
+  });
+
+  it('does not see the moves and the end of a drag', () => {
+    const press = vi.fn((_event: PointerClick) => undefined);
+    const { view } = setup(handlers({ press }));
+    view.input(onItem);
+
+    view.input({ type: 'dragMove', x: 250, trackIndex: 0 });
+    view.input({ type: 'dragEnd', cancelled: false });
+
+    expect(press).toHaveBeenCalledOnce();
+  });
+});

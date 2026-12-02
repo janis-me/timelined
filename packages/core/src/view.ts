@@ -4,7 +4,7 @@ import type { AnyCommands } from './commands';
 import { createReported } from './controlled';
 import { TimelinedError } from './errors';
 import type { ViewInput } from './input';
-import type { DragSession, PointerContext, PointerHandler, PointerModifiers } from './pointer';
+import type { DragSession, PointerClick, PointerContext, PointerHandler, PointerModifiers } from './pointer';
 import { atom, computed, type Readable } from './reactive';
 import { byTime, type Item } from './records';
 import type { Tick } from './time-model';
@@ -195,6 +195,19 @@ const MAX_VIEW_TICKS = 5000;
 
 /** A window stays in use until it is this many times as long as a new one would be. */
 const MAX_WINDOW_LENGTH = 2;
+
+/** Whether two lists have the same ticks, in the same order. */
+function sameTicks(a: readonly Tick[], b: readonly Tick[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((tick, index) => {
+      const other = b[index];
+      return (
+        other !== undefined && tick.time === other.time && tick.level === other.level && tick.label === other.label
+      );
+    })
+  );
+}
 
 function checkOptions(options: ViewOptions): void {
   if (options.defaultViewport?.start !== undefined) {
@@ -443,16 +456,26 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
   // Its own value, so the ticks are not computed again on a pan.
   const currentZoom = computed(() => viewport.get().zoom);
 
+  // The ticks of the last run, which the computed below returns again while it gets the same ones.
+  let lastTicks: readonly Tick[] = [];
+
+  // A zoom inside the window mostly keeps the times of the ticks. The list stays the same then, so a Ruler that renders
+  // them does not render again: the writer moves the tick elements to the new zoom.
   const ticks = computed((): readonly Tick[] => {
     const range = renderWindow.get();
     if (!range) {
-      return [];
+      lastTicks = [];
+      return lastTicks;
     }
     const zoom = currentZoom.get();
     const { minTickPx, minLabelPx } = tickDistances.get();
     // A very wide window gets ticks that are further apart, and not more of them than a page can hold.
     const spread = ((range.end - range.start) * zoom) / MAX_VIEW_TICKS;
-    return timeline.timeModel.ticks({ ...range, zoom, minTickPx: Math.max(minTickPx, spread), minLabelPx });
+    const next = timeline.timeModel.ticks({ ...range, zoom, minTickPx: Math.max(minTickPx, spread), minLabelPx });
+    if (!sameTicks(next, lastTicks)) {
+      lastTicks = next;
+    }
+    return lastTicks;
   });
 
   const offScreen = atom<ReadonlySet<string | undefined>>(new Set());
@@ -482,6 +505,13 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     return null;
   }
 
+  /** Gives a press to the `press` of every handler, in the order of the Plugins. */
+  function seePress(event: PointerClick): void {
+    for (const handler of timeline.state.config.get().pointerHandlers) {
+      handler.press?.(event, contextOfPointer());
+    }
+  }
+
   function moveDrag(): boolean {
     if (!(drag && pointer)) {
       return false;
@@ -502,7 +532,9 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       before?.cancel();
       const { target, x, trackIndex } = event;
       const keys = modifiersOf(event);
-      const start = { target, x, time: pxToTime(x), trackIndex, ...keys };
+      const time = pxToTime(x);
+      seePress({ target, x, time, ...keys });
+      const start = { target, x, time, trackIndex, ...keys };
       drag = firstTaker(handler => handler.drag?.(start, contextOfPointer()));
       pointer = drag ? { x, trackIndex, ...keys } : null;
       return drag !== null;
@@ -696,6 +728,7 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       } else {
         const { target, x } = event;
         const click = { target, x, time: pxToTime(x), ...modifiersOf(event) };
+        seePress(click);
         return firstTaker(handler => handler.click?.(click, contextOfPointer())) ?? false;
       }
       return true;
