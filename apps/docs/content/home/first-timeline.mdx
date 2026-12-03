@@ -1,0 +1,22 @@
+{/* The code of a showcase on the landing page (`src/routes/index.tsx`), next to a demo of it. The part above the cut is type checked, not shown. */}
+
+```tsx twoslash title="editor.tsx"
+import { type Item, Timeline, type Track } from '@timelined/react';
+import { editorPreset } from '@timelined/react/presets';
+declare const items: Item[];
+declare const tracks: Track[];
+// ---cut---
+const plugins = editorPreset();
+
+<Timeline.Provider
+  defaultItems={items}
+  defaultTracks={tracks}
+  plugins={plugins}
+>
+  <Timeline.Root className="timeline">
+    <Timeline.Ruler />
+    <Timeline.Tracks />
+    <Timeline.Playhead />
+  </Timeline.Root>
+</Timeline.Provider>;
+```

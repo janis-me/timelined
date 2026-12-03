@@ -1,0 +1,19 @@
+{/* The code of a showcase on the landing page (`src/routes/index.tsx`). The part above the cut is type checked, not shown. */}
+
+```tsx twoslash title="video-clip.tsx"
+import { type Item, Timeline } from '@timelined/react';
+interface Clip extends Item {
+  src: string;
+}
+// ---cut---
+function VideoClip({ item }: { item: Clip }) {
+  return (
+    <Timeline.Item>
+      <video src={item.src} muted />
+    </Timeline.Item>
+  );
+}
+
+// An Item picks its component by its `type`.
+<Timeline.Root itemComponents={{ clip: VideoClip }} />;
+```

@@ -45,6 +45,10 @@
     @apply rounded-md border border-fd-border bg-fd-card px-2.5 py-1 hover:bg-fd-accent disabled:opacity-40;
   }
 
+  .demo-toolbar button[aria-pressed="true"] {
+    @apply border-fd-primary bg-fd-primary text-fd-primary-foreground hover:bg-fd-primary;
+  }
+
   /* The options below a demo. */
   .demo-controls {
     @apply flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-fd-border bg-fd-card px-4 py-3 text-sm;
@@ -140,5 +144,620 @@
 
   .timeline [data-timelined="snap-guide"] {
     @apply w-px bg-fd-primary;
+  }
+
+  /* The "404" of the not found page: Tracks without lines between them, so the Items read as the blocks of a digit. */
+  .timeline-404 [data-timelined="track"] {
+    @apply h-10 border-b-0 sm:h-12;
+  }
+}
+
+/*
+ * The showreel of the landing page (`src/components/home/showreel.tsx`). Its colors are the `--reel-*` variables on
+ * the frame, from the theme tokens. In the looks chapter, `data-look` on the frame sets other values and a few other
+ * rules: the same elements, other CSS, in light and in dark mode. Only colors and corners have a transition: a
+ * selection shows at once, and `@timelined/dom` writes `transform` and `width` in every frame.
+ */
+@layer components {
+  .showreel {
+    --reel-bg: var(--color-fd-card);
+    --reel-fg: var(--color-fd-foreground);
+    --reel-muted: var(--color-fd-muted-foreground);
+    --reel-line: var(--color-fd-border);
+    --reel-accent: var(--color-fd-primary);
+    --reel-caption-bg: var(--color-fd-secondary);
+    --reel-caption-fg: var(--color-fd-foreground);
+    --reel-radius: 0.5rem;
+    @apply relative overflow-hidden rounded-2xl border text-left shadow-xl shadow-black/5;
+    border-color: var(--reel-line);
+    background-color: var(--reel-bg);
+    color: var(--reel-fg);
+    transition:
+      background-color 500ms,
+      border-color 500ms,
+      color 500ms,
+      border-radius 500ms;
+  }
+
+  /* The frame takes the focus for the keys, after the list of keys closes: no ring for that. */
+  .showreel:focus {
+    outline: none;
+  }
+
+  .showreel-bar {
+    @apply flex items-center gap-3 border-b px-3 py-2 font-mono text-xs;
+    border-color: var(--reel-line);
+    color: var(--reel-muted);
+  }
+
+  .showreel-play {
+    @apply grid size-7 place-items-center rounded-full outline-offset-2 focus-visible:outline-2;
+    background-color: var(--reel-accent);
+    color: var(--reel-bg);
+    outline-color: var(--reel-accent);
+    transition:
+      background-color 500ms,
+      border-radius 500ms;
+  }
+
+  .showreel-time {
+    @apply tabular-nums;
+    color: var(--reel-fg);
+  }
+
+  .showreel-speed {
+    @apply rounded-full border px-2 py-0.5 tabular-nums transition-colors;
+    border-color: var(--reel-line);
+  }
+
+  .showreel-speed[data-changed] {
+    @apply border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300;
+  }
+
+  .showreel-look {
+    @apply rounded-full border px-2 py-0.5;
+    border-color: var(--reel-line);
+    color: var(--reel-fg);
+  }
+
+  .showreel-reset {
+    @apply ms-auto rounded-md border px-2 py-0.5 outline-offset-2 focus-visible:outline-2;
+    border-color: var(--reel-line);
+    color: var(--reel-fg);
+    outline-color: var(--reel-accent);
+  }
+
+  .showreel-reset:hover,
+  .showreel-help:hover {
+    background-color: var(--reel-caption-bg);
+  }
+
+  .showreel-help {
+    @apply grid size-6 place-items-center rounded-full border font-sans text-xs font-semibold outline-offset-2 focus-visible:outline-2;
+    border-color: var(--reel-line);
+    color: var(--reel-fg);
+    outline-color: var(--reel-accent);
+  }
+
+  /* The list of keys: a popover in the top layer, placed under its button by the component. */
+  .showreel-keys {
+    @apply fixed m-0 w-72 rounded-xl border p-3 font-sans text-xs shadow-lg outline-none;
+    inset: auto;
+    border-color: var(--reel-line);
+    background-color: var(--reel-bg);
+    color: var(--reel-fg);
+  }
+
+  .showreel-keys p {
+    @apply mb-2;
+    color: var(--reel-muted);
+  }
+
+  .showreel-keys dl {
+    @apply flex flex-col gap-1.5;
+  }
+
+  .showreel-keys dl > div {
+    @apply flex items-center justify-between gap-3;
+  }
+
+  .showreel-keys dt {
+    @apply flex gap-1;
+  }
+
+  .showreel-keys kbd {
+    @apply rounded border px-1.5 py-0.5 font-mono text-[11px];
+    border-color: var(--reel-line);
+  }
+
+  .showreel-keys dd {
+    @apply text-right;
+    color: var(--reel-muted);
+  }
+
+  /* The edges fade out, so the time runs out of view instead of ending at a border. */
+  .showreel-timeline {
+    mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  }
+
+  .showreel [data-timelined="ruler"] {
+    @apply h-7 border-b text-[11px] select-none;
+    border-color: var(--reel-line);
+    color: var(--reel-muted);
+  }
+
+  .showreel [data-timelined="tick"] {
+    @apply top-auto h-1.5 border-l pl-1 leading-none whitespace-nowrap;
+    border-color: var(--reel-line);
+  }
+
+  .showreel [data-timelined="tick"][data-level="major"] {
+    @apply h-full leading-6;
+  }
+
+  .showreel [data-timelined="track"] {
+    @apply h-12;
+  }
+
+  .showreel [data-timelined="track"][data-kind="middle"] {
+    @apply h-16;
+  }
+
+  .showreel [data-timelined="item"] {
+    @apply flex items-center overflow-hidden whitespace-nowrap select-none;
+    inset-block: 5px;
+    border-radius: var(--reel-radius);
+    transition:
+      background-color 300ms,
+      color 300ms,
+      border-radius 300ms;
+  }
+
+  /* Thinner and thicker Items, so the rows do not look stacked. */
+  .showreel [data-timelined="item"][data-size="s"] {
+    inset-block: 11px;
+  }
+
+  .showreel [data-timelined="item"][data-size="l"] {
+    inset-block: 3px;
+  }
+
+  /* The Items of the finale and the button at the end: one height on every row, in the middle of the row. */
+  .showreel [data-timelined="item"]:is(.showreel-feature, .showreel-replay) {
+    inset-block: auto;
+    top: calc(50% - 1rem);
+    height: 2rem;
+  }
+
+  .showreel [data-timelined="item"][data-selected] {
+    box-shadow:
+      0 0 0 2px var(--reel-bg),
+      0 0 0 4px var(--reel-accent);
+  }
+
+  /* The Focus shows only for keys: a click selects, and the selection shows already. */
+  .showreel [data-timelined="item"]:focus-visible {
+    @apply outline-2 -outline-offset-2;
+    outline-color: var(--reel-accent);
+  }
+
+  .showreel [data-timelined="resize-handle"]:hover {
+    @apply bg-white/30;
+  }
+
+  /* The text of an Item: the copy of the showreel, so it reads as text, not as a file name. */
+  .showreel-name {
+    @apply relative truncate px-3 text-sm font-medium text-white;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  }
+
+  /* A clip: a flat color in its hue. */
+  .showreel-clip {
+    background-color: hsl(var(--hue) 55% 42%);
+  }
+
+  .showreel-sound {
+    background-color: hsl(var(--hue) 45% 22%);
+  }
+
+  .showreel-wave {
+    @apply absolute inset-x-0 top-1 h-[calc(100%-0.5rem)] w-full;
+    fill: hsl(var(--hue) 85% 68%);
+    opacity: 0.85;
+  }
+
+  /* A file name on a waveform: small, at the top, so the waveform shows. */
+  .showreel-sound .showreel-name {
+    @apply self-start px-2 pt-0.5 text-[11px];
+  }
+
+  /* The button at the end, which fills its Item. */
+  .showreel-replay {
+    @apply bg-transparent;
+  }
+
+  .showreel-replay button {
+    @apply inline-flex size-full items-center justify-center gap-2 text-sm font-medium outline-offset-2 focus-visible:outline-2;
+    border-radius: inherit;
+    background-color: var(--reel-accent);
+    color: var(--reel-bg);
+    outline-color: var(--reel-accent);
+  }
+
+  .showreel-replay button:hover {
+    filter: brightness(1.1);
+  }
+
+  .showreel-replay svg {
+    @apply size-3.5;
+  }
+
+  /* The title at the start: a plain Item. */
+  .showreel-title {
+    background-color: var(--reel-caption-bg);
+  }
+
+  .showreel-title .showreel-name,
+  .showreel-layer[data-layer="plain"] .showreel-name {
+    color: var(--reel-caption-fg);
+    text-shadow: none;
+  }
+
+  /* One Item as one kind after another: a layer for each kind, and `data-variant` fades one in. */
+  .showreel-morph {
+    @apply bg-transparent;
+  }
+
+  .showreel-layer {
+    @apply absolute inset-0 flex items-center opacity-0;
+    border-radius: inherit;
+    transition: opacity 400ms;
+  }
+
+  .showreel-layer[data-layer="plain"] {
+    background-color: var(--reel-caption-bg);
+  }
+
+  .showreel-layer[data-layer="video"] {
+    background-color: hsl(215 55% 42%);
+  }
+
+  .showreel-layer[data-layer="audio"] {
+    --hue: 195;
+    background-color: hsl(195 45% 22%);
+  }
+
+  /* The waveform in the lower half, under the text. */
+  .showreel-layer[data-layer="audio"] .showreel-wave {
+    @apply top-auto bottom-1 h-1/2;
+  }
+
+  .showreel-layer[data-layer="audio"] .showreel-name {
+    @apply self-start pt-1.5;
+  }
+
+  .showreel-layer[data-layer="custom"] {
+    @apply rounded-full;
+    background-color: #ea580c;
+  }
+
+  .showreel-morph[data-variant="plain"] [data-layer="plain"],
+  .showreel-morph[data-variant="video"] [data-layer="video"],
+  .showreel-morph[data-variant="audio"] [data-layer="audio"],
+  .showreel-morph[data-variant="custom"] [data-layer="custom"] {
+    @apply opacity-100;
+  }
+
+  /*
+   * The cursor of the edits that the showreel plays by itself. The element is a point at the place it holds: the tip
+   * of the arrow, or the middle of the resize cursor, is exactly there.
+   */
+  .showreel-cursor {
+    @apply pointer-events-none absolute top-0 left-0 z-30 size-0;
+  }
+
+  .showreel-cursor svg {
+    @apply absolute hidden;
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 1.2;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4));
+    transition: scale 120ms;
+  }
+
+  .showreel-cursor-move {
+    @apply top-0 left-0 size-[18px] origin-top-left;
+  }
+
+  .showreel-cursor-end {
+    @apply -top-2.5 -left-2.5 size-5;
+  }
+
+  .showreel-cursor:is([data-grip="middle"], [data-grip="point"]) .showreel-cursor-move,
+  .showreel-cursor[data-grip="end"] .showreel-cursor-end {
+    @apply block;
+  }
+
+  .showreel-cursor[data-pressed] svg {
+    scale: 0.88;
+  }
+
+  /* A marker is a Point: an Item of no width, with a line and a name that reach past it. */
+  .showreel [data-timelined="item"].showreel-marker {
+    @apply overflow-visible rounded-none;
+    inset-block: 0;
+  }
+
+  .showreel-marker::before {
+    @apply absolute inset-y-0 left-0 w-px content-[''];
+    background-color: var(--reel-fg);
+    opacity: 0.35;
+  }
+
+  .showreel-marker::after {
+    @apply absolute top-2 -left-[3px] size-[7px] rounded-full content-[''];
+    background-color: var(--reel-fg);
+  }
+
+  /* A name gets no wider than the time to the next marker, so names do not overlap when the View zooms out. */
+  .showreel-marker-name {
+    @apply absolute top-1 left-2 truncate text-[11px] font-medium leading-none;
+    max-width: calc(var(--room, 1000000) * var(--zoom, 1) * 1px - 14px);
+    color: var(--reel-fg);
+  }
+
+  /* The bezier editor, in the colors of the look, and without the ring of a selected Item: its diamond fills. */
+  .showreel {
+    --bezier-color: var(--reel-accent);
+    --bezier-ground: var(--reel-bg);
+  }
+
+  .showreel [data-timelined="item"][data-selected]:is(.bezier-keyframe, .showreel-marker) {
+    box-shadow: none;
+  }
+
+  .showreel [data-timelined="playhead"] {
+    @apply z-20 w-0.5 bg-red-500;
+    translate: -50%;
+  }
+
+  .showreel [data-timelined="playhead"]::before {
+    @apply absolute top-0 left-1/2 size-2.5 -translate-x-1/2 rotate-45 rounded-[2px] bg-red-500 content-[''];
+    margin-top: -5px;
+  }
+
+  /* Paper: ink on paper, loud colors, square corners and hard shadows. */
+  .showreel[data-look="paper"] {
+    --reel-bg: #f4ecd8;
+    --reel-fg: #1a1611;
+    --reel-muted: #1a1611;
+    --reel-line: #1a1611;
+    --reel-accent: #1a1611;
+    --reel-caption-bg: #3ddbb4;
+    --reel-caption-fg: #1a1611;
+    --reel-radius: 0;
+  }
+
+  .dark .showreel[data-look="paper"] {
+    --reel-bg: #1d1913;
+    --reel-fg: #f4ecd8;
+    --reel-muted: #f4ecd8;
+    --reel-line: #f4ecd8;
+    --reel-accent: #f4ecd8;
+    --reel-caption-bg: #1fae8c;
+    --reel-caption-fg: #1d1913;
+  }
+
+  .showreel[data-look="paper"] [data-timelined="item"]:is(.showreel-clip, .showreel-sound, .showreel-title) {
+    @apply font-mono;
+    box-shadow: 3px 3px 0 var(--reel-fg);
+    outline: 2px solid var(--reel-fg);
+    outline-offset: -2px;
+  }
+
+  .showreel[data-look="paper"] .showreel-clip {
+    background: #ffd23f;
+  }
+
+  .showreel[data-look="paper"] .showreel-sound {
+    background-color: #ff5fa2;
+  }
+
+  .showreel[data-look="paper"] .showreel-wave {
+    fill: #1a1611;
+    opacity: 0.7;
+  }
+
+  .showreel[data-look="paper"] .showreel-name {
+    @apply font-mono text-[#1a1611];
+    text-shadow: none;
+  }
+
+  .showreel[data-look="paper"] .showreel-play {
+    @apply rounded-none;
+  }
+
+  /* shadcn: the zinc palette, outline cards, small radii and the faint shadow of shadcn/ui. */
+  .showreel[data-look="shadcn"] {
+    --reel-bg: #ffffff;
+    --reel-fg: #09090b;
+    --reel-muted: #71717a;
+    --reel-line: #e4e4e7;
+    --reel-accent: #18181b;
+    --reel-caption-bg: #18181b;
+    --reel-caption-fg: #fafafa;
+    --reel-card: #ffffff;
+    --reel-subtle: #f4f4f5;
+    --reel-wave: #a1a1aa;
+    --reel-radius: 0.375rem;
+  }
+
+  .dark .showreel[data-look="shadcn"] {
+    --reel-bg: #09090b;
+    --reel-fg: #fafafa;
+    --reel-muted: #a1a1aa;
+    --reel-line: #27272a;
+    --reel-accent: #fafafa;
+    --reel-caption-bg: #fafafa;
+    --reel-caption-fg: #18181b;
+    --reel-card: #09090b;
+    --reel-subtle: #18181b;
+    --reel-wave: #52525b;
+  }
+
+  .showreel[data-look="shadcn"] [data-timelined="item"]:is(.showreel-clip, .showreel-sound, .showreel-title) {
+    outline: 1px solid var(--reel-line);
+    outline-offset: -1px;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  }
+
+  .showreel[data-look="shadcn"] .showreel-clip {
+    background: var(--reel-card);
+  }
+
+  /* A plain Item is a muted card, as a sound: the text of every Item is the foreground here. */
+  .showreel[data-look="shadcn"] :is(.showreel-sound, .showreel-title) {
+    background: var(--reel-subtle);
+  }
+
+  .showreel[data-look="shadcn"] .showreel-wave {
+    fill: var(--reel-wave);
+  }
+
+  .showreel[data-look="shadcn"] .showreel-name {
+    color: var(--reel-fg);
+    text-shadow: none;
+  }
+
+  .showreel[data-look="shadcn"] .showreel-play {
+    @apply rounded-md;
+  }
+
+  /* Blueprint: thin lines and type on a grid. */
+  .showreel[data-look="blueprint"] {
+    --reel-bg: #eaf1ff;
+    --reel-fg: #1d4ed8;
+    --reel-muted: #1d4ed8;
+    --reel-line: rgb(29 78 216 / 0.35);
+    --reel-accent: #1d4ed8;
+    --reel-caption-bg: #ffffff;
+    --reel-caption-fg: #1d4ed8;
+    --reel-radius: 2px;
+    background-image:
+      linear-gradient(var(--reel-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--reel-line) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  .dark .showreel[data-look="blueprint"] {
+    --reel-bg: #0b2a5b;
+    --reel-fg: #f0f6ff;
+    --reel-muted: #bcd2ff;
+    --reel-line: rgb(240 246 255 / 0.14);
+    --reel-accent: #f0f6ff;
+    --reel-caption-bg: rgb(240 246 255 / 0.08);
+    --reel-caption-fg: #f0f6ff;
+  }
+
+  .showreel[data-look="blueprint"] [data-timelined="item"]:is(.showreel-clip, .showreel-sound, .showreel-title) {
+    @apply font-mono;
+    background: var(--reel-caption-bg);
+    outline: 1px solid var(--reel-fg);
+    outline-offset: -1px;
+  }
+
+  .showreel[data-look="blueprint"] .showreel-wave {
+    fill: var(--reel-fg);
+    opacity: 0.5;
+  }
+
+  .showreel[data-look="blueprint"] .showreel-name {
+    @apply font-mono;
+    color: var(--reel-fg);
+    text-shadow: none;
+  }
+}
+
+/*
+ * The bezier editor (`src/bezier-editor/`): a keyframe is a Point with a value, a diamond at its height; the curve is
+ * a span Item that draws the curve through them, the handles of each keyframe and a dot at the Playhead. Its colors are
+ * `--bezier-color` and `--bezier-ground`, set by what holds it.
+ */
+@layer components {
+  [data-timelined="item"].bezier-keyframe {
+    @apply z-10 overflow-visible rounded-none bg-transparent;
+    inset-block: 6px;
+  }
+
+  .bezier-diamond {
+    @apply absolute size-2.5 rotate-45 rounded-[2px] border-2;
+    left: -5px;
+    top: calc((1 - var(--value)) * 100% - 5px);
+    border-color: var(--bezier-color, var(--color-fd-primary));
+    background-color: var(--bezier-ground, var(--color-fd-background));
+    cursor: move;
+  }
+
+  /* More to grab than the diamond itself. */
+  .bezier-diamond::before {
+    @apply absolute -inset-2 content-[''];
+  }
+
+  .bezier-keyframe[data-selected] .bezier-diamond {
+    background-color: var(--bezier-color, var(--color-fd-primary));
+  }
+
+  /* The curve is not a target, the keyframes and the handles are. */
+  [data-timelined="item"].bezier-curve {
+    @apply pointer-events-none overflow-visible rounded-none bg-transparent;
+    inset-block: 6px;
+  }
+
+  .bezier-curve svg {
+    @apply absolute inset-0 size-full overflow-visible;
+  }
+
+  .bezier-line {
+    fill: none;
+    stroke: var(--bezier-color, var(--color-fd-primary));
+    stroke-width: 2;
+  }
+
+  .bezier-fill {
+    fill: var(--bezier-color, var(--color-fd-primary));
+    opacity: 0.12;
+  }
+
+  .bezier-arm {
+    stroke: var(--bezier-color, var(--color-fd-primary));
+    stroke-width: 1;
+    opacity: 0.35;
+  }
+
+  .bezier-arm[data-selected] {
+    opacity: 0.8;
+  }
+
+  .bezier-handle {
+    @apply pointer-events-auto absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border opacity-60;
+    border-color: var(--bezier-color, var(--color-fd-primary));
+    background-color: var(--bezier-ground, var(--color-fd-background));
+    cursor: grab;
+  }
+
+  .bezier-handle::before {
+    @apply absolute -inset-2 content-[''];
+  }
+
+  .bezier-handle[data-selected],
+  .bezier-handle:hover {
+    @apply opacity-100;
+  }
+
+  .bezier-dot {
+    @apply absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2;
+    border-color: var(--bezier-ground, var(--color-fd-background));
+    background-color: var(--bezier-color, var(--color-fd-primary));
+    box-shadow: 0 0 12px var(--bezier-color, var(--color-fd-primary));
   }
 }

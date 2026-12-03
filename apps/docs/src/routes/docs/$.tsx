@@ -1,9 +1,9 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
-import { DocsView } from '../components/docs-page';
-import { absoluteUrl, site } from '../lib/site';
-import { docs, markdownUrl, source } from '../lib/source';
+import { DocsView } from '../../components/docs-page';
+import { absoluteUrl, notFoundTitle, site } from '../../lib/site';
+import { docs, markdownUrl, source } from '../../lib/source';
 
-export const Route = createFileRoute('/$')({
+export const Route = createFileRoute('/docs/$')({
   loader: async ({ params }) => {
     const page = source.getPage(params._splat ? params._splat.split('/') : []);
     if (!page) {
@@ -14,13 +14,14 @@ export const Route = createFileRoute('/$')({
     return {
       path: page.path,
       url: page.url,
-      title: page.url === '/' ? site.name : `${page.data.title} | ${site.name}`,
+      title: `${page.data.title} | ${site.name}`,
       description: page.data.description ?? '',
     };
   },
   head: ({ loaderData }) => {
+    // No loader data: the page does not exist.
     if (!loaderData) {
-      return {};
+      return { meta: [{ title: notFoundTitle }] };
     }
     const { title, description, url } = loaderData;
     return {

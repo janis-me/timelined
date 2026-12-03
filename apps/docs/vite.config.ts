@@ -8,10 +8,10 @@ import { transformerTwoslash } from 'fumadocs-twoslash';
 import { remarkAutoTypeTable } from 'fumadocs-typescript';
 import { defineConfig } from 'vite';
 
-/** The `.md` file of each page (`/index.md` for `/`), as `src/lib/agents.ts` serves it. No page links to them. */
+/** The `.md` file of each docs page (`/docs.md` for `/docs`), as `src/lib/agents.ts` serves it. No page links to them. */
 const markdownFiles = globSync('**/*.mdx', { cwd: `${import.meta.dirname}/content/docs` }).map(file => {
   const slug = file.replace(/\.mdx$/, '').replace(/(^|\/)index$/, '');
-  return `/${slug || 'index'}.md`;
+  return slug ? `/docs/${slug}.md` : '/docs.md';
 });
 
 /** Files for agents and the search, not pages: prerendered, but not in the sitemap. */
@@ -26,7 +26,13 @@ export default defineConfig({
     tanstackStart({
       // Static: every page is prerendered, found by following the links from `/`.
       prerender: { enabled: true, crawlLinks: true },
-      pages: files,
+      // The not found pages, of the site and of the docs: the host serves the closest for a URL without a file.
+      // `src/start.ts` answers them with status 200, as the prerender writes only pages that answer 200.
+      pages: [
+        ...files,
+        { path: '/404', prerender: { outputPath: '/404.html' }, sitemap: { exclude: true } },
+        { path: '/docs/404', prerender: { outputPath: '/docs/404.html' }, sitemap: { exclude: true } },
+      ],
       // `site.url` of `src/lib/site.ts`, and the `Sitemap` of `public/robots.txt`.
       sitemap: { enabled: true, host: 'https://timelined.dev' },
     }),

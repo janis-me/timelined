@@ -3,18 +3,20 @@ import { RootProvider } from 'fumadocs-ui/provider/tanstack';
 import type { ReactNode } from 'react';
 import { DocsLink } from '../components/link';
 import { SearchDialog } from '../components/search';
+import { notFoundTitle, site } from '../lib/site';
 import appCss from '../styles.css?url';
 
 export const Route = createRootRoute({
-  head: () => ({
+  // Only the root matches a URL that matches no route: its title is the one of the not found page.
+  head: ({ matches }) => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'timelined' },
+      { title: matches.length === 1 ? notFoundTitle : site.name },
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
-      { rel: 'icon', href: 'data:,' },
+      { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
     ],
   }),
   shellComponent: Document,
