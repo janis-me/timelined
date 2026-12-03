@@ -20,3 +20,11 @@ export function absoluteUrl(path: string): string {
 export function sourceUrl(path: string): string {
   return `${site.repository}/blob/main/apps/docs/content/docs/${path}`;
 }
+
+/** The Open Graph image of a page by its URL, as `src/routes/og` serves it: `/og/home.png` for `/`, else `/og<url>.png`. */
+export function ogImagePath(url: string): string {
+  return url === '/' ? '/og/home.png' : `/og${url}.png`;
+}
+
+/** The size of the Open Graph images, in px. */
+export const ogSize = { width: 1200, height: 630 };

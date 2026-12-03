@@ -22,7 +22,8 @@
     "fumadocs-ui": "catalog:docs",
     "react": "catalog:react",
     "react-dom": "catalog:react",
-    "shiki": "catalog:docs"
+    "shiki": "catalog:docs",
+    "takumi-js": "catalog:docs"
   },
   "devDependencies": {
     "@tailwindcss/vite": "catalog:styling",

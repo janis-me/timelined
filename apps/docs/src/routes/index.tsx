@@ -13,25 +13,14 @@ import { Showreel } from '../components/home/showreel';
 import { TimeModelsDemo } from '../components/home/time-models';
 import { FirstTimeline } from '../demos/first-timeline';
 import { homeOptions } from '../lib/layout.shared';
-import { absoluteUrl, site } from '../lib/site';
+import { pageHead } from '../lib/meta';
+import { site } from '../lib/site';
 
 const description =
-  'Unstyled building blocks for interactive timelines, such as video editors, DAWs, animation tools and media players.';
+  'Interactive, customizable and accessible timelines for React: building blocks for video editors, DAWs, animation tools and media players.';
 
 export const Route = createFileRoute('/')({
-  head: () => ({
-    meta: [
-      { title: site.name },
-      { name: 'description', content: description },
-      { property: 'og:type', content: 'website' },
-      { property: 'og:site_name', content: site.name },
-      { property: 'og:title', content: site.name },
-      { property: 'og:description', content: description },
-      { property: 'og:url', content: absoluteUrl('/') },
-      { name: 'twitter:card', content: 'summary' },
-    ],
-    links: [{ rel: 'canonical', href: absoluteUrl('/') }],
-  }),
+  head: () => pageHead({ title: site.name, description, url: '/' }),
   component: Home,
 });
 

@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { DocsView } from '../../components/docs-page';
-import { absoluteUrl, notFoundTitle, site } from '../../lib/site';
+import { pageHead } from '../../lib/meta';
+import { notFoundTitle, site } from '../../lib/site';
 import { docs, markdownUrl, source } from '../../lib/source';
 
 export const Route = createFileRoute('/docs/$')({
@@ -24,23 +25,9 @@ export const Route = createFileRoute('/docs/$')({
       return { meta: [{ title: notFoundTitle }] };
     }
     const { title, description, url } = loaderData;
-    return {
-      meta: [
-        { title },
-        { name: 'description', content: description },
-        { property: 'og:type', content: 'website' },
-        { property: 'og:site_name', content: site.name },
-        { property: 'og:title', content: title },
-        { property: 'og:description', content: description },
-        { property: 'og:url', content: absoluteUrl(url) },
-        { name: 'twitter:card', content: 'summary' },
-      ],
-      links: [
-        { rel: 'canonical', href: absoluteUrl(url) },
-        // Tells agents where the Markdown of the page is.
-        { rel: 'alternate', type: 'text/markdown', href: markdownUrl(url) },
-      ],
-    };
+    const head = pageHead({ title, description, url });
+    // Tells agents where the Markdown of the page is.
+    return { ...head, links: [...head.links, { rel: 'alternate', type: 'text/markdown', href: markdownUrl(url) }] };
   },
   component: Page,
 });
