@@ -11,7 +11,8 @@ import {
   useSelection,
   useTimeline,
 } from '@timelined/react';
-import { type Constraint, editingPlugin, editorPreset, type ItemPatch } from '@timelined/react/presets';
+import { type Constraint, editingPlugin, type ItemPatch } from '@timelined/react/plugins';
+import { editorPreset } from '@timelined/react/presets';
 import type { ReactNode } from 'react';
 import { TryThis } from '../TryThis';
 

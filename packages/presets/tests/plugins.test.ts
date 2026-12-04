@@ -1,5 +1,6 @@
 import { createTimeline, createView, type Item, type Plugin, type TimelineInstance } from '@timelined/core';
-import { type EditorPresetOptions, editorPreset, type FocusCommands } from '@timelined/presets';
+import type { FocusCommands } from '@timelined/plugins';
+import { type EditorPresetOptions, editorPreset } from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 
 /** The Command of the Plugins of these tests. */

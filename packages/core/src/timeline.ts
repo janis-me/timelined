@@ -274,7 +274,7 @@ export interface TimelineInstance<TItem extends Item = Item, TCommands extends o
   getItem(id: string): TItem | undefined;
   /**
    * The options of an Item that a level sets, where the most specific level wins. The package of an option fills in its
-   * default, as `itemOptionsOf` of `@timelined/presets` does. Throws for an Item that does not exist.
+   * default, as `itemOptionsOf` of `@timelined/plugins` does. Throws for an Item that does not exist.
    */
   getPartialItemOptions(id: string): Readonly<Partial<ItemOptions>>;
   /** The attributes that the Plugins give the element of an Item. Throws for an Item that does not exist. */

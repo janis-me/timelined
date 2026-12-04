@@ -1,13 +1,7 @@
 import { createTimeline, createView, type ListOption, type Plugin, type ViewOptions } from '@timelined/core';
-import type { SnapContext, SnapSource } from '@timelined/presets';
-import {
-  defaultSnapSources,
-  editorPreset,
-  gridSnap,
-  itemsSnap,
-  playheadSnap,
-  snappingPlugin,
-} from '@timelined/presets';
+import type { SnapContext, SnapSource } from '@timelined/plugins';
+import { defaultSnapSources, gridSnap, itemsSnap, playheadSnap, snappingPlugin } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 
 const invalid = expect.objectContaining({ code: 'invalid-argument' });

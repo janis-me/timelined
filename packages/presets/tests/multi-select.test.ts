@@ -1,5 +1,6 @@
 import { createTimeline, createView } from '@timelined/core';
-import { editorPreset, type SelectionRange, selectionPlugin } from '@timelined/presets';
+import { type SelectionRange, selectionPlugin } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 import type { PresetOptions } from './fixtures/options';
 

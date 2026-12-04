@@ -1,5 +1,6 @@
 import { createTimeline, createView } from '@timelined/core';
-import { type DragModifier, editorPreset } from '@timelined/presets';
+import type { DragModifier } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 
 /** Rounds the delta of a drag to a multiple of 100. */

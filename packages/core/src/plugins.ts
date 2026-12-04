@@ -9,7 +9,7 @@ import type { TransactionWriter } from './transaction';
 
 /**
  * Lists that Plugins and the options of a Timeline add to, by name, such as the Constraints. The core has none: a
- * package adds its lists by declaration merging, as `@timelined/presets` adds `constraints` and `snapSources`. Each
+ * package adds its lists by declaration merging, as `@timelined/plugins` adds `constraints` and `snapSources`. Each
  * entry has a `key`, and the core merges each list by it. `_TItem` is the type of the Items, for the entries.
  *
  * ```ts

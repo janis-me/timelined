@@ -1,7 +1,7 @@
 {
   "name": "@timelined/presets",
   "version": "0.0.0",
-  "description": "Plugins and presets for timelined, such as undo and redo.",
+  "description": "Presets of timelined: lists of Plugins with their config, such as editorPreset.",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -26,7 +26,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@timelined/core": "workspace:*"
+    "@timelined/core": "workspace:*",
+    "@timelined/plugins": "workspace:*"
   },
   "devDependencies": {
     "@timelined/typescript-config": "workspace:*",

@@ -1,5 +1,5 @@
 import { Timeline } from '@timelined/react';
-import { playbackPlugin } from '@timelined/react/presets';
+import { playbackPlugin } from '@timelined/react/plugins';
 import { items, tracks } from './data';
 import { DemoTimeline } from './demo-timeline';
 import { PlayControls } from './play-controls';

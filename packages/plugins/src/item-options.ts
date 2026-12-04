@@ -1,6 +1,6 @@
 import type { ItemOptions, TimelineInstance } from '@timelined/core';
 
-/** The options of an Item that the Plugins of presets read: what input may do to it. */
+/** The options of an Item that the Plugins of this package read: what input may do to it. */
 export interface EditorItemOptions {
   /**
    * Whether a click, a key or `select` can put it in the Selection. It can still get the Focus. Every edit is made to
@@ -20,7 +20,7 @@ export interface EditorItemOptions {
 }
 
 declare module '@timelined/core' {
-  // Adds the options of presets to those of the core.
+  // Adds the options of these Plugins to those of the core.
   interface ItemOptions extends EditorItemOptions {}
 }
 
@@ -39,7 +39,7 @@ export const defaultItemOptions: Readonly<EditorItemOptions> = {
 const filled = new WeakMap<Partial<ItemOptions>, Readonly<EditorItemOptions>>();
 
 /**
- * The options of an Item that the Plugins of presets read, from all the levels, with `defaultItemOptions` for the
+ * The options of an Item that the Plugins of this package read, from all the levels, with `defaultItemOptions` for the
  * ones that no level sets. Throws for an Item that does not exist.
  */
 export function itemOptionsOf(

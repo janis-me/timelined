@@ -1,13 +1,6 @@
 import { type AnyPlugin, createTimeline, createView, type Item, type Plugin } from '@timelined/core';
-import {
-  type EditorPreset,
-  type EditorPresetOptions,
-  editorPreset,
-  type FocusCommands,
-  focusPlugin,
-  playbackPlugin,
-  type SelectionCommands,
-} from '@timelined/presets';
+import { type FocusCommands, focusPlugin, playbackPlugin, type SelectionCommands } from '@timelined/plugins';
+import { type EditorPreset, type EditorPresetOptions, editorPreset } from '@timelined/presets';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 /** The Commands of a Plugin of an app in these tests. */

@@ -7,7 +7,8 @@ import {
   type Transaction,
   type TransactionWriter,
 } from '@timelined/core';
-import { editorPreset, overwritePlugin } from '@timelined/presets';
+import { overwritePlugin } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 import { showChange } from './fixtures/preview';
 

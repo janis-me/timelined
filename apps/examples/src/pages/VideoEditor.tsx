@@ -20,11 +20,11 @@ import {
   durationConstraint,
   type EditingCommands,
   editingPlugin,
-  editorPreset,
   historyPlugin,
   overwritePlugin,
   type SelectionCommands,
-} from '@timelined/react/presets';
+} from '@timelined/react/plugins';
+import { editorPreset } from '@timelined/react/presets';
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import { TryThis } from '../TryThis';
 

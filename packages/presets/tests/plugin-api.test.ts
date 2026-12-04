@@ -1,12 +1,6 @@
 import { createTimeline, createView, type Item, type Plugin, type TimelineInstance } from '@timelined/core';
-import {
-  constrain,
-  editorPreset,
-  itemsTaking,
-  type SelectionCommands,
-  selectionPlugin,
-  writeChange,
-} from '@timelined/presets';
+import { constrain, itemsTaking, type SelectionCommands, selectionPlugin, writeChange } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 import type { PresetOptions } from './fixtures/options';
 import { showChange } from './fixtures/preview';

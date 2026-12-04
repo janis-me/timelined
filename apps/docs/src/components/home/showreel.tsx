@@ -9,7 +9,8 @@ import {
   useView,
   type View,
 } from '@timelined/react';
-import { editorPreset, historyPlugin, playbackPlugin } from '@timelined/react/presets';
+import { historyPlugin, playbackPlugin } from '@timelined/react/plugins';
+import { editorPreset } from '@timelined/react/presets';
 import {
   type CSSProperties,
   createContext,

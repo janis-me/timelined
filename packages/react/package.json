@@ -1,7 +1,7 @@
 {
   "name": "@timelined/react",
   "version": "0.0.0",
-  "description": "The React adapter of timelined: Parts and hooks. Re-exports the core and the DOM package.",
+  "description": "The React adapter of timelined: Parts and hooks. Re-exports the core and the DOM package, and the Plugins and Presets as subpaths.",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -10,6 +10,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./plugins": "./src/plugins.ts",
     "./presets": "./src/presets.ts",
     "./base.css": "./base.css"
   },
@@ -19,6 +20,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./plugins": {
+        "types": "./dist/plugins.d.ts",
+        "default": "./dist/plugins.js"
       },
       "./presets": {
         "types": "./dist/presets.d.ts",
@@ -38,6 +43,7 @@
   "dependencies": {
     "@timelined/core": "workspace:*",
     "@timelined/dom": "workspace:*",
+    "@timelined/plugins": "workspace:*",
     "@timelined/presets": "workspace:*"
   },
   "peerDependencies": {

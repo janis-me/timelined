@@ -1,11 +1,6 @@
 import { createTimeline } from '@timelined/core';
-import {
-  boundsConstraint,
-  durationConstraint,
-  editorPreset,
-  selectionPlugin,
-  snappingPlugin,
-} from '@timelined/presets';
+import { boundsConstraint, durationConstraint, selectionPlugin, snappingPlugin } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 
 // With `exactOptionalPropertyTypes`, an option that is missing and one set to `undefined` are different types. An app

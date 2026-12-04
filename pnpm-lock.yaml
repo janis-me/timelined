@@ -445,6 +445,9 @@ importers:
         specifier: workspace:*
         version: link:../core
     devDependencies:
+      '@timelined/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@timelined/presets':
         specifier: workspace:*
         version: link:../presets
@@ -467,11 +470,33 @@ importers:
         specifier: catalog:testing
         version: 5.1.1(@types/node@26.6.6)(@vitest/browser-playwright@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  packages/plugins:
+    dependencies:
+      '@timelined/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@timelined/typescript-config':
+        specifier: workspace:*
+        version: link:../tsconfig
+      tsdown:
+        specifier: catalog:tooling
+        version: 0.23.7(oxc-resolver@11.24.2)(typescript@7.0.2)
+      typescript:
+        specifier: catalog:typescript
+        version: 7.0.2
+      vitest:
+        specifier: catalog:testing
+        version: 5.1.1(@types/node@26.6.6)(@vitest/browser-playwright@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   packages/presets:
     dependencies:
       '@timelined/core':
         specifier: workspace:*
         version: link:../core
+      '@timelined/plugins':
+        specifier: workspace:*
+        version: link:../plugins
     devDependencies:
       '@timelined/typescript-config':
         specifier: workspace:*
@@ -494,6 +519,9 @@ importers:
       '@timelined/dom':
         specifier: workspace:*
         version: link:../dom
+      '@timelined/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@timelined/presets':
         specifier: workspace:*
         version: link:../presets

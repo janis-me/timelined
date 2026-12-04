@@ -8,7 +8,8 @@ import {
   type Plugin,
   type PluginCommands,
 } from '@timelined/core';
-import { type EditingCommands, editorPreset, type PlaybackCommands, type SelectionCommands } from '@timelined/presets';
+import type { EditingCommands, PlaybackCommands, SelectionCommands } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 
 /** The Commands of the app of these tests. */

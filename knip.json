@@ -7,6 +7,9 @@
     "packages/dom": {
       "project": ["src/**/*.ts", "tests/**/*.ts"]
     },
+    "packages/plugins": {
+      "project": ["src/**/*.ts", "tests/**/*.ts"]
+    },
     "packages/presets": {
       "project": ["src/**/*.ts", "tests/**/*.ts"]
     },

@@ -1,5 +1,5 @@
 import { type AnyPlugin, createTimeline, type PartialItemOptions } from '@timelined/core';
-import { editingPlugin, selectionPlugin } from '@timelined/presets';
+import { editingPlugin, selectionPlugin } from '@timelined/plugins';
 import { describe, expect, it } from 'vitest';
 
 /** The Span `a` and the Point `marker`, `a` selected. */

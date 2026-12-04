@@ -1,5 +1,6 @@
 import { type Item, type ItemTypeDef, Timeline, type Track, useCreateTimeline, useTimeline } from '@timelined/react';
-import { type Constraint, durationConstraint, editorPreset } from '@timelined/react/presets';
+import { type Constraint, durationConstraint } from '@timelined/react/plugins';
+import { editorPreset } from '@timelined/react/presets';
 import { type ReactNode, useMemo, useState } from 'react';
 import { TryThis } from '../TryThis';
 

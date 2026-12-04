@@ -1,6 +1,7 @@
 import { createTimeline } from '@timelined/core';
-import type { Constraint } from '@timelined/presets';
-import { boundsConstraint, editorPreset } from '@timelined/presets';
+import type { Constraint } from '@timelined/plugins';
+import { boundsConstraint } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 import type { PresetOptions } from './fixtures/options';
 

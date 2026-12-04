@@ -1,6 +1,7 @@
 import { createTimeline, createView, type ListOption } from '@timelined/core';
-import type { Constraint, ConstraintContext, Proposal } from '@timelined/presets';
-import { defaultConstraints, editingPlugin, editorPreset, tracksConstraint } from '@timelined/presets';
+import type { Constraint, ConstraintContext, Proposal } from '@timelined/plugins';
+import { defaultConstraints, editingPlugin, tracksConstraint } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 import { showChange } from './fixtures/preview';
 

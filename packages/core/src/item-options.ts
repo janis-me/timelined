@@ -2,7 +2,7 @@ import type { Item, Track } from './records';
 
 /**
  * The options of an Item, by name. The core has none: a package adds its own by declaration merging, as
- * `@timelined/presets` adds `selectable`, `movable` and the others, and reads them with its defaults.
+ * `@timelined/plugins` adds `selectable`, `movable` and the others, and reads them with its defaults.
  *
  * ```ts
  * declare module '@timelined/core' {
@@ -20,7 +20,7 @@ export type PartialItemOptions = { [Key in keyof ItemOptions]?: ItemOptions[Key]
 
 /**
  * What all Items of one type share, by the name in `item.type`. A package adds fields to it by declaration merging,
- * as `@timelined/presets` adds `onSplit`. `_TItem` is the type of the Items, for those fields: the core has none.
+ * as `@timelined/plugins` adds `onSplit`. `_TItem` is the type of the Items, for those fields: the core has none.
  */
 export interface ItemTypeDef<_TItem extends Item = Item> {
   /** The options of the type. They win over the Track and the Timeline, and lose to the options of an Item. */

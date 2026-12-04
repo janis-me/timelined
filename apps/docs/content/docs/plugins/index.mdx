@@ -5,11 +5,12 @@ description: Everything a Timeline can do comes from its Plugins.
 
 A Plugin brings Commands, the keys that run them, what a pointer does, and the rules of an edit. Without Plugins, a Timeline renders, but nothing can be selected, edited or played by the user.
 
-The Plugins and `editorPreset` are in `@timelined/presets`, which a React app imports as `@timelined/react/presets`. Pass the list to the Provider. Make it once, outside of a render: a new Plugin object sets up again and starts over.
+The Plugins are in `@timelined/plugins` and `editorPreset` is in `@timelined/presets`, which a React app imports as `@timelined/react/plugins` and `@timelined/react/presets`. Pass the list to the Provider. Make it once, outside of a render: a new Plugin object sets up again and starts over.
 
 ```tsx
 import { Timeline } from '@timelined/react';
-import { editorPreset, historyPlugin } from '@timelined/react/presets';
+import { historyPlugin } from '@timelined/react/plugins';
+import { editorPreset } from '@timelined/react/presets';
 
 const plugins = [...editorPreset(), historyPlugin()];
 

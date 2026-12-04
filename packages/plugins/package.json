@@ -1,0 +1,37 @@
+{
+  "name": "@timelined/plugins",
+  "version": "0.0.0",
+  "description": "The Plugins of timelined: selection, focus, editing, grab, playback, snapping, overwrite and history.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@timelined/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@timelined/typescript-config": "workspace:*",
+    "tsdown": "catalog:tooling",
+    "typescript": "catalog:typescript",
+    "vitest": "catalog:testing"
+  }
+}
