@@ -1,5 +1,6 @@
 import { loader } from 'fumadocs-core/source';
 import { defineDocs } from 'fumadocs-mdx/macro';
+import { docsRoute } from './site';
 
 /**
  * The pages, `content/docs/**\/*.mdx` (paths relative to the Vite root, `apps/docs`; literals only, the macro reads them
@@ -15,13 +16,13 @@ export const docs = defineDocs({
   },
 });
 
-/** The pages by URL, and the sidebar from the folders and `meta.json`. The docs are the whole site, at `/`. */
+/** The pages by URL, and the sidebar from the folders and `meta.json`. The docs are at `/docs`. */
 export const source = loader({
-  baseUrl: '/',
+  baseUrl: docsRoute,
   source: docs.toFumadocsSource(),
 });
 
-/** The URL of the Markdown file of a page, as `agentFiles` serves it: `/index.md` for `/`, `<url>.md` for the rest. */
+/** The URL of the Markdown file of a page, as `agentFiles` serves it: `<url>.md`, so `/docs.md` for the first page. */
 export function markdownUrl(url: string): string {
-  return url === '/' ? '/index.md' : `${url}.md`;
+  return `${url}.md`;
 }

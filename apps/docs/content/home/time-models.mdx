@@ -1,0 +1,12 @@
+{/* The code of a showcase on the landing page (`src/routes/index.tsx`). The part above the cut is type checked, not shown. */}
+
+```tsx twoslash title="player.tsx"
+import { frames, Timeline } from '@timelined/react';
+// ---cut---
+// Times in frames, and timecodes on the Ruler.
+<Timeline.Provider timeModel={frames({ fps: 30 })}>
+  <Timeline.Root>
+    <Timeline.Ruler />
+  </Timeline.Root>
+</Timeline.Provider>;
+```

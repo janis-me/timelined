@@ -2,7 +2,7 @@
   "extends": "@timelined/typescript-config/dom.json",
   "compilerOptions": {
     "jsx": "react-jsx",
-    "types": ["vite/client"],
+    "types": ["vite/client", "mdx"],
     "declaration": false,
     "declarationMap": false
   },

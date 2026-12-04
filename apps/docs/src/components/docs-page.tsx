@@ -10,9 +10,9 @@ import {
   ViewOptionsPopover,
 } from 'fumadocs-ui/layouts/docs/page';
 import { Suspense, use } from 'react';
-import { absoluteUrl, site, sourceUrl } from '../lib/site';
+import { baseOptions } from '../lib/layout.shared';
+import { absoluteUrl, sourceUrl } from '../lib/site';
 import { docs, markdownUrl, source } from '../lib/source';
-import { Logo } from './logo';
 import { getMDXComponents } from './mdx';
 
 function Content({ path, url }: { path: string; url: string }) {
@@ -48,7 +48,7 @@ function Content({ path, url }: { path: string; url: string }) {
  */
 export function DocsView({ path, url }: { path: string; url: string }) {
   return (
-    <DocsLayout nav={{ title: <Logo />, url: '/' }} githubUrl={site.repository} tree={source.getPageTree()}>
+    <DocsLayout {...baseOptions()} tree={source.getPageTree()}>
       <Suspense>
         <Content path={path} url={url} />
       </Suspense>
