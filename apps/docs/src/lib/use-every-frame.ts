@@ -17,7 +17,10 @@ export function useEveryFrame(write: (timeline: TimelineInstance) => void): void
     const call = (): void => latest.current(timeline);
     const step = (): void => {
       call();
-      request = requestAnimationFrame(step);
+      // `write` can pause the Clock, as the showreel does at its end: then no frame follows.
+      if (timeline.state.playing.get()) {
+        request = requestAnimationFrame(step);
+      }
     };
     const follow = (playing: boolean): void => {
       cancelAnimationFrame(request);

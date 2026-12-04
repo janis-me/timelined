@@ -2,6 +2,7 @@ import {
   type CommandsOf,
   Timeline,
   type TimelineInstance,
+  type TransactionWriter,
   useItems,
   useTimeline,
   useValue,
@@ -351,6 +352,16 @@ const originals = new Map(
 
 type KeyframeState = Pick<ShowItem, 'value' | 'handleIn' | 'handleOut'>;
 
+/** The `write` of each Preview that the showreel shows itself. A Preview with another `write` is the user's. */
+const automated = new WeakSet<object>();
+
+/** Shows the change of an edit as a Preview of the showreel. */
+function showEdit<TState extends object>(timeline: ShowTimeline, id: string, change: TState): void {
+  const write = (tx: TransactionWriter<ShowItem>): void => tx.updateItem(id, change);
+  automated.add(write);
+  timeline.setPreview({ ids: [id], write });
+}
+
 /** The keyframes of the keyframe edits as the data has them, to put back as the Items of `originals`. */
 const keyframeOriginals = new Map(
   items
@@ -402,7 +413,7 @@ function playEdit<TState extends object>(
   between: (share: number) => TState,
   hold: (share: number, pressed: boolean) => Held,
 ): Held | null {
-  if (time < edit.from && done.has(edit.id)) {
+  if (ours && time < edit.from && done.has(edit.id)) {
     done.delete(edit.id);
     timeline.transact(tx => tx.updateItem(edit.id, from), { meta: { history: 'ignore' } });
   }
@@ -418,12 +429,12 @@ function playEdit<TState extends object>(
     if (timeline.state.selection.get().ids[0] !== edit.id) {
       timeline.commands.select({ ids: [edit.id] });
     }
-    timeline.setPreview({ ids: [edit.id], write: tx => tx.updateItem(edit.id, changed) });
+    showEdit(timeline, edit.id, changed);
     return hold(share, true);
   }
   if (!done.has(edit.id)) {
     done.add(edit.id);
-    timeline.setPreview({ ids: [edit.id], write: tx => tx.updateItem(edit.id, to) });
+    showEdit(timeline, edit.id, to);
     timeline.commitPreview({ meta: { history: 'ignore' } });
     timeline.commands.clearSelection();
   }
@@ -439,7 +450,8 @@ function playItemEdit(
   ours: boolean,
 ) {
   const from = originals.get(edit.id);
-  if (!from) {
+  // The user can delete the Item: its edits are skipped then.
+  if (!from || !timeline.state.items.get().has(edit.id)) {
     return null;
   }
   const to: Place = { ...from, ...edit.change };
@@ -557,8 +569,8 @@ function Editor() {
   useEveryFrame(() => {
     const time = timeline.now();
     const preview = timeline.state.preview.get();
-    // A drag of the user wins: the edits wait for it.
-    const ours = !preview || preview.ids.every(id => originals.has(id) || keyframeOriginals.has(id));
+    // A Preview of the user wins, also on an Item of an edit: the edits wait for it.
+    const ours = !preview || automated.has(preview.write);
     let held: Held | null = null;
     for (const edit of edits) {
       held = playItemEdit(timeline, done.current, edit, time, ours) ?? held;
