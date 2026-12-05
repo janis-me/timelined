@@ -37,6 +37,7 @@
     "@arethetypeswrong/core": "catalog:tooling",
     "@timelined/plugins": "workspace:*",
     "@timelined/presets": "workspace:*",
+    "@timelined/tsdown-config": "workspace:*",
     "@timelined/typescript-config": "workspace:*",
     "@vitest/browser-playwright": "catalog:testing",
     "playwright": "catalog:testing",

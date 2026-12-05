@@ -51,6 +51,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/core": "catalog:tooling",
+    "@timelined/tsdown-config": "workspace:*",
     "@timelined/typescript-config": "workspace:*",
     "@types/react": "catalog:react",
     "@types/react-dom": "catalog:react",

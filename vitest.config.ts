@@ -7,9 +7,7 @@ export default defineConfig({
     reporters: [['verbose', { summary: true }]],
     coverage: {
       provider: 'v8',
-      // Only the source of the packages: without `include`, the report also lists every test fixture that ran.
       include: ['packages/*/src/**/*.{ts,tsx}'],
-      // What each package has now, rounded down: a change may raise them, never lower them.
       thresholds: {
         'packages/core/src/**': { lines: 99.5, statements: 99.5, branches: 97.5, functions: 99.7 },
         'packages/dom/src/**': { lines: 98.8, statements: 98.8, branches: 93, functions: 100 },

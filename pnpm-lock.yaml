@@ -441,6 +441,9 @@ importers:
       '@arethetypeswrong/core':
         specifier: catalog:tooling
         version: 0.18.5
+      '@timelined/tsdown-config':
+        specifier: workspace:*
+        version: link:../tsdown-config
       '@timelined/typescript-config':
         specifier: workspace:*
         version: link:../tsconfig
@@ -472,6 +475,9 @@ importers:
       '@timelined/presets':
         specifier: workspace:*
         version: link:../presets
+      '@timelined/tsdown-config':
+        specifier: workspace:*
+        version: link:../tsdown-config
       '@timelined/typescript-config':
         specifier: workspace:*
         version: link:../tsconfig
@@ -503,6 +509,9 @@ importers:
       '@arethetypeswrong/core':
         specifier: catalog:tooling
         version: 0.18.5
+      '@timelined/tsdown-config':
+        specifier: workspace:*
+        version: link:../tsdown-config
       '@timelined/typescript-config':
         specifier: workspace:*
         version: link:../tsconfig
@@ -531,6 +540,9 @@ importers:
       '@arethetypeswrong/core':
         specifier: catalog:tooling
         version: 0.18.5
+      '@timelined/tsdown-config':
+        specifier: workspace:*
+        version: link:../tsdown-config
       '@timelined/typescript-config':
         specifier: workspace:*
         version: link:../tsconfig
@@ -565,6 +577,9 @@ importers:
       '@arethetypeswrong/core':
         specifier: catalog:tooling
         version: 0.18.5
+      '@timelined/tsdown-config':
+        specifier: workspace:*
+        version: link:../tsdown-config
       '@timelined/typescript-config':
         specifier: workspace:*
         version: link:../tsconfig
@@ -603,6 +618,22 @@ importers:
         version: 5.1.1(@types/node@26.6.6)(@vitest/browser-playwright@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/tsconfig: {}
+
+  packages/tsdown-config:
+    dependencies:
+      tsdown:
+        specifier: catalog:tooling
+        version: 0.23.7(@arethetypeswrong/core@0.18.5)(oxc-resolver@11.24.2)(publint@0.3.25)(typescript@7.0.2)
+    devDependencies:
+      '@timelined/typescript-config':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/node':
+        specifier: catalog:misc
+        version: 26.6.6
+      typescript:
+        specifier: catalog:typescript
+        version: 7.0.2
 
 packages:
 
