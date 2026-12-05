@@ -16,6 +16,7 @@
     "check:ci": "biome ci --error-on-warnings .",
     "typecheck": "tsc --noEmit && pnpm -r --if-present typecheck",
     "test": "vitest",
+    "test:coverage": "vitest --run --coverage",
     "knip": "knip",
     "knip:fix": "knip --fix"
   },

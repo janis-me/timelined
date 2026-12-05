@@ -33,6 +33,7 @@ Packages defined in `pnpm-workspace.yaml`.
 ## Commands
 
 - `pnpm test` - all tests in watch mode. `pnpm test --run` once (what CI runs), `pnpm test --project @timelined/core`, or a path filter (`pnpm test --run packages/core/tests` for integration tests only, `packages/core/src` for unit tests only)
+- `pnpm test:coverage` - all tests once, with coverage of `packages/*/src`. It fails when a package is below its thresholds in the root `vitest.config.ts`, which are what it has now: raise them when coverage goes up, never lower them
 - `pnpm typecheck` - tsc for the root config files and every package
 - `pnpm lint` - every linter, warnings fail: `lint:ts` (Biome, `biome ci --error-on-warnings`) and knip. `pnpm lint:fix` applies Biome's fixes (knip's are left to `pnpm knip:fix`, they delete files)
 - `pnpm format` / `pnpm check` / `pnpm check:ci` - Biome alone (`:write` variants fix)
