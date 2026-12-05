@@ -1,7 +1,7 @@
 import { createTimeline } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 
-// The options of a package on top of the core, as `@timelined/presets` adds its own.
+// The options of a package on top of the core, as `@timelined/plugins` adds its own.
 declare module '@timelined/core' {
   interface ItemOptions {
     locked: boolean;

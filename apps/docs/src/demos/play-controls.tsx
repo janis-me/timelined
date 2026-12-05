@@ -1,5 +1,5 @@
 import { type Item, Timeline, type TimelineInstance, usePlaying, useTimeline } from '@timelined/react';
-import type { PlaybackCommands } from '@timelined/react/presets';
+import type { PlaybackCommands } from '@timelined/react/plugins';
 
 /** Play and pause, with the time beside it, for a Timeline with the playback Plugin. */
 export function PlayControls() {

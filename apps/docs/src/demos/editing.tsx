@@ -5,7 +5,7 @@ import {
   editingPlugin,
   playbackPlugin,
   selectionPlugin,
-} from '@timelined/react/presets';
+} from '@timelined/react/plugins';
 import { useMemo, useState } from 'react';
 import { Controls, Slider } from './controls';
 import { items, tracks } from './data';

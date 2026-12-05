@@ -1,6 +1,7 @@
 import { createTimeline, createView } from '@timelined/core';
 import { createViewDom } from '@timelined/dom';
-import { editorPreset, splitItem } from '@timelined/presets';
+import { splitItem } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 import { mount, mountRegistered } from './fixtures/mount';
 import { showChange } from './fixtures/preview';

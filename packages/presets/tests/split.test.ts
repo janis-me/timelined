@@ -1,6 +1,7 @@
 import { createTimeline, createView, type Transaction } from '@timelined/core';
-import type { Constraint } from '@timelined/presets';
-import { durationConstraint, editorPreset, grabMode, splitItem } from '@timelined/presets';
+import type { Constraint } from '@timelined/plugins';
+import { durationConstraint, grabMode, splitItem } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 import type { PresetOptions } from './fixtures/options';
 import { showChange } from './fixtures/preview';

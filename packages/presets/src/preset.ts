@@ -1,10 +1,12 @@
 import type { AnyPlugin } from '@timelined/core';
-import { editingPlugin } from './editing';
-import { focusPlugin } from './focus';
-import { grabPlugin } from './grab';
-import { playbackPlugin } from './playback';
-import { selectionPlugin } from './selection';
-import { snappingPlugin } from './snapping';
+import {
+  editingPlugin,
+  focusPlugin,
+  grabPlugin,
+  playbackPlugin,
+  selectionPlugin,
+  snappingPlugin,
+} from '@timelined/plugins';
 
 /**
  * A slot of `editorPreset` for each of its Plugins: `false` leaves it out, and a Plugin takes its place in the list,

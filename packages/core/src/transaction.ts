@@ -27,7 +27,7 @@ export type TransactionSource = 'user' | 'api' | 'history' | 'remote';
 
 /**
  * Data of the app or a package about a Transaction. The core does not read it. A package declares the fields it reads
- * on this interface, as `@timelined/presets` declares `history`, so a wrong value is a type error.
+ * on this interface, as `@timelined/plugins` declares `history`, so a wrong value is a type error.
  */
 export interface TransactionData {
   [key: string]: unknown;

@@ -17,7 +17,8 @@ description: The Plugins of an editable Timeline, in one list.
 Each slot takes `false` to leave the Plugin out, or a Plugin to put in its place. The Commands of the Timeline follow the list, so a Command of a Plugin that is left out is a type error.
 
 ```tsx twoslash
-import { editorPreset, selectionPlugin } from '@timelined/react/presets';
+import { selectionPlugin } from '@timelined/react/plugins';
+import { editorPreset } from '@timelined/react/presets';
 
 // Without keyboard grabs, and with a range that selects only the two Items clicked.
 const plugins = editorPreset({

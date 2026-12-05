@@ -1,5 +1,5 @@
 import { createTimeline, type Item, type TimelineOptions } from '@timelined/core';
-import { overwritePlugin } from '@timelined/presets';
+import { overwritePlugin } from '@timelined/plugins';
 import { describe, expect, it } from 'vitest';
 
 /** `long` from 0 to 1000 on `t1`, `short` from 2000 to 2100 on `t1`, and `other` from 0 to 1000 on `t2`. */

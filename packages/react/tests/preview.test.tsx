@@ -1,5 +1,6 @@
 import { Timeline, type View } from '@timelined/react';
-import { editorPreset, overwritePlugin } from '@timelined/react/presets';
+import { overwritePlugin } from '@timelined/react/plugins';
+import { editorPreset } from '@timelined/react/presets';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { ExposeView } from './fixtures/components';

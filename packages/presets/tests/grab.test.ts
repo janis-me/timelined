@@ -1,5 +1,6 @@
 import { createTimeline, createView, frames } from '@timelined/core';
-import { editingPlugin, editorPreset, grabMode, grabPlugin } from '@timelined/presets';
+import { editingPlugin, grabMode, grabPlugin } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 import type { PresetOptions } from './fixtures/options';
 import { showChange } from './fixtures/preview';

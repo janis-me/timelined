@@ -1,5 +1,6 @@
 import { createTimeline, createView, type Item, type Track } from '@timelined/core';
-import { defaultItemOptions, editorPreset, itemOptionsOf } from '@timelined/presets';
+import { defaultItemOptions, itemOptionsOf } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 import type { PresetOptions } from './fixtures/options';
 import { showChange } from './fixtures/preview';

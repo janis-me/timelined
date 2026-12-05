@@ -1,5 +1,6 @@
 import { createTimeline, createView, type Transaction } from '@timelined/core';
-import { editorPreset, itemsTaking } from '@timelined/presets';
+import { itemsTaking } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 import { showChange } from './fixtures/preview';
 

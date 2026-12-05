@@ -1,5 +1,6 @@
 import { createTimeline, type Item, type Transaction, type TransactionWriter } from '@timelined/core';
-import { constrain, editorPreset, itemsTaking } from '@timelined/presets';
+import { constrain, itemsTaking } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it, vi } from 'vitest';
 
 /** `a` from 0 to 100 and `b` from 200 to 300, on the implicit Track. */

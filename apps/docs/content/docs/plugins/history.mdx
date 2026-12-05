@@ -21,7 +21,8 @@ description: Undo and redo of every change.
 
 ```tsx twoslash
 import { useValue } from '@timelined/react';
-import { editorPreset, historyPlugin } from '@timelined/react/presets';
+import { historyPlugin } from '@timelined/react/plugins';
+import { editorPreset } from '@timelined/react/presets';
 
 const history = historyPlugin();
 const plugins = [...editorPreset(), history];
@@ -40,8 +41,8 @@ It records every committed Transaction, except those of a collaborator (source `
 
 ## Options
 
-<auto-type-table cwd path="../../packages/presets/src/history.ts" name="HistoryOptions" />
+<auto-type-table cwd path="../../packages/plugins/src/history.ts" name="HistoryOptions" />
 
 ## Commands
 
-<auto-type-table cwd path="../../packages/presets/src/history.ts" name="HistoryCommands" />
+<auto-type-table cwd path="../../packages/plugins/src/history.ts" name="HistoryCommands" />

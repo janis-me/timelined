@@ -1,5 +1,6 @@
 import { createTimeline, createView } from '@timelined/core';
-import { editorPreset, focusPlugin } from '@timelined/presets';
+import { focusPlugin } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { describe, expect, it } from 'vitest';
 
 // Three Tracks. The Track of `audio` has no Items.

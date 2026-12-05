@@ -7,14 +7,8 @@ import {
   useCreateView,
   useValue,
 } from '@timelined/react';
-import {
-  editorPreset,
-  gridSnap,
-  itemsSnap,
-  playheadSnap,
-  type SnapSource,
-  snappingPlugin,
-} from '@timelined/react/presets';
+import { gridSnap, itemsSnap, playheadSnap, type SnapSource, snappingPlugin } from '@timelined/react/plugins';
+import { editorPreset } from '@timelined/react/presets';
 import { type ReactNode, useMemo, useState } from 'react';
 import { TryThis } from '../TryThis';
 

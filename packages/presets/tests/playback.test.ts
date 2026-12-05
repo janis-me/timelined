@@ -1,5 +1,6 @@
 import { type Clock, createClock, createTimeline, createView, frames } from '@timelined/core';
-import { editorPreset, playbackPlugin } from '@timelined/presets';
+import { playbackPlugin } from '@timelined/plugins';
+import { editorPreset } from '@timelined/presets';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 beforeEach(() => {

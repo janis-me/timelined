@@ -6,7 +6,8 @@ import {
   type KeyMode,
   type KeyModeContext,
 } from '@timelined/core';
-import { type EditorPreset, editorPreset, type FocusCommands, type PlaybackCommands } from '@timelined/presets';
+import type { FocusCommands, PlaybackCommands } from '@timelined/plugins';
+import { type EditorPreset, editorPreset } from '@timelined/presets';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PresetOptions } from './fixtures/options';
 

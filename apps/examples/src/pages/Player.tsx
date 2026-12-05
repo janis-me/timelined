@@ -10,7 +10,7 @@ import {
   useTimeline,
   type View,
 } from '@timelined/react';
-import { playbackPlugin } from '@timelined/react/presets';
+import { playbackPlugin } from '@timelined/react/plugins';
 import { type ReactNode, useEffect } from 'react';
 
 const chapters: Item[] = [

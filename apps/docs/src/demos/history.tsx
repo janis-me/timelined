@@ -1,5 +1,5 @@
 import { Timeline, useValue } from '@timelined/react';
-import { editingPlugin, type HistoryPlugin, historyPlugin, selectionPlugin } from '@timelined/react/presets';
+import { editingPlugin, type HistoryPlugin, historyPlugin, selectionPlugin } from '@timelined/react/plugins';
 import { useMemo, useState } from 'react';
 import { Controls, Slider } from './controls';
 import { items, tracks } from './data';
