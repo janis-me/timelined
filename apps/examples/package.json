@@ -11,18 +11,18 @@
   },
   "dependencies": {
     "@tanstack/react-router": "catalog:tanstack",
-    "@tanstack/react-start": "catalog:tanstack",
     "@timelined/react": "workspace:*",
     "react": "catalog:react",
-    "react-dom": "catalog:react"
+    "react-dom": "catalog:react",
+    "tailwindcss": "catalog:styling"
   },
   "devDependencies": {
     "@tailwindcss/vite": "catalog:styling",
+    "@tanstack/react-start": "catalog:tanstack",
     "@timelined/typescript-config": "workspace:*",
     "@types/react": "catalog:react",
     "@types/react-dom": "catalog:react",
     "@vitejs/plugin-react": "catalog:tanstack",
-    "tailwindcss": "catalog:styling",
     "typescript": "catalog:typescript",
     "vite": "catalog:tooling"
   }

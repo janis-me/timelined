@@ -333,9 +333,6 @@ importers:
       fumadocs-twoslash:
         specifier: catalog:docs
         version: 4.0.5(ecc22ef29c15355d693c9549859e638f)
-      fumadocs-typescript:
-        specifier: catalog:docs
-        version: 5.6.3(b1b56dc9947d4493afa2abd87820cc38)
       fumadocs-ui:
         specifier: catalog:docs
         version: 16.19.8(@types/mdx@2.0.14)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(fumadocs-core@16.19.8(@mdx-js/mdx@3.1.1(supports-color@10.2.2))(@tanstack/react-router@1.170.46(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.0)(lucide-react@1.84.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)(takumi-js@2.22.1(csstype@3.2.4)(react@19.3.1))
@@ -348,6 +345,9 @@ importers:
       shiki:
         specifier: catalog:docs
         version: 4.6.0
+      tailwindcss:
+        specifier: catalog:styling
+        version: 4.3.5
       takumi-js:
         specifier: catalog:docs
         version: 2.22.1(csstype@3.2.4)(react@19.3.1)
@@ -370,9 +370,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: catalog:tanstack
         version: 6.3.0(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      tailwindcss:
-        specifier: catalog:styling
-        version: 4.3.5
+      fumadocs-typescript:
+        specifier: catalog:docs
+        version: 5.6.3(b1b56dc9947d4493afa2abd87820cc38)
       typescript:
         specifier: catalog:typescript
         version: 7.0.2
@@ -388,9 +388,6 @@ importers:
       '@tanstack/react-router':
         specifier: catalog:tanstack
         version: 1.170.46(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tanstack/react-start':
-        specifier: catalog:tanstack
-        version: 1.170.0(@types/react@19.3.0)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.3.3)(supports-color@10.2.2)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       '@timelined/react':
         specifier: workspace:*
         version: link:../../packages/react
@@ -400,10 +397,16 @@ importers:
       react-dom:
         specifier: catalog:react
         version: 19.3.1(react@19.3.1)
+      tailwindcss:
+        specifier: catalog:styling
+        version: 4.3.5
     devDependencies:
       '@tailwindcss/vite':
         specifier: catalog:styling
         version: 4.3.5(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      '@tanstack/react-start':
+        specifier: catalog:tanstack
+        version: 1.170.0(@types/react@19.3.0)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.3.3)(supports-color@10.2.2)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       '@timelined/typescript-config':
         specifier: workspace:*
         version: link:../../packages/tsconfig
@@ -416,9 +419,6 @@ importers:
       '@vitejs/plugin-react':
         specifier: catalog:tanstack
         version: 6.3.0(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      tailwindcss:
-        specifier: catalog:styling
-        version: 4.3.5
       typescript:
         specifier: catalog:typescript
         version: 7.0.2

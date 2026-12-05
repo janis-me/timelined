@@ -6,7 +6,7 @@
     "build": "pnpm --filter='./packages/**' --if-present build",
     "examples": "pnpm --filter examples dev",
     "docs": "pnpm --filter docs dev",
-    "lint": "pnpm lint:ts && knip",
+    "lint": "pnpm lint:ts && pnpm knip",
     "lint:ts": "biome ci --error-on-warnings .",
     "lint:fix": "biome check --write .",
     "format": "biome format .",
@@ -17,7 +17,7 @@
     "typecheck": "tsc --noEmit && pnpm -r --if-present typecheck",
     "test": "vitest",
     "test:coverage": "vitest --run --coverage",
-    "knip": "knip",
+    "knip": "knip && knip --production --strict",
     "knip:fix": "knip --fix"
   },
   "devDependencies": {

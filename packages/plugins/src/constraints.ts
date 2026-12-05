@@ -39,7 +39,11 @@ declare module '@timelined/core' {
   }
 }
 
-/** The Track delta that keeps a whole group of Items on Tracks. 0 when one of them is on a Track that is not visible. */
+/**
+ * The Track delta that keeps a whole group of Items on Tracks. 0 when one of them is on a Track that is not visible.
+ *
+ * @internal Exported for its unit test only.
+ */
 export function limitedTrackDelta(
   visibleTracks: readonly VisibleTrack[],
   group: readonly Item[],
