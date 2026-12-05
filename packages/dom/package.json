@@ -34,11 +34,13 @@
     "@timelined/core": "workspace:*"
   },
   "devDependencies": {
+    "@arethetypeswrong/core": "catalog:tooling",
     "@timelined/plugins": "workspace:*",
     "@timelined/presets": "workspace:*",
     "@timelined/typescript-config": "workspace:*",
     "@vitest/browser-playwright": "catalog:testing",
     "playwright": "catalog:testing",
+    "publint": "catalog:tooling",
     "tsdown": "catalog:tooling",
     "typescript": "catalog:typescript",
     "vitest": "catalog:testing"

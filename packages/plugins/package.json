@@ -29,7 +29,9 @@
     "@timelined/core": "workspace:*"
   },
   "devDependencies": {
+    "@arethetypeswrong/core": "catalog:tooling",
     "@timelined/typescript-config": "workspace:*",
+    "publint": "catalog:tooling",
     "tsdown": "catalog:tooling",
     "typescript": "catalog:typescript",
     "vitest": "catalog:testing"

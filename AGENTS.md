@@ -28,7 +28,7 @@ Packages defined in `pnpm-workspace.yaml`.
 - axe-core (dev dependency of `packages/react`, `testing` catalog) checks the ARIA structure of a rendered Timeline in several states, in `tests/accessibility.test.tsx`. It does not check keyboard behavior or announcements; tests do that directly
 - `@tanstack/store` is the core's only runtime dependency, pinned to an exact version and imported only in `packages/core/src/reactive.ts`
 - Relative imports have no file extension
-- tsdown builds published packages to `dist/`. In the workspace a package's `exports` point at `src/`, so nothing needs a build to be used or tested; `publishConfig.exports` points at `dist/`
+- tsdown builds published packages to `dist/`. In the workspace a package's `exports` point at `src/`, so nothing needs a build to be used or tested; `publishConfig.exports` points at `dist/`. After each build, tsdown packs the package with pnpm (so `publishConfig` applies) and checks the tarball with publint and attw (Are the Types Wrong, `esm-only`); a problem or any build warning (`failOnWarn`) fails `pnpm build`
 
 ## Commands
 

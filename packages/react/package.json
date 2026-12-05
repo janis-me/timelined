@@ -50,12 +50,14 @@
     "react": "catalog:react"
   },
   "devDependencies": {
+    "@arethetypeswrong/core": "catalog:tooling",
     "@timelined/typescript-config": "workspace:*",
     "@types/react": "catalog:react",
     "@types/react-dom": "catalog:react",
     "@vitest/browser-playwright": "catalog:testing",
     "axe-core": "catalog:testing",
     "playwright": "catalog:testing",
+    "publint": "catalog:tooling",
     "react": "catalog:react",
     "react-dom": "catalog:react",
     "tsdown": "catalog:tooling",
