@@ -1,3 +1,5 @@
+import { createTimeline, createView } from '@timelined/core';
+import { createViewDom } from '@timelined/dom';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { mountRegistered } from './fixtures/mount';
@@ -285,6 +287,23 @@ describe('a drag on the Ruler', () => {
     pointer('pointerdown', ruler, 100, { button: 2, buttons: 2 });
 
     expect(timeline.now()).toBe(0);
+  });
+
+  it('does not start, so it neither captures the pointer nor marks the root, on a Timeline without the seek Command', () => {
+    const timeline = createTimeline({ defaultItems: [{ id: 'a', start: 0, duration: 1000 }] });
+    const dom = createViewDom(createView(timeline));
+    const root = document.createElement('div');
+    const ruler = document.createElement('div');
+    ruler.style.cssText = 'width: 400px; height: 20px';
+    root.append(ruler);
+    document.body.replaceChildren(root);
+    dom.ruler(ruler);
+    onTestFinished(dom.root(root));
+    const capture = vi.spyOn(root, 'setPointerCapture');
+
+    pointer('pointerdown', ruler, 100);
+
+    expect([capture.mock.calls.length, root.hasAttribute('data-drag')]).toEqual([0, false]);
   });
 
   it('does nothing on a Ruler that registered with seekOnDrag off', async () => {

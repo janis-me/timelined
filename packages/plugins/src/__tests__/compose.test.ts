@@ -53,6 +53,18 @@ describe('composeDiffs', () => {
     expect(Object.keys(diff.added)).toEqual(['__proto__']);
   });
 
+  it('keeps an update of a record that the first diff does not have', () => {
+    const diff = composeDiffs(none, { ...none, updated: { a: [a0, a1] } });
+
+    expect(diff).toEqual({ ...none, updated: { a: [a0, a1] } });
+  });
+
+  it('keeps a removal of a record that the first diff does not have', () => {
+    const diff = composeDiffs(none, { ...none, removed: { a: a0 } });
+
+    expect(diff).toEqual({ ...none, removed: { a: a0 } });
+  });
+
   it('updates a record that is removed and then added again', () => {
     const diff = composeDiffs({ ...none, removed: { a: a0 } }, { ...none, added: { a: a1 } });
 

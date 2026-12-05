@@ -39,6 +39,18 @@ describe('a click', () => {
 
     expect(timeline.state.selection.get()).toEqual({ kind: 'item', ids: [] });
   });
+
+  it('on an Item selects it and leaves the Focus alone without the focus Plugin', () => {
+    const timeline = createTimeline({
+      plugins: editorPreset({ focus: false }),
+      defaultItems: [{ id: 'a', start: 0, duration: 1000 }],
+    });
+    const view = createView(timeline);
+
+    view.input({ type: 'click', target: { kind: 'item', id: 'a' }, x: 0 });
+
+    expect([timeline.state.selection.get().ids, timeline.state.focus.get()]).toEqual([['a'], null]);
+  });
 });
 
 describe('a pan input', () => {
@@ -138,6 +150,16 @@ describe('a drag on the Ruler', () => {
     const moved = view.input({ type: 'dragMove', x: 200, trackIndex: null });
 
     expect([moved, timeline.now()]).toEqual([false, 800]);
+  });
+
+  it('leaves the Clock where it moved it when it ends cancelled', () => {
+    const { timeline, view } = setup();
+    view.input({ type: 'dragStart', target: { kind: 'ruler' }, x: 100, trackIndex: null });
+    view.input({ type: 'dragMove', x: 200, trackIndex: null });
+
+    view.input({ type: 'dragEnd', cancelled: true });
+
+    expect(timeline.now()).toBe(1600);
   });
 });
 

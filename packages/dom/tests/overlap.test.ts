@@ -28,6 +28,15 @@ describe('data-overlap on an Item', () => {
     expect([a.hasAttribute('data-overlap'), b.hasAttribute('data-overlap')]).toEqual([true, true]);
   });
 
+  it('stays on two Items that overlap during a Preview of no Items, as of a Key mode before its first change', () => {
+    const { timeline, a, b } = mountRegistered();
+    timeline.transact(tx => tx.updateItem('b', { start: 500 }));
+
+    timeline.setPreview({ ids: [], write: () => undefined, keyMode: { active: () => true, exclusive: true } });
+
+    expect([a.hasAttribute('data-overlap'), b.hasAttribute('data-overlap')]).toEqual([true, true]);
+  });
+
   it('is not on a Point inside another Item', () => {
     const { timeline, a } = mountRegistered();
 

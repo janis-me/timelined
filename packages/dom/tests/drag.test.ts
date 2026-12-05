@@ -182,8 +182,23 @@ describe('a press on the empty part of a lane', () => {
   });
 });
 
+describe('a press on an Item that cannot move', () => {
+  it('asks the View to start a drag once, at the first move of 4 px, however far the pointer moves on', () => {
+    const { timeline, view, lane, a } = mountRegistered();
+    timeline.transact(tx => tx.updateItem('a', { options: { movable: false } }));
+    const input = vi.spyOn(view, 'input');
+    pointer('pointerdown', a, 10);
+
+    pointer('pointermove', lane, 60);
+    pointer('pointermove', lane, 90);
+
+    expect(input.mock.calls.filter(([event]) => event.type === 'dragStart').length).toBe(1);
+  });
+});
+
 describe('a drag across lanes', () => {
-  function mountTwoLanes() {
+  /** The lanes of the Tracks `t1` and `t2`, and below them a lane for each of `otherTrackIds`, which the Timeline does not have. */
+  function mountTwoLanes(otherTrackIds: string[] = []) {
     const timeline = createTimeline({
       plugins: editorPreset(),
       defaultTracks: [{ id: 't1' }, { id: 't2' }],
@@ -191,7 +206,7 @@ describe('a drag across lanes', () => {
     });
     const dom = createViewDom(createView(timeline));
     const root = document.createElement('div');
-    const lanes = ['t1', 't2'].map(trackId => {
+    const lanes = ['t1', 't2', ...otherTrackIds].map(trackId => {
       const lane = document.createElement('div');
       lane.style.cssText = 'position: relative; width: 400px; height: 50px';
       root.append(lane);
@@ -204,7 +219,7 @@ describe('a drag across lanes', () => {
     document.body.replaceChildren(root);
     dom.item('a', a);
     dom.root(root);
-    return { timeline, a, second: lanes[1] as HTMLElement };
+    return { timeline, a, second: lanes[1] as HTMLElement, third: lanes[2] as HTMLElement };
   }
 
   it('moves the Item to the Track of the lane under the pointer', () => {
@@ -213,6 +228,18 @@ describe('a drag across lanes', () => {
     pointer('pointermove', second, 10, 25);
 
     pointer('pointerup', second, 10, 25, { button: 0, buttons: 0 });
+
+    expect(timeline.getItem('a')).toEqual({ id: 'a', trackId: 't2', start: 0, duration: 1000 });
+  });
+
+  it('keeps the Track of the last lane when the pointer is over a lane of a Track that the Timeline does not show', async () => {
+    const { timeline, a, second, third } = mountTwoLanes(['gone']);
+    pointer('pointerdown', a, 10);
+    pointer('pointermove', second, 10, 25);
+    await nextFrame();
+    pointer('pointermove', third, 10, 25);
+
+    pointer('pointerup', third, 10, 25, { button: 0, buttons: 0 });
 
     expect(timeline.getItem('a')).toEqual({ id: 'a', trackId: 't2', start: 0, duration: 1000 });
   });
@@ -237,6 +264,17 @@ describe('the drag and drop of the browser', () => {
     const event = new DragEvent('dragstart', { bubbles: true, cancelable: true });
 
     link.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('still starts from selected text in a lane outside every Item, where the event is on the Text node', () => {
+    const { content } = mountRegistered();
+    const text = document.createTextNode('Drop clips here');
+    content.append(text);
+    const event = new DragEvent('dragstart', { bubbles: true, cancelable: true });
+
+    text.dispatchEvent(event);
 
     expect(event.defaultPrevented).toBe(false);
   });

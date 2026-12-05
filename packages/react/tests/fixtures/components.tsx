@@ -18,7 +18,7 @@ import {
   type View,
 } from '@timelined/react';
 import { editorPreset } from '@timelined/react/presets';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import { type CSSProperties, createContext, type ReactNode, use, useState } from 'react';
 import { clipRenders } from './counts';
 import { partElements } from './part-elements';
 
@@ -453,5 +453,45 @@ export function SeekOnDragRuler({
     <Timeline.Root>
       <Timeline.Ruler seekOnDrag={seekOnDrag} ref={rulerRef} />
     </Timeline.Root>
+  );
+}
+
+/** Shows the number of Items of the Timeline above, which it gets from `useTimeline`. */
+export function ItemCount(): ReactNode {
+  return <output>{useTimeline().state.items.get().size}</output>;
+}
+
+type HandleRef = (element: HTMLDivElement | null) => void;
+
+const HandleRefs = createContext<{ first: HandleRef; second: HandleRef } | null>(null);
+
+function ClipWithLabelledHandleRef({ item }: { item: Item }): ReactNode {
+  const refs = use(HandleRefs);
+  return (
+    <Timeline.Item>
+      <Timeline.ResizeHandle edge="end" ref={item.label === 'second' ? refs?.second : refs?.first} />
+    </Timeline.Item>
+  );
+}
+
+/**
+ * A Root of `timeline` with one Track, whose Items have a handle at the end. The ref of the handle is `second` while
+ * the label of the Item is "second", and `first` before.
+ */
+export function HandleRefByLabel({
+  timeline,
+  first,
+  second,
+}: {
+  timeline: TimelineInstance;
+  first: HandleRef;
+  second: HandleRef;
+}): ReactNode {
+  return (
+    <HandleRefs value={{ first, second }}>
+      <Timeline.Root timeline={timeline} itemComponents={{ default: ClipWithLabelledHandleRef }}>
+        <Timeline.Tracks />
+      </Timeline.Root>
+    </HandleRefs>
   );
 }

@@ -35,4 +35,14 @@ describe('getPartialItemOptions', () => {
 
     expect(timeline.getPartialItemOptions('a')).toEqual({ locked: true, color: 'blue' });
   });
+
+  it('keeps the default of a Plugin for an option that the Timeline sets to undefined', () => {
+    const timeline = createTimeline({
+      defaultItems: [{ id: 'a', start: 0, duration: 100 }],
+      plugins: [{ name: 'locks', itemOptions: { locked: true } }],
+      itemOptions: { locked: undefined, color: 'blue' },
+    });
+
+    expect(timeline.getPartialItemOptions('a')).toEqual({ locked: true, color: 'blue' });
+  });
 });

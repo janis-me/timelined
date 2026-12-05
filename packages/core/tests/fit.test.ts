@@ -69,6 +69,14 @@ describe('zoomToFit', () => {
     expect(view.state.viewport.get()).toEqual({ start: 500, zoom: 0.2 });
   });
 
+  it('keeps the zoom for Items that are all at one time, and shows them after the padding', () => {
+    const view = setup([{ id: 'marker', start: 5000 }], { defaultViewport: { start: 0, zoom: 0.5 } });
+
+    view.zoomToFit({ padding: 100 });
+
+    expect(view.state.viewport.get()).toEqual({ start: 4800, zoom: 0.5 });
+  });
+
   it('does nothing without Items', () => {
     const view = setup([], { defaultViewport: { start: 0, zoom: 1 } });
 

@@ -131,6 +131,23 @@ describe('the grab Command', () => {
     expect([grabbed, spanOf('a'), grabbing(), shownA()?.start]).toEqual([false, ['t1', 100, undefined], true, 101]);
   });
 
+  it('commits the part grabbed before and grabs nothing when the Item cannot take the new part after that commit', () => {
+    const { timeline, spanOf, grabbing } = setup({
+      defaultTracks: [{ id: 't1' }, { id: 't2', itemOptions: { resizable: 'none' } }],
+    });
+    timeline.commands.grab({});
+    timeline.commands.grabStep({ direction: 'down' });
+
+    const grabbed = timeline.commands.grab({ part: 'end' });
+
+    expect([grabbed, spanOf('a'), grabbing(), timeline.state.selection.get().ids]).toEqual([
+      false,
+      ['t2', 100, 100],
+      false,
+      ['a'],
+    ]);
+  });
+
   it('claims the grab mode with its Preview', () => {
     const { timeline } = setup();
 

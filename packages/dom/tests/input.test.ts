@@ -130,6 +130,19 @@ describe('the cleanup of the root', () => {
     expect(timeline.state.selection.get()).toEqual({ kind: 'item', ids: [] });
   });
 
+  it('does nothing when another registration of the root replaced it', () => {
+    const { timeline, dom, root, lane, a } = mount();
+    dom.item('a', a);
+    dom.trackLane(undefined, lane);
+    const replaced = dom.root(root);
+    dom.root(root);
+
+    replaced();
+    a.click();
+
+    expect(timeline.state.selection.get()).toEqual({ kind: 'item', ids: ['a'] });
+  });
+
   it('allows the root to register again', async () => {
     const { timeline, dom, root, a } = mountRegistered();
     const stop = dom.root(root);

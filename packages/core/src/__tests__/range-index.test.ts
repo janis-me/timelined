@@ -239,3 +239,36 @@ describe('the range index after a diff with more changes than it follows one by 
     expect(ids(index.query(undefined, 5000, 5010))).toEqual(['item-0', 'item-1']);
   });
 });
+
+describe('the range index of a Track that has mostly Points', () => {
+  it('finds the Points and the Items with a duration in the range', () => {
+    const points = Array.from({ length: 20 }, (_, n) => ({ id: `point-${n}`, start: n * 100 }));
+    const index = indexOf([...points, { id: 'clip', start: 150, duration: 1000 }]);
+
+    expect(ids(index.query(undefined, 1050, 1250))).toEqual(['clip', 'point-11', 'point-12']);
+  });
+});
+
+// The Timeline never sends such a diff, but the index takes any diff that its Items allow.
+describe('the range index after a diff about a Track that it has no Items of', () => {
+  const a = { id: 'a', start: 100, duration: 100 };
+
+  it('keeps its Items for an Item removed from that Track', () => {
+    const index = indexOf([a]);
+    index.query(undefined, 0, 0);
+
+    index.apply({ ...none, removed: { b: { id: 'b', trackId: 'video', start: 100, duration: 100 } } }, [a]);
+
+    expect([ids(index.query(undefined, 0, 1000)), ids(index.query('video', 0, 1000))]).toEqual([['a'], []]);
+  });
+
+  it('has an Item that was updated from that Track in its new Track', () => {
+    const index = indexOf([a]);
+    index.query(undefined, 0, 0);
+    const b = { id: 'b', trackId: 'video', start: 300, duration: 100 };
+
+    index.apply({ ...none, updated: { b: [b, { ...b, trackId: 'audio' }] } }, [a, { ...b, trackId: 'audio' }]);
+
+    expect([ids(index.query('audio', 0, 1000)), ids(index.query('video', 0, 1000))]).toEqual([['b'], []]);
+  });
+});

@@ -1,8 +1,8 @@
-import { Timeline } from '@timelined/react';
-import { act } from 'react';
+import { createTimeline, type Item, Timeline } from '@timelined/react';
+import { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AllParts, SeekOnDragRuler } from './fixtures/components';
+import { AllParts, HandleRefByLabel, SeekOnDragRuler } from './fixtures/components';
 import { partElements } from './fixtures/part-elements';
 import { render } from './fixtures/render';
 
@@ -103,5 +103,56 @@ describe('a ref on a Part that changes together with what the Part sets up', () 
       second.mock.calls.map(([element]) => name(element)),
     ]).toEqual([['ruler', null], ['ruler']]);
     await act(() => root.unmount());
+  });
+});
+
+describe('an object ref on a Part', () => {
+  it('gets the element, and null when the Part goes away', async () => {
+    const ref = createRef<HTMLDivElement>();
+    const container = document.createElement('div');
+    document.body.replaceChildren(container);
+    const root = createRoot(container);
+    await act(() => root.render(<Timeline.Root ref={ref} />));
+    const shown = ref.current?.getAttribute('data-timelined');
+
+    await act(() => root.unmount());
+
+    expect([shown, ref.current]).toEqual(['root', null]);
+  });
+});
+
+describe('a callback ref on a Part that returns a cleanup', () => {
+  it('gets the cleanup called when the Part goes away, instead of a call with null', async () => {
+    const cleanup = vi.fn();
+    const ref = vi.fn((_element: HTMLDivElement | null) => cleanup);
+    const container = document.createElement('div');
+    document.body.replaceChildren(container);
+    const root = createRoot(container);
+    await act(() => root.render(<Timeline.Root ref={ref} />));
+
+    await act(() => root.unmount());
+
+    const name = (element: Element | null) => element?.getAttribute('data-timelined') ?? null;
+    expect([ref.mock.calls.map(([element]) => name(element)), cleanup.mock.calls.length]).toEqual([['root'], 1]);
+  });
+});
+
+describe('a ref on a ResizeHandle that changes while its Item is a Point', () => {
+  it('gets the element once the Item is a Span again, and the old ref does not', async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const items: Item[] = [{ id: 'a', start: 0, duration: 1000 }];
+    const timeline = createTimeline({ defaultItems: items });
+    await render(<HandleRefByLabel timeline={timeline} first={first} second={second} />);
+    // The ref changes in the same render in which the Item becomes a Point, so the handle has no element then.
+    await act(() => timeline.transact(tx => tx.putItem({ id: 'a', start: 0, label: 'second' })));
+
+    await act(() => timeline.transact(tx => tx.putItem({ id: 'a', start: 0, duration: 1000, label: 'second' })));
+
+    const name = (element: Element | null) => element?.getAttribute('data-timelined') ?? null;
+    expect([
+      first.mock.calls.map(([element]) => name(element)),
+      second.mock.calls.map(([element]) => name(element)),
+    ]).toEqual([['resize-handle', null], ['resize-handle']]);
   });
 });

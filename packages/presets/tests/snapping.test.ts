@@ -367,6 +367,25 @@ describe('the built-in snap sources', () => {
 
     expect(shownStart()).toBe(600);
   });
+
+  it('itemsSnap gives the time of a Point', () => {
+    const { timeline, dragBy, shownStart } = setup([itemsSnap()]);
+    timeline.transact(tx => tx.addItem({ id: 'p', trackId: 't2', start: 450 }));
+
+    dragBy(345);
+
+    expect(shownStart()).toBe(450);
+  });
+
+  it('snaps the time of a Point that moves', () => {
+    const { timeline, view } = setup([itemsSnap()]);
+    timeline.transact(tx => tx.addItem({ id: 'p', trackId: 't1', start: 300 }));
+
+    view.input({ type: 'dragStart', target: { kind: 'item', id: 'p' }, x: 300, trackIndex: 0 });
+    view.input({ type: 'dragMove', x: 495, trackIndex: 0 });
+
+    expect(timeline.state.preview.get()?.items.get('p')?.start).toBe(500);
+  });
 });
 
 describe('the Mod key during a drag', () => {

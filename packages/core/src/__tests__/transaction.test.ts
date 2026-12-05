@@ -58,4 +58,12 @@ describe('a draft', () => {
 
     expect([...(draft.finish()?.items.keys() ?? [])].slice(0, 2)).toEqual(['i0', 'i1']);
   });
+
+  it('has no change in a round before a round started', () => {
+    const draft = createDraft(manyItems(), new Map<string, Track>(), context);
+
+    draft.writer.updateItem('i5', { start: 1 });
+
+    expect(draft.roundChanged()).toBe(false);
+  });
 });

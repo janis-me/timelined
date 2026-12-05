@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { type Fixture, mount } from './fixtures/mount';
 
 /** Several times the height of the window, so that a lane this far away is off screen with its margin. */
@@ -37,6 +37,20 @@ afterEach(() => {
 describe('a lane that is far below the visible part of the page', () => {
   it('has no visible Items as soon as it registers', () => {
     const { view, dom, root, lane } = mountBelow(FAR);
+    dom.root(root);
+
+    dom.trackLane(undefined, lane);
+
+    expect(view.visibleItems(undefined).get()).toEqual([]);
+  });
+
+  it('has no visible Items as soon as it registers on a page whose body is set to scroll', () => {
+    const { view, dom, root, lane } = mountBelow(FAR);
+    // The window scrolls the page then, so the visible part is the window and not the whole body.
+    document.body.style.overflowY = 'auto';
+    onTestFinished(() => {
+      document.body.style.removeProperty('overflow-y');
+    });
     dom.root(root);
 
     dom.trackLane(undefined, lane);

@@ -1,3 +1,5 @@
+import { createTimeline, createView } from '@timelined/core';
+import { createViewDom } from '@timelined/dom';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mount, mountRegistered } from './fixtures/mount';
 
@@ -100,6 +102,15 @@ describe('the Item elements while nothing has the Focus', () => {
 
     expect([a.tabIndex, b.tabIndex]).toEqual([0, -1]);
   });
+
+  it('have the first registered one as the stop of the Tab key again after the Focus was cleared', () => {
+    const { timeline, a, b } = mountRegistered();
+    timeline.commands.focus({ id: 'b' });
+
+    timeline.setFocus(null);
+
+    expect([a.tabIndex, b.tabIndex]).toEqual([0, -1]);
+  });
 });
 
 describe('the focus of the browser arriving on an Item element', () => {
@@ -129,6 +140,24 @@ describe('the focus of the browser arriving on an Item element', () => {
     b.focus();
 
     expect(timeline.state.focus.get()).toBeNull();
+  });
+
+  it('moves no Focus on a Timeline without the focus Plugin', () => {
+    const timeline = createTimeline({ defaultItems: [{ id: 'a', start: 0, duration: 1000 }] });
+    const dom = createViewDom(createView(timeline));
+    const root = document.createElement('div');
+    const lane = document.createElement('div');
+    const a = document.createElement('div');
+    lane.append(a);
+    root.append(lane);
+    document.body.replaceChildren(root);
+    dom.trackLane(undefined, lane);
+    dom.item('a', a);
+    onTestFinished(dom.root(root));
+
+    a.focus();
+
+    expect([document.activeElement === a, timeline.state.focus.get()]).toEqual([true, null]);
   });
 });
 

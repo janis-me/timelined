@@ -80,6 +80,42 @@ describe('the order of Tracks', () => {
     expect(rows(timeline)).toEqual(['a', 'b']);
   });
 
+  it('gives a default Track without a key one between the keys of the siblings before and after it', () => {
+    const first = orderBetween();
+    const timeline = createTimeline({
+      defaultTracks: [{ id: 'a', order: first }, { id: 'b' }, { id: 'c', order: orderBetween(first) }],
+    });
+
+    expect(rows(timeline)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('keeps sibling Tracks with the same key in the order of their records', () => {
+    const key = orderBetween();
+    const timeline = createTimeline({
+      defaultTracks: [
+        { id: 'b', order: key },
+        { id: 'a', order: key },
+      ],
+    });
+
+    expect(rows(timeline)).toEqual(['b', 'a']);
+  });
+
+  it('gives a Track that moves under controlled siblings without keys no key, and puts it last', () => {
+    let tracks: Track[] = [{ id: 'group' }, { id: 'a', parentId: 'group' }, { id: 'c' }];
+    const timeline = createTimeline({
+      tracks,
+      onTracksChange: next => {
+        tracks = next;
+      },
+    });
+
+    timeline.transact(tx => tx.updateTrack('c', { parentId: 'group' }));
+    timeline.setOptions({ tracks });
+
+    expect([rows(timeline), tracks.at(-1)]).toEqual([['group', 'a', 'c'], { id: 'c', parentId: 'group' }]);
+  });
+
   it('keeps the order of controlled Tracks without keys as the records have it, and writes no key into them', () => {
     const tracks: Track[] = [{ id: 'b' }, { id: 'a' }];
     const timeline = createTimeline({ tracks, onTracksChange: () => undefined });

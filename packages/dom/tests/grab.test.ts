@@ -1,5 +1,7 @@
+import { createTimeline, createView } from '@timelined/core';
+import { createViewDom } from '@timelined/dom';
 import { grabMode } from '@timelined/plugins';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { mountRegistered } from './fixtures/mount';
 import { showChange } from './fixtures/preview';
 
@@ -54,6 +56,15 @@ describe('a grab', () => {
     expect(grabMode.active({ timeline, view })).toBe(false);
   });
 
+  it('goes on when the visibility of the page changes and it is still visible', () => {
+    const { timeline, view } = grabA();
+
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(grabMode.active({ timeline, view })).toBe(true);
+  });
+
   it('is cancelled by a press of a pointer anywhere', () => {
     const { timeline, view } = grabA();
 
@@ -80,6 +91,21 @@ describe('a Preview that claims a Key mode', () => {
     timeline.setPreview({ ids: ['a'], write: tx => tx.updateItem('a', { start: 10 }), keyMode: mode });
 
     keydown(a, 'Tab');
+
+    expect(timeline.state.preview.get()).toBeNull();
+  });
+
+  it('is ended by a press in a document without a window, where the root is', () => {
+    const page = document.implementation.createHTMLDocument('');
+    const root = page.createElement('div');
+    page.body.append(root);
+    const timeline = createTimeline({ defaultItems: [{ id: 'a', start: 0, duration: 1000 }] });
+    const dom = createViewDom(createView(timeline));
+    onTestFinished(dom.root(root));
+    const mode = { active: () => true, exclusive: true };
+    timeline.setPreview({ ids: ['a'], write: tx => tx.updateItem('a', { start: 10 }), keyMode: mode });
+
+    page.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
 
     expect(timeline.state.preview.get()).toBeNull();
   });

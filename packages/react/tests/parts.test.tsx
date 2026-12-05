@@ -3,7 +3,7 @@ import { editorPreset } from '@timelined/react/presets';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
-import { Clip, Editor, ProviderWithOwnTimeline, RootWithOwnTimeline } from './fixtures/components';
+import { Clip, Editor, ItemCount, ProviderWithOwnTimeline, RootWithOwnTimeline } from './fixtures/components';
 import { itemElements, render } from './fixtures/render';
 
 const items = [
@@ -217,6 +217,28 @@ describe('a Part outside the Part it needs', () => {
         </Timeline.Root>,
       ),
     ).rejects.toThrow('<Timeline.TrackLane> must be rendered inside a <Timeline.Tracks>.');
+  });
+});
+
+describe('useTimeline outside a Provider and a Root', () => {
+  it('throws an error that names both', async () => {
+    await expect(render(<ItemCount />)).rejects.toThrow(
+      'useTimeline must be called inside a <Timeline.Provider> or a <Timeline.Root>.',
+    );
+  });
+});
+
+describe('Timeline.Root whose timeline prop is removed', () => {
+  it('throws, as it has no Timeline of its own', async () => {
+    const container = document.createElement('div');
+    document.body.replaceChildren(container);
+    const root = createRoot(container);
+    await act(() => root.render(<Timeline.Root timeline={createTimeline()} />));
+
+    await expect(act(async () => root.render(<Timeline.Root />))).rejects.toThrow(
+      '<Timeline.Root> lost its Timeline: its timeline prop or the Provider above it was removed.',
+    );
+    await act(() => root.unmount());
   });
 });
 
