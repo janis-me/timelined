@@ -268,6 +268,17 @@ describe('the drag and drop of the browser', () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
+  it('does not start from selected text inside an Item, where the event is on the Text node', () => {
+    const { a } = mountRegistered();
+    const text = document.createTextNode('Clip');
+    a.append(text);
+    const event = new DragEvent('dragstart', { bubbles: true, cancelable: true });
+
+    text.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('still starts from selected text in a lane outside every Item, where the event is on the Text node', () => {
     const { content } = mountRegistered();
     const text = document.createTextNode('Drop clips here');
