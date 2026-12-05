@@ -4,6 +4,9 @@ packages:
 
 catalogMode: strict
 strictPeerDependencies: true
+# A version of a package from the registry is installed only when it is at least 3 days old (in minutes), so that a
+# compromised release is likely found and pulled before it reaches this workspace.
+minimumReleaseAge: 4320
 
 allowBuilds:
   # Pulled in by fumadocs-mdx and TanStack Start (apps only). The binary comes as an optional dependency, the install

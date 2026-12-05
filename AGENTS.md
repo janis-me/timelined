@@ -46,6 +46,7 @@ Packages defined in `pnpm-workspace.yaml`.
 
 - **Catalogs**: every dependency version lives in a catalog in `pnpm-workspace.yaml` (`catalogMode: strict`). Use `"vitest": "catalog:testing"`, never a literal version. `@types/*` live alongside their runtime package's catalog. Only the apps use the `tanstack` (TanStack Start and Router, the React plugin of Vite) and `docs` (Fumadocs) catalogs
 - **Workspace deps**: `"@timelined/core": "workspace:*"`
+- **Release age**: pnpm installs a version from the registry only when it is at least 3 days old (`minimumReleaseAge` in `pnpm-workspace.yaml`). A newer one fails the install; wait, or add it to `minimumReleaseAgeExclude` with a comment that says why
 - **Cross-package imports** use `@timelined/*`, never relative paths across packages
 - **ESM only** (`"type": "module"`)
 - **Classes**: TS `private` / `protected` / `public`, always explicit (Biome `useConsistentMemberAccessibility`), no `#` fields
