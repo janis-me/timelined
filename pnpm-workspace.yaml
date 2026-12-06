@@ -9,6 +9,7 @@ allowBuilds:
   # Pulled in by fumadocs-mdx and TanStack Start (apps only). The binary comes as an optional dependency, the install
   # script only checks it.
   esbuild: false
+  workerd: false
 
 catalogs:
   typescript:
@@ -18,6 +19,7 @@ catalogs:
     knip: ^6.47.0
     tsdown: ^0.23.7
     vite: ^8.3.8
+    wrangler: ^4.170.0
   misc:
     "@types/node": ^26.6.6
   testing:
