@@ -1,4 +1,4 @@
-# Cloudflare Pages: the content types of the files for agents and the search index.
+# The content types of the files for agents and the search index.
 /*.md
   Content-Type: text/markdown; charset=utf-8
 /llms.txt

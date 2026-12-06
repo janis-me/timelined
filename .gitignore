@@ -35,3 +35,5 @@ yarn.lock
 
 # Temp files of the TanStack Router generator
 .tanstack
+
+.wrangler

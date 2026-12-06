@@ -65,12 +65,14 @@ describe('the Playhead element', () => {
 
   it('moves in every frame while the Clock is playing', async () => {
     const { timeline, playhead } = mountPlayhead();
-
-    // Three frames are shorter than the tenth of a second after which the time of the state changes.
+    const now = vi.spyOn(performance, 'now').mockReturnValue(10_000);
+    onTestFinished(() => now.mockRestore());
     timeline.commands.play();
-    await frames(3);
 
-    expect(playhead.style.transform).not.toBe('translateX(0px)');
+    now.mockReturnValue(10_050);
+    await frames(1);
+
+    expect(playhead.style.transform).toBe('translateX(5px)');
   });
 
   it('stays where it is after a pause', async () => {
