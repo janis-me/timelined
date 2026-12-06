@@ -38,21 +38,17 @@ pnpm add @timelined/react
 ```
 
 ```tsx
-import "@timelined/react/base.css";
-import { Timeline } from "@timelined/react";
-import { editorPreset } from "@timelined/react/presets";
+import '@timelined/react/base.css';
+import { Timeline } from '@timelined/react';
+import { editorPreset } from '@timelined/react/presets';
 
 const plugins = editorPreset();
-const tracks = [{ id: "video" }];
-const items = [{ id: "intro", trackId: "video", start: 0, duration: 1500 }];
+const tracks = [{ id: 'video' }];
+const items = [{ id: 'intro', trackId: 'video', start: 0, duration: 1500 }];
 
 export function Editor() {
   return (
-    <Timeline.Provider
-      defaultTracks={tracks}
-      defaultItems={items}
-      plugins={plugins}
-    >
+    <Timeline.Provider defaultTracks={tracks} defaultItems={items} plugins={plugins}>
       <Timeline.Root>
         <Timeline.Ruler />
         <Timeline.Tracks>
