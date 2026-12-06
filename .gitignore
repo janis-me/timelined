@@ -18,6 +18,7 @@ coverage
 
 dist
 tsconfig.tsbuildinfo
+packages/*/README.md
 
 # Visual Studio Code configs
 .vscode/

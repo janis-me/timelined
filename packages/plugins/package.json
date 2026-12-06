@@ -3,7 +3,27 @@
   "version": "0.0.0",
   "description": "The Plugins of timelined: selection, focus, editing, grab, playback, snapping, overwrite and history.",
   "license": "MIT",
-  "private": true,
+  "author": "Janis Jansen",
+  "homepage": "https://timelined.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/janis-me/timelined.git",
+    "directory": "packages/plugins"
+  },
+  "bugs": {
+    "url": "https://github.com/janis-me/timelined/issues"
+  },
+  "keywords": [
+    "timeline",
+    "video-editor",
+    "daw",
+    "animation",
+    "media-player",
+    "editor",
+    "plugins",
+    "snapping",
+    "undo"
+  ],
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -19,11 +39,14 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "src",
+    "!src/**/__tests__"
   ],
   "scripts": {
     "build": "tsdown",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepack": "cp ../../README.md README.md"
   },
   "dependencies": {
     "@timelined/core": "workspace:*"

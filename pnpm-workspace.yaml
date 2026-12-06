@@ -43,6 +43,9 @@ catalogs:
     react-dom: ^19.3.1
     "@types/react": ^19.3.0
     "@types/react-dom": ^19.3.0
+  peers:
+    react: ^19.0.0
+    "@types/react": ^19.0.0
   # The framework of the apps (docs, examples), not of the packages.
   tanstack:
     "@tanstack/react-router": ^1.170.46

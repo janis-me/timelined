@@ -3,7 +3,25 @@
   "version": "0.0.0",
   "description": "The framework-free core of timelined: Timeline, View, TimeModels, Commands and Transactions.",
   "license": "MIT",
-  "private": true,
+  "author": "Janis Jansen",
+  "homepage": "https://timelined.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/janis-me/timelined.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/janis-me/timelined/issues"
+  },
+  "keywords": [
+    "timeline",
+    "video-editor",
+    "daw",
+    "animation",
+    "media-player",
+    "editor",
+    "framework-agnostic"
+  ],
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -19,11 +37,14 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "src",
+    "!src/**/__tests__"
   ],
   "scripts": {
     "build": "tsdown",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepack": "cp ../../README.md README.md"
   },
   "dependencies": {
     "@tanstack/store": "catalog:runtime"

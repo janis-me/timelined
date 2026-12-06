@@ -3,7 +3,25 @@
   "version": "0.0.0",
   "description": "The DOM layer of timelined: turns native input into neutral input events for the core and writes the core's state to registered elements.",
   "license": "MIT",
-  "private": true,
+  "author": "Janis Jansen",
+  "homepage": "https://timelined.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/janis-me/timelined.git",
+    "directory": "packages/dom"
+  },
+  "bugs": {
+    "url": "https://github.com/janis-me/timelined/issues"
+  },
+  "keywords": [
+    "timeline",
+    "video-editor",
+    "daw",
+    "animation",
+    "media-player",
+    "editor",
+    "dom"
+  ],
   "type": "module",
   "sideEffects": [
     "*.css"
@@ -24,11 +42,14 @@
   },
   "files": [
     "dist",
+    "src",
+    "!src/**/__tests__",
     "base.css"
   ],
   "scripts": {
     "build": "tsdown",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepack": "cp ../../README.md README.md"
   },
   "dependencies": {
     "@timelined/core": "workspace:*"
