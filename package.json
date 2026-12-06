@@ -1,5 +1,6 @@
 {
   "name": "timelined",
+  "version": "0.0.0",
   "type": "module",
   "private": true,
   "scripts": {
@@ -14,7 +15,8 @@
     "typecheck": "tsc --noEmit && pnpm -r --if-present typecheck",
     "test": "vitest",
     "test:coverage": "vitest --run --coverage",
-    "verify": "pnpm lint && pnpm knip && pnpm typecheck && pnpm build && pnpm --filter docs build && pnpm test:coverage"
+    "verify": "pnpm lint && pnpm knip && pnpm typecheck && pnpm build && pnpm --filter docs build && pnpm test:coverage",
+    "release": "relizy release"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:tooling",
@@ -22,6 +24,7 @@
     "@types/node": "catalog:misc",
     "@vitest/coverage-v8": "catalog:testing",
     "knip": "catalog:tooling",
+    "relizy": "catalog:tooling",
     "typescript": "catalog:typescript",
     "vitest": "catalog:testing"
   },
