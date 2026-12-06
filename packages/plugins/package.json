@@ -1,6 +1,6 @@
 {
   "name": "@timelined/plugins",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The Plugins of timelined: selection, focus, editing, grab, playback, snapping, overwrite and history.",
   "license": "MIT",
   "author": "Janis Jansen",

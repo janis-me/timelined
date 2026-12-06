@@ -1,6 +1,6 @@
 {
   "name": "@timelined/react",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The React adapter of timelined: Parts and hooks. Re-exports the core and the DOM package, and the Plugins and Presets as subpaths.",
   "license": "MIT",
   "author": "Janis Jansen",

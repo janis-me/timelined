@@ -1,6 +1,6 @@
 {
   "name": "@timelined/core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The framework-free core of timelined: Timeline, View, TimeModels, Commands and Transactions.",
   "license": "MIT",
   "author": "Janis Jansen",

@@ -1,6 +1,6 @@
 {
   "name": "@timelined/presets",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Presets of timelined: lists of Plugins with their config, such as editorPreset.",
   "license": "MIT",
   "author": "Janis Jansen",

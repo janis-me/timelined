@@ -1,6 +1,6 @@
 {
   "name": "@timelined/dom",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The DOM layer of timelined: turns native input into neutral input events for the core and writes the core's state to registered elements.",
   "license": "MIT",
   "author": "Janis Jansen",
