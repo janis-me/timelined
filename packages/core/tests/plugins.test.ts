@@ -1,5 +1,5 @@
-import { createTimeline, type Item, type Plugin } from '@timelined/core';
-import { describe, expect, it, vi } from 'vitest';
+import { type Clock, createTimeline, type Item, type Plugin } from '@timelined/core';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 describe('the setup of a Plugin', () => {
   it('is undone at once when it takes its own Plugin out of the Timeline', () => {
@@ -16,6 +16,75 @@ describe('the setup of a Plugin', () => {
     timeline.mount();
 
     expect([undo.mock.calls.length, timeline.state.config.get().plugins]).toEqual([1, []]);
+  });
+});
+
+describe('the setup of a Plugin and a mount from inside the last unmount', () => {
+  it('is undone once for each time it ran', () => {
+    let seconds = 0;
+    const clock: Clock = {
+      now: () => {
+        seconds += 1;
+        return seconds;
+      },
+      playing: false,
+      play: () => undefined,
+      pause: () => undefined,
+      seek: () => undefined,
+      subscribe: () => () => undefined,
+    };
+    const setup = vi.fn();
+    const undo = vi.fn();
+    const plugin: Plugin = {
+      name: 'counted',
+      setup: () => {
+        setup();
+        return undo;
+      },
+    };
+    const timeline = createTimeline({ clock, plugins: [plugin] });
+    const unmount = timeline.mount();
+    const stop = timeline.state.time.subscribe(() => {
+      stop();
+      timeline.mount()();
+    });
+
+    unmount();
+
+    expect([setup.mock.calls.length, undo.mock.calls.length]).toEqual([2, 2]);
+  });
+});
+
+describe('the time of the state when the undo of a Plugin mounts the Timeline again', () => {
+  it('still follows the playing Clock', () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    let seconds = 0;
+    const clock: Clock = {
+      now: () => seconds,
+      playing: true,
+      play: () => undefined,
+      pause: () => undefined,
+      seek: () => undefined,
+      subscribe: () => () => undefined,
+    };
+    let unmountAgain: (() => void) | undefined;
+    const plugin: Plugin = {
+      name: 'remounting',
+      setup: own => () => {
+        unmountAgain ??= own.mount();
+      },
+    };
+    const timeline = createTimeline({ clock, plugins: [plugin] });
+    onTestFinished(() => unmountAgain?.());
+
+    timeline.mount()();
+    seconds = 2;
+    vi.advanceTimersByTime(100);
+
+    expect(timeline.state.time.get()).toBe(2000);
   });
 });
 

@@ -1049,12 +1049,15 @@ export function createTimeline<TItem extends Item = Item>(
         if (mounts > 0) {
           return;
         }
-        // Safely, so a listener of the state that throws does not keep the setups below from being undone.
-        callSafely(() => clockState.setActive(false));
+        // The setups are undone before the Clock stops: a listener of its time may mount again, and that mount has to
+        // start with none of them left. An undo may mount again too, and then the Clock keeps running for that mount.
         const undos = [...(mounted ?? [])].reverse();
         mounted = null;
         for (const [, undo] of undos) {
           callSafely(() => undo?.());
+        }
+        if (mounts === 0) {
+          callSafely(() => clockState.setActive(false));
         }
       };
     },

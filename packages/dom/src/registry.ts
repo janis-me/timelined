@@ -43,13 +43,17 @@ export function createRegistry(): Registry {
 export const CONTROLS =
   'button, a[href], input, select, textarea, label, summary, [contenteditable]:not([contenteditable="false" i])';
 
+/** The element of a node: itself, or the parent of a Text node, to which the browser sends `dragstart` of selected text. */
+function elementOf(node: EventTarget | null): Element | null {
+  if (node instanceof Element) {
+    return node;
+  }
+  return node instanceof Node ? node.parentElement : null;
+}
+
 /** The closest element from `node` up to the root that is a key of `registrations`. */
 function closestIn(registrations: Map<Element, object>, root: HTMLElement, node: EventTarget | null): Element | null {
-  for (
-    let element = node instanceof Element ? node : null;
-    element && element !== root;
-    element = element.parentElement
-  ) {
+  for (let element = elementOf(node); element && element !== root; element = element.parentElement) {
     if (registrations.has(element)) {
       return element;
     }
@@ -71,14 +75,15 @@ export interface Hit {
 
 /** What a node hit, or `null` for a node outside every lane and Ruler, or inside a control. */
 export function hitOf(registry: Registry, root: HTMLElement, node: EventTarget | null): Hit | null {
-  const ruler = closestIn(registry.rulers, root, node);
+  const start = elementOf(node);
+  const ruler = closestIn(registry.rulers, root, start);
   if (ruler) {
-    return node instanceof Element && node.closest(CONTROLS) ? null : { target: { kind: 'ruler' }, area: ruler };
+    return start?.closest(CONTROLS) ? null : { target: { kind: 'ruler' }, area: ruler };
   }
-  const lane = laneOf(registry, root, node);
+  const lane = laneOf(registry, root, start);
   // A ResizeHandle counts only inside an Item: its Target is the edge of that Item.
   let edge: 'start' | 'end' | undefined;
-  for (let element = node instanceof Element ? node : null; lane && element && element !== lane; ) {
+  for (let element = start; lane && element && element !== lane; ) {
     const id = registry.itemIds.get(element);
     if (id !== undefined) {
       return { target: edge ? { kind: 'itemEdge', id, edge } : { kind: 'item', id }, area: lane };
