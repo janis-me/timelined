@@ -196,6 +196,31 @@ describe('a click with Shift', () => {
     expect(selected()).toEqual(['a2', 'b', 'c', 'late', 'p']);
   });
 
+  it('keeps the Selection and adds nothing when the anchor was removed and the Item is not selectable', () => {
+    const { timeline, click, selected } = setup();
+    click('late');
+    click('a', { mod: true });
+    timeline.transact(tx => {
+      tx.removeItem('a');
+      tx.updateItem('c', { options: { selectable: false } });
+    });
+
+    click('c', { shift: true });
+
+    expect(selected()).toEqual(['late']);
+  });
+
+  it('selects only the anchor and the Item when one of them is on a Track below a collapsed one', () => {
+    const { click, selected } = setup({
+      defaultTracks: [{ id: 't1' }, { id: 't2', collapsed: true }, { id: 't3', parentId: 't2' }],
+    });
+    click('a');
+
+    click('c', { shift: true });
+
+    expect(selected()).toEqual(['a', 'c']);
+  });
+
   it('selects only the Item after clearSelection, which drops the anchor', () => {
     const { timeline, click, selected } = setup();
     click('a');

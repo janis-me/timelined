@@ -105,6 +105,26 @@ describe('now after a seek', () => {
 
     expect(timeline.now()).toBe(-500);
   });
+
+  it('is before 0 for a seek to a time before 0, when the bounds start at Infinity, which is no bound either', () => {
+    const timeline = createTimeline({
+      plugins: editorPreset({ playback: playbackPlugin({ bounds: { start: Infinity } }) }),
+    });
+
+    timeline.commands.seek({ time: -500 });
+
+    expect(timeline.now()).toBe(-500);
+  });
+
+  it('is the time of the seek, when the bounds end at -Infinity, which is no bound', () => {
+    const timeline = createTimeline({
+      plugins: editorPreset({ playback: playbackPlugin({ bounds: { end: -Infinity } }) }),
+    });
+
+    timeline.commands.seek({ time: 5000 });
+
+    expect(timeline.now()).toBe(5000);
+  });
 });
 
 describe('the play and pause Commands', () => {

@@ -63,6 +63,10 @@ describe('orderBetween', () => {
     }
   });
 
+  it('makes the first digit of the higher key alone when the first digits are next to each other', () => {
+    expect(orderBetween(orderKey('A'), orderKey('B1'))).toBe('B');
+  });
+
   it('throws for two keys in the wrong order', () => {
     const first = orderBetween();
 

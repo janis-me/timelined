@@ -55,6 +55,13 @@ describe('a move shown as a Preview', () => {
 });
 
 describe('itemsTaking', () => {
+  it('leaves out an id of the Selection that is not an Item', () => {
+    const { timeline } = setup();
+    timeline.setSelection({ kind: 'item', ids: ['gone', 'a'] });
+
+    expect(itemsTaking(timeline, { kind: 'move', delta: 0, trackDelta: 0 }).map(item => item.id)).toEqual(['a']);
+  });
+
   it('has no Items without a Selection', () => {
     const { timeline } = setup();
     timeline.commands.clearSelection();
@@ -243,6 +250,39 @@ describe('a drag', () => {
     view.input({ type: 'dragStart', target: { kind: 'item', id: 'b' }, x: 550, trackIndex: 0 });
 
     expect([timeline.state.selection.get().ids, timeline.state.focus.get()?.id]).toEqual([['b'], 'b']);
+  });
+
+  it('selects an Item that was not selected and leaves the Focus alone without the focus Plugin', () => {
+    const timeline = createTimeline({
+      plugins: editorPreset({ focus: false, snapping: false }),
+      defaultItems: [{ id: 'a', start: 100, duration: 100 }],
+    });
+    const view = createView(timeline, { defaultViewport: { zoom: 1 } });
+    view.setWidth(1000);
+
+    view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 150, trackIndex: 0 });
+
+    expect([timeline.state.preview.get()?.ids, timeline.state.focus.get()]).toEqual([['a'], null]);
+  });
+
+  it('leaves a Preview that replaced its own alone when it ends', () => {
+    const { timeline, view, transactions, shownA } = setup();
+    view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 150, trackIndex: 0 });
+    showChange(timeline, { kind: 'move', delta: 30, trackDelta: 0 });
+
+    view.input({ type: 'dragEnd', cancelled: false });
+
+    expect([transactions, shownA()?.start]).toEqual([[], 130]);
+  });
+
+  it('leaves a Preview that replaced its own alone when it ends cancelled', () => {
+    const { timeline, view, shownA } = setup();
+    view.input({ type: 'dragStart', target: { kind: 'item', id: 'a' }, x: 150, trackIndex: 0 });
+    showChange(timeline, { kind: 'move', delta: 30, trackDelta: 0 });
+
+    view.input({ type: 'dragEnd', cancelled: true });
+
+    expect(shownA()?.start).toBe(130);
   });
 
   it('keeps the Selection when it starts on a selected Item, and moves all of it', () => {

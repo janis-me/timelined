@@ -82,6 +82,17 @@ describe('the history Plugin', () => {
     expect(listener).toHaveBeenCalledWith({ canUndo: true, canRedo: false });
   });
 
+  it('tells a listener of its state nothing once it unsubscribed', () => {
+    const { plugin, timeline } = setup();
+    const listener = vi.fn();
+    const unsubscribe = plugin.state.subscribe(listener);
+    unsubscribe();
+
+    timeline.commands.move({ delta: 50 });
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+
   it('undoes and redoes with the history source, so it does not record itself', () => {
     const { plugin, timeline } = setup();
     const sources: string[] = [];

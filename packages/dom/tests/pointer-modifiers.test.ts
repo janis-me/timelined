@@ -1,6 +1,7 @@
 import type { PointerModifiers } from '@timelined/core';
 import { describe, expect, it } from 'vitest';
 import { mountRegistered } from './fixtures/mount';
+import { onPlatform } from './fixtures/platform';
 
 const MAIN = { button: 0, buttons: 1 };
 
@@ -94,5 +95,31 @@ describe('the modifier keys of a pointer', () => {
     a.dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }));
 
     expect(got.clicks).toEqual([{ shift: false, alt: true, mod: false }]);
+  });
+});
+
+describe('Mod of a pointer', () => {
+  it.for([
+    ['the Command key on an Apple device', 'MacIntel', { metaKey: true }],
+    ['the Ctrl key on a device that is not an Apple one', 'Win32', { ctrlKey: true }],
+  ] as const)('is %s', ([, platform, init]) => {
+    onPlatform(platform);
+    const { a, got } = withSpy();
+
+    a.dispatchEvent(new MouseEvent('click', { bubbles: true, ...init }));
+
+    expect(got.clicks).toEqual([{ shift: false, alt: false, mod: true }]);
+  });
+
+  it.for([
+    ['the Ctrl key on an Apple device', 'MacIntel', { ctrlKey: true }],
+    ['the Windows key on a device that is not an Apple one', 'Win32', { metaKey: true }],
+  ] as const)('is not %s', ([, platform, init]) => {
+    onPlatform(platform);
+    const { a, got } = withSpy();
+
+    a.dispatchEvent(new MouseEvent('click', { bubbles: true, ...init }));
+
+    expect(got.clicks).toEqual([{ shift: false, alt: false, mod: false }]);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mountRegistered } from './fixtures/mount';
+import { onPlatform } from './fixtures/platform';
 
 /** Dispatches a keydown event on the element and returns it. */
 function keydown(element: HTMLElement, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
@@ -107,31 +108,50 @@ describe('the place of a key on the keyboard', () => {
 });
 
 describe('a character typed with AltGr', () => {
-  it.skipIf(!/Mac|iPhone|iPad/.test(navigator.platform))(
-    'is Alt on a Mac, where Firefox reports Option as AltGraph',
-    () => {
-      const { timeline, a } = mountRegistered();
-      timeline.setOptions({ bindings: [{ key: 'Alt+ArrowUp', command: 'selectAll' }] });
-      a.focus();
+  it('is Alt on a Mac, where Firefox reports Option as AltGraph', () => {
+    onPlatform('MacIntel');
+    const { timeline, a } = mountRegistered();
+    timeline.setOptions({ bindings: [{ key: 'Alt+ArrowUp', command: 'selectAll' }] });
+    a.focus();
 
-      keydown(a, 'ArrowUp', { code: 'ArrowUp', altKey: true, modifierAltGraph: true });
+    keydown(a, 'ArrowUp', { code: 'ArrowUp', altKey: true, modifierAltGraph: true });
 
-      expect(timeline.state.selection.get().ids).toEqual(['a', 'b']);
-    },
-  );
+    expect(timeline.state.selection.get().ids).toEqual(['a', 'b']);
+  });
 
-  it.skipIf(/Mac|iPhone|iPad/.test(navigator.platform))(
-    'matches a Binding without modifier keys, although the browser reports Ctrl and Alt for AltGr',
-    () => {
-      const { timeline, a } = mountRegistered();
-      timeline.setOptions({ bindings: [{ key: '[', command: 'selectAll' }] });
-      a.focus();
+  it('matches a Binding without modifier keys, although the browser reports Ctrl and Alt for AltGr', () => {
+    onPlatform('Win32');
+    const { timeline, a } = mountRegistered();
+    timeline.setOptions({ bindings: [{ key: '[', command: 'selectAll' }] });
+    a.focus();
 
-      keydown(a, '[', { code: 'Digit8', ctrlKey: true, altKey: true, modifierAltGraph: true });
+    keydown(a, '[', { code: 'Digit8', ctrlKey: true, altKey: true, modifierAltGraph: true });
 
-      expect(timeline.state.selection.get().ids).toEqual(['a', 'b']);
-    },
-  );
+    expect(timeline.state.selection.get().ids).toEqual(['a', 'b']);
+  });
+});
+
+describe('a key on a device that is not an Apple one', () => {
+  it('counts the Ctrl key as Mod', () => {
+    onPlatform('Win32');
+    const { timeline, a } = mountRegistered();
+    timeline.setOptions({ bindings: [{ key: 'Mod+ArrowUp', command: 'selectAll' }] });
+    a.focus();
+
+    keydown(a, 'ArrowUp', { code: 'ArrowUp', ctrlKey: true });
+
+    expect(timeline.state.selection.get().ids).toEqual(['a', 'b']);
+  });
+
+  it('is left to the system while the Windows key is held', () => {
+    onPlatform('Win32');
+    const { timeline, a } = mountRegistered();
+    a.focus();
+
+    const event = keydown(a, 'ArrowRight', { metaKey: true });
+
+    expect([event.defaultPrevented, timeline.state.focus.get()?.id]).toEqual([false, 'a']);
+  });
 });
 
 describe('the keys that browsers use for going back and forward', () => {

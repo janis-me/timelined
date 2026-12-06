@@ -246,6 +246,17 @@ describe('with the document as the key target', () => {
     expect(timeline.state.playing.get()).toBe(false);
   });
 
+  it('a key pressed outside the root still runs its Command after the cleanup of a key target that the document replaced', () => {
+    const { timeline, dom } = mountRegistered();
+    const replaced = dom.keys(append(document.body, 'div'));
+    dom.keys(document);
+
+    replaced();
+    space(document.body);
+
+    expect(timeline.state.playing.get()).toBe(true);
+  });
+
   it('a key pressed on an Item element still runs its Command after the cleanup of the key target', () => {
     const { timeline, dom, a } = mountRegistered();
     const cleanup = dom.keys(document);

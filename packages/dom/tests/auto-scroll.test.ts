@@ -101,6 +101,31 @@ describe('a drag near an edge of the lanes', () => {
     expect([atBound, startOf() > 0]).toEqual([0, true]);
   });
 
+  it('pans nothing when the View ends the drag, as on Escape, before the first frame', async () => {
+    const fixture = mountRegistered();
+    onTestFinished(fixture.unregister);
+    pointer('pointerdown', fixture.a, 10);
+    pointer('pointermove', fixture.lane, 395);
+
+    fixture.a.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await frames(5);
+
+    expect(fixture.view.state.viewport.get().start).toBe(0);
+  });
+
+  it('pans once in a frame after several moves near the edge in that frame', async () => {
+    const fixture = mountRegistered();
+    onTestFinished(fixture.unregister);
+    pointer('pointerdown', fixture.a, 10);
+    const pans = vi.spyOn(fixture.view, 'input');
+
+    pointer('pointermove', fixture.lane, 395);
+    pointer('pointermove', fixture.lane, 398);
+    await frames(1);
+
+    expect(pans.mock.calls.filter(([input]) => input.type === 'pan').length).toBe(1);
+  });
+
   it('pans no further than the pan bounds near the left edge', async () => {
     const { startOf } = await dragATo(3);
 

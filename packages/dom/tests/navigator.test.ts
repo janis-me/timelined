@@ -1,7 +1,7 @@
 import '@timelined/dom/base.css';
 import { createTimeline, createView, type Viewport } from '@timelined/core';
 import { createViewDom } from '@timelined/dom';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mount, mountRegistered } from './fixtures/mount';
 
 const MAIN = { button: 0, buttons: 1 };
@@ -219,5 +219,137 @@ describe('the value of the Navigator', () => {
     view.panBy(100);
 
     expect(navigator.getAttribute('aria-valuenow')).toBe('100');
+  });
+});
+
+/** Dispatches a keydown event on the element and returns whether it reached the document, for the Bindings. */
+function reachesPage(element: HTMLElement, key: string, init: KeyboardEventInit = {}): boolean {
+  let reached = false;
+  const onKey = (): void => {
+    reached = true;
+  };
+  document.addEventListener('keydown', onKey);
+  element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
+  document.removeEventListener('keydown', onKey);
+  return reached;
+}
+
+describe('a drag of the thumb and another pointer', () => {
+  it('goes on after the release of the other pointer', () => {
+    const { view, thumb, startOf } = withNavigator();
+    view.panBy(100);
+    pointer('pointerdown', thumb, 10);
+
+    pointer('pointerup', thumb, 10, { button: 0, buttons: 0, pointerId: 2 });
+    pointer('pointermove', thumb, 30);
+
+    expect(startOf()).toBe(1500);
+  });
+
+  it('does not center the View on a press of the other pointer beside the thumb', () => {
+    const { view, thumb, navigator, startOf } = withNavigator();
+    view.panBy(100);
+    pointer('pointerdown', thumb, 10);
+
+    pointer('pointerdown', navigator, 20, { ...MAIN, pointerId: 2 });
+
+    expect(startOf()).toBe(1000);
+  });
+});
+
+describe('a press on the Navigator with another button than the main one', () => {
+  it('does not center the View', () => {
+    const { view, navigator, startOf } = withNavigator();
+    view.panBy(100);
+
+    pointer('pointerdown', navigator, 20, { button: 2, buttons: 2 });
+
+    expect(startOf()).toBe(1000);
+  });
+});
+
+describe('a drag of the thumb whose release no event reported, as outside the page', () => {
+  it('ends at the next move without the main button, and a later move pans nothing', () => {
+    const { view, thumb, startOf } = withNavigator();
+    view.panBy(100);
+    pointer('pointerdown', thumb, 10);
+
+    pointer('pointermove', thumb, 30, { button: -1, buttons: 0 });
+    pointer('pointermove', thumb, 60);
+
+    expect(startOf()).toBe(1000);
+  });
+});
+
+describe('the cleanup of the Navigator during a drag of the thumb', () => {
+  it('releases the pointer from the Navigator', () => {
+    const { view, navigator, thumb, unregister } = withNavigator();
+    view.panBy(100);
+    pointer('pointerdown', thumb, 10);
+    vi.spyOn(navigator, 'hasPointerCapture').mockReturnValue(true);
+    const release = vi.spyOn(navigator, 'releasePointerCapture');
+
+    unregister();
+
+    expect(release).toHaveBeenCalledExactlyOnceWith(1);
+  });
+});
+
+describe('a Navigator before the width of the View is known', () => {
+  /** The Navigator of a View whose lanes reported no width yet, so it has no extent. */
+  function unmeasured() {
+    const fixture = mountRegistered();
+    const { navigator, thumb } = navigatorElements();
+    fixture.root.append(navigator);
+    fixture.dom.navigator(navigator, thumb);
+    return { ...fixture, navigator, thumb };
+  }
+
+  it('has its thumb marked as hidden', () => {
+    const { thumb } = unmeasured();
+
+    expect(thumb.getAttribute('data-hidden')).toBe('');
+  });
+
+  it('leaves a key to the Bindings of the Timeline', () => {
+    const { navigator } = unmeasured();
+
+    expect(reachesPage(navigator, 'End')).toBe(true);
+  });
+
+  it('does not center the View on a press', () => {
+    const { view, navigator } = unmeasured();
+
+    pointer('pointerdown', navigator, 150);
+
+    expect(view.state.viewport.get().start).toBe(0);
+  });
+});
+
+describe('a key on the Navigator that is not one of its keys', () => {
+  it('pans nothing and goes on to the Bindings of the Timeline', () => {
+    const { view, navigator, startOf } = withNavigator();
+    view.panBy(100);
+
+    const reached = reachesPage(navigator, 'x');
+
+    expect([startOf(), reached]).toEqual([1000, true]);
+  });
+});
+
+describe('an arrow key on the Navigator with a modifier key held', () => {
+  it.for([
+    ['Ctrl', { ctrlKey: true }],
+    ['Alt', { altKey: true }],
+    ['Meta', { metaKey: true }],
+  ] as const)('pans nothing with %s and goes on to the Bindings of the Timeline', ([, init]) => {
+    const { timeline, view, navigator, startOf } = withNavigator();
+    view.panBy(100);
+    // Without Bindings, which could pan the View for the key, as Mod+ArrowLeft does.
+    timeline.setOptions({ bindings: [] });
+
+    const reached = reachesPage(navigator, 'ArrowLeft', init);
+
+    expect([startOf(), reached]).toEqual([1000, true]);
   });
 });

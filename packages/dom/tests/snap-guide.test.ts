@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mountRegistered } from './fixtures/mount';
+import { mount, mountRegistered } from './fixtures/mount';
 
 /**
  * The View is 400 px wide at 0.1 px per time unit: `a` is from 0 to 100 px and `b` from 200 to 300 px. A drag of `a`
@@ -87,6 +87,18 @@ describe('the snap guide element', () => {
     dom.snapGuide(late);
 
     expect(late.style.transform).toBe('translateX(200px)');
+  });
+
+  it('is not written before the root registers, and is marked as hidden when it does', () => {
+    const { dom, root } = mount();
+    const guide = document.createElement('div');
+    root.append(guide);
+
+    dom.snapGuide(guide);
+    const before = guide.hasAttribute('data-hidden');
+    dom.root(root);
+
+    expect([before, guide.hasAttribute('data-hidden')]).toEqual([false, true]);
   });
 
   it('is not written after its cleanup ran', () => {

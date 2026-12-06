@@ -168,6 +168,43 @@ describe('the announcements of a grab', () => {
     expect(messages.filter(message => message !== messages[0])).toEqual(['step', 'drop', 'cancel']);
   });
 
+  it('say no cancel when a Transaction removes the grabbed Item', () => {
+    const { timeline, messages } = setup();
+    timeline.mount();
+    timeline.commands.grab({});
+    const before = messages.length;
+
+    timeline.transact(tx => tx.removeItem('a'));
+
+    expect([timeline.state.preview.get(), messages.slice(before)]).toEqual([null, []]);
+  });
+
+  it('say no grab when a listener of the Preview ends it at once', () => {
+    const { timeline, messages } = setup();
+    timeline.state.preview.subscribe(preview => {
+      if (preview) {
+        timeline.setPreview(null);
+      }
+    });
+
+    expect([timeline.commands.grab({}), messages]).toEqual([true, []]);
+  });
+
+  it('say no step when a listener of the Preview ends it at once', () => {
+    const { timeline, messages } = setup();
+    timeline.commands.grab({});
+    const before = messages.length;
+    timeline.state.preview.subscribe(preview => {
+      if (preview) {
+        timeline.setPreview(null);
+      }
+    });
+
+    timeline.commands.grabStep({ direction: 'later' });
+
+    expect([timeline.state.preview.get(), messages.slice(before)]).toEqual([null, []]);
+  });
+
   it('say nothing when a Preview that is not a grab is cancelled', () => {
     const { timeline, messages } = setup();
     showChange(timeline, { kind: 'move', delta: 5, trackDelta: 0 });
