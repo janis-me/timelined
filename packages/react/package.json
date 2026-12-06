@@ -3,7 +3,27 @@
   "version": "0.0.0",
   "description": "The React adapter of timelined: Parts and hooks. Re-exports the core and the DOM package, and the Plugins and Presets as subpaths.",
   "license": "MIT",
-  "private": true,
+  "author": "Janis Jansen",
+  "homepage": "https://timelined.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/janis-me/timelined.git",
+    "directory": "packages/react"
+  },
+  "bugs": {
+    "url": "https://github.com/janis-me/timelined/issues"
+  },
+  "keywords": [
+    "timeline",
+    "video-editor",
+    "daw",
+    "animation",
+    "media-player",
+    "editor",
+    "react",
+    "react-component",
+    "hooks"
+  ],
   "type": "module",
   "sideEffects": [
     "*.css"
@@ -34,11 +54,14 @@
   },
   "files": [
     "dist",
+    "src",
+    "!src/**/__tests__",
     "base.css"
   ],
   "scripts": {
     "build": "tsdown",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepack": "cp ../../README.md README.md"
   },
   "dependencies": {
     "@timelined/core": "workspace:*",
@@ -47,7 +70,13 @@
     "@timelined/presets": "workspace:*"
   },
   "peerDependencies": {
-    "react": "catalog:react"
+    "@types/react": "catalog:peers",
+    "react": "catalog:peers"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@arethetypeswrong/core": "catalog:tooling",

@@ -15,7 +15,10 @@
       "project": ["src/**/*.ts!", "tests/**/*.ts"]
     },
     "packages/react": {
-      "project": ["src/**/*.{ts,tsx}!", "tests/**/*.{ts,tsx}"]
+      "project": ["src/**/*.{ts,tsx}!", "tests/**/*.{ts,tsx}"],
+      "ignoreIssues": {
+        "dist/**": ["unlisted"]
+      }
     },
     "packages/tsconfig": {
       "entry": [],
