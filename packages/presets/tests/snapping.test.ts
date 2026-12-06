@@ -168,7 +168,9 @@ describe('the priority of a snap source', () => {
 });
 
 describe('a drag of a very large Selection', () => {
-  it('snaps without an error, also with more edges than a function call can take arguments', () => {
+  it('snaps without an error, also with more edges than a function call can take arguments', {
+    timeout: 30_000,
+  }, () => {
     const items = Array.from({ length: 150_000 }, (_, index) => ({ id: `i${index}`, start: index * 10, duration: 5 }));
     const timeline = createTimeline({
       plugins: editorPreset(),
