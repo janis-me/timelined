@@ -131,11 +131,11 @@ jobs:
         with:
           name: docs
           path: apps/docs/dist/client
-      - name: Upload a version with an alias for the pull request
+      - name: Deploy the preview of the pull request
         id: upload
         run: |
-          pnpm --filter docs run deploy:preview --preview-alias "pr-$PR"
-          url=$(jq -r 'select(.type == "version-upload") | .preview_alias_url // empty' "$WRANGLER_OUTPUT_FILE_PATH")
+          pnpm --filter docs run deploy:preview --name "pr-$PR"
+          url=$(jq -r 'select(.type == "preview") | .preview_urls[0] // empty' "$WRANGLER_OUTPUT_FILE_PATH")
           test -n "$url"
           echo "url=$url" >> "$GITHUB_OUTPUT"
         env:
