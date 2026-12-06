@@ -4,6 +4,7 @@ packages:
 
 catalogMode: strict
 strictPeerDependencies: true
+minimumReleaseAge: 4320
 
 allowBuilds:
   # Pulled in by fumadocs-mdx and TanStack Start (apps only). The binary comes as an optional dependency, the install
@@ -15,8 +16,10 @@ catalogs:
   typescript:
     typescript: ^7.0.2
   tooling:
+    "@arethetypeswrong/core": ^0.18.5
     "@biomejs/biome": ^2.6.8
     knip: ^6.47.0
+    publint: ^0.3.25
     tsdown: ^0.23.7
     vite: ^8.3.8
     wrangler: ^4.170.0

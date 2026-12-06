@@ -1,8 +1,6 @@
-import { defineConfig } from 'tsdown';
+import { defineLibraryConfig } from '@timelined/tsdown-config';
 
-export default defineConfig({
+export default defineLibraryConfig({
   entry: ['src/index.ts', 'src/plugins.ts', 'src/presets.ts'],
-  format: 'esm',
   platform: 'browser',
-  dts: true,
 });

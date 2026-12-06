@@ -20,11 +20,11 @@
     "fumadocs-core": "catalog:docs",
     "fumadocs-mdx": "catalog:docs",
     "fumadocs-twoslash": "catalog:docs",
-    "fumadocs-typescript": "catalog:docs",
     "fumadocs-ui": "catalog:docs",
     "react": "catalog:react",
     "react-dom": "catalog:react",
     "shiki": "catalog:docs",
+    "tailwindcss": "catalog:styling",
     "takumi-js": "catalog:docs"
   },
   "devDependencies": {
@@ -34,7 +34,7 @@
     "@types/react": "catalog:react",
     "@types/react-dom": "catalog:react",
     "@vitejs/plugin-react": "catalog:tanstack",
-    "tailwindcss": "catalog:styling",
+    "fumadocs-typescript": "catalog:docs",
     "typescript": "catalog:typescript",
     "vite": "catalog:tooling",
     "wrangler": "catalog:tooling"
