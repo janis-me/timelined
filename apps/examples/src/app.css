@@ -80,10 +80,17 @@
   }
 }
 
-/* The Timeline. Only colors and sizes: base.css places the parts. */
+/*
+ * The Timeline. Only colors and sizes: base.css places the parts. On a phone the headers are narrower, so the lanes
+ * keep most of the width.
+ */
 .timeline {
   --tl-header-width: 120px;
   @apply overflow-hidden rounded-lg border border-zinc-200 bg-white text-sm dark:border-zinc-800 dark:bg-zinc-900;
+
+  @media (width < 40rem) {
+    --tl-header-width: 84px;
+  }
 }
 
 [data-timelined="ruler"] {
@@ -224,6 +231,10 @@
 /* Keyframes: a diamond, drawn with a clip path, because a rotation of the Item would turn its place too. */
 .keyframes {
   --tl-header-width: 180px;
+
+  @media (width < 40rem) {
+    --tl-header-width: 132px;
+  }
 }
 
 .keyframes [data-timelined="track"] {
@@ -255,6 +266,11 @@
 .theme-cards,
 .theme-studio {
   --tl-header-width: 200px;
+
+  /* On a phone only the initials: the name and the role stay for a screen reader. */
+  @media (width < 40rem) {
+    --tl-header-width: 49px;
+  }
 }
 
 .theme-cards [data-timelined="track"] {
@@ -292,7 +308,7 @@
 }
 
 .person {
-  @apply flex min-w-0 flex-col pl-1;
+  @apply flex min-w-0 flex-col pl-1 max-sm:sr-only;
 }
 
 .person-name {

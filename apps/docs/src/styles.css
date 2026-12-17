@@ -85,9 +85,14 @@
     @apply translate-x-4;
   }
 
+  /* On a phone the headers are narrower, so the lanes keep most of the width. */
   .timeline {
     --tl-header-width: 96px;
     @apply overflow-hidden rounded-lg border border-fd-border bg-fd-card text-sm;
+
+    @media (width < 40rem) {
+      --tl-header-width: 64px;
+    }
   }
 
   .timeline [data-timelined="ruler"] {
