@@ -77,10 +77,11 @@ describe('a drag with the middle button that starts in a lane', () => {
   });
 
   it('ends when the root loses the capture of the pointer', async () => {
-    const { lane, content } = mountRegistered();
+    const { root, lane, content } = mountRegistered();
 
     pointer('pointerdown', lane, 100);
-    pointer('lostpointercapture', lane, 100);
+    // The event of the element that had the capture, which is the root.
+    pointer('lostpointercapture', root, 100);
     pointer('pointermove', lane, 60);
     await nextFrame();
 

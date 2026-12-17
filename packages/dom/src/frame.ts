@@ -11,6 +11,8 @@ export interface InputFrame {
   zoom(delta: number, x: number): void;
   /** Calls `send` in the next frame, after the pan and the zoom. Once, however often it is asked for before that frame. */
   schedule(send: () => void): void;
+  /** Sends what was collected now and not in the next frame, for an input that counts from where the View is. */
+  flush(): void;
   /** Cancels the next frame, with what was collected for it. */
   stop(): void;
 }
@@ -54,6 +56,12 @@ export function createInputFrame(view: View): InputFrame {
     schedule(run) {
       scheduled.add(run);
       request();
+    },
+    flush() {
+      if (frame !== null) {
+        cancelAnimationFrame(frame);
+        send();
+      }
     },
     stop() {
       if (frame !== null) {
