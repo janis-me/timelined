@@ -384,6 +384,8 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     checkFinite('The x of a pinch', event.x);
     const current = reported.get() ?? viewport.get();
     const zoom = limited(pinch.zoom * event.scale);
+    // A scale above 0 can still take the zoom to 0 or past the largest number.
+    checkPositive('The zoom after a pinch', zoom);
     const start = bounded(pinch.time - event.x / zoom, zoom);
     if (zoom !== current.zoom || start !== current.start) {
       change({ start, zoom });

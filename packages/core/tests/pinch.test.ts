@@ -77,6 +77,30 @@ describe('a pinch', () => {
 
     expect(() => view.input({ type: 'pinchMove', x: 100, scale: 0 })).toThrow('The scale of a pinch');
   });
+
+  it('throws and keeps the Viewport for a scale that takes the zoom down to 0', () => {
+    const view = pinchAt100();
+
+    expect(() => view.input({ type: 'pinchMove', x: 100, scale: Number.MIN_VALUE })).toThrow('The zoom after a pinch');
+    expect(view.state.viewport.get()).toEqual({ start: 500, zoom: 0.125 });
+  });
+
+  it('throws and keeps the Viewport for a scale that takes the zoom past the largest number', () => {
+    const view = createView(createTimeline(), { defaultViewport: { start: 500, zoom: 4 } });
+    view.input({ type: 'pinchStart', x: 100 });
+
+    expect(() => view.input({ type: 'pinchMove', x: 100, scale: Number.MAX_VALUE })).toThrow('The zoom after a pinch');
+    expect(view.state.viewport.get()).toEqual({ start: 500, zoom: 4 });
+  });
+
+  it('takes the minimum zoom for a scale that would take the zoom down to 0', () => {
+    const view = createView(createTimeline(), { defaultViewport: { zoom: 0.125 }, minZoom: 0.0625 });
+    view.input({ type: 'pinchStart', x: 100 });
+
+    view.input({ type: 'pinchMove', x: 100, scale: Number.MIN_VALUE });
+
+    expect(view.state.viewport.get().zoom).toBe(0.0625);
+  });
 });
 
 describe('a move of a pinch that did not start', () => {

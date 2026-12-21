@@ -442,6 +442,22 @@ describe('two fingers in a lane', () => {
     expect(touchMoveCancelled(lane)).toBe(true);
   });
 
+  it('zoom to where one of them lifted, when that is not where it last moved', () => {
+    const { view, lane } = twoFingersDown();
+
+    finger('pointerup', lane, 300, 5, SECOND);
+
+    expect(view.state.viewport.get()).toEqual({ start: 500, zoom: 0.2 });
+  });
+
+  it('keep the zoom of the last move when the browser takes one of them, wherever that is', () => {
+    const { view, lane } = twoFingersDown();
+
+    finger('pointercancel', lane, 300, 5, SECOND);
+
+    expect(view.state.viewport.get()).toEqual({ start: 0, zoom: 0.1 });
+  });
+
   it('do nothing more once one of them lifted: the other one does not pan', async () => {
     const { view, lane } = twoFingersDown();
 

@@ -230,7 +230,7 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
   }
   const endOf = (cancelled: boolean) => (event: PointerEvent) => {
     if (active?.kind === 'pinch') {
-      liftPinch(active, event.pointerId);
+      liftPinch(active, event, cancelled);
     } else if (event.pointerId === active?.pointerId) {
       // The release can be at another place than the last move.
       if (!cancelled && active.kind === 'drag' && active.started && !active.dropped) {
@@ -518,13 +518,18 @@ export function listenForPointer(root: HTMLElement, view: View, registry: Regist
     }
   }
 
-  /** A finger of a pinch lifted, or the browser took it. The pinch is over with the first one. */
-  function liftPinch(pinch: Pinch, pointerId: number): void {
-    const finger = pinch.fingers.find(other => other.pointerId === pointerId);
+  /** A finger of a pinch lifted, or the browser took it (`cancelled`). The pinch is over with the first one. */
+  function liftPinch(pinch: Pinch, event: PointerEvent, cancelled: boolean): void {
+    const finger = pinch.fingers.find(other => other.pointerId === event.pointerId);
     if (!finger?.down) {
       return;
     }
     if (!pinch.over) {
+      // The release can be at another place than the last move. A cancel keeps the last move.
+      if (!cancelled) {
+        finger.x = event.clientX;
+        finger.y = event.clientY;
+      }
       sendPinch();
       pinch.over = true;
       view.input({ type: 'pinchEnd' });
