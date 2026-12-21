@@ -289,3 +289,41 @@ describe('an announcer with base.css', () => {
     expect([box.width, box.height, getComputedStyle(announcer).display]).toEqual([1, 1, 'block']);
   });
 });
+
+describe('what the browser does with a finger, with base.css', () => {
+  function selectedItemWithHandle(selected: boolean): HTMLElement {
+    const lane = part('track-lane');
+    const item = part('item');
+    const handle = part('resize-handle');
+    handle.dataset.edge = 'end';
+    if (selected) {
+      item.dataset.selected = '';
+    }
+    item.append(handle);
+    lane.append(item);
+    document.body.replaceChildren(lane);
+    return handle;
+  }
+
+  it('scrolls the page up and down from a lane, and does nothing else there', () => {
+    const lane = part('track-lane');
+    document.body.replaceChildren(lane);
+
+    expect(getComputedStyle(lane).touchAction).toBe('pan-y');
+  });
+
+  it('scrolls the page up and down from the Ruler, and does nothing else there', () => {
+    const ruler = part('ruler');
+    document.body.replaceChildren(ruler);
+
+    expect(getComputedStyle(ruler).touchAction).toBe('pan-y');
+  });
+
+  it('does nothing on a handle of a selected Item, which a finger resizes from the press on', () => {
+    expect(getComputedStyle(selectedItemWithHandle(true)).touchAction).toBe('none');
+  });
+
+  it('leaves a handle of an Item that is not selected to the lane, as a finger does not resize it', () => {
+    expect(getComputedStyle(selectedItemWithHandle(false)).touchAction).toBe('auto');
+  });
+});

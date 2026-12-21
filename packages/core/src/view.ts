@@ -358,6 +358,41 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
     }
   }
 
+  /** The zoom at the start of the pinch that is on, and the time that was between its fingers then. */
+  let pinch: { zoom: number; time: number } | null = null;
+
+  /**
+   * The zoom and the place are counted from the start of the pinch and not from the move before. A chain of zooms
+   * would lose what a zoom limit cut off: the fingers would have to come back to where they met the limit before the
+   * zoom moves again.
+   */
+  function pinchInput(event: Extract<ViewInput, { type: 'pinchStart' | 'pinchMove' | 'pinchEnd' }>): boolean {
+    if (event.type === 'pinchStart') {
+      checkFinite('The x of a pinch', event.x);
+      const { start, zoom } = reported.get() ?? viewport.get();
+      pinch = { zoom, time: start + event.x / zoom };
+      return true;
+    }
+    if (!pinch) {
+      return false;
+    }
+    if (event.type === 'pinchEnd') {
+      pinch = null;
+      return true;
+    }
+    checkPositive('The scale of a pinch', event.scale);
+    checkFinite('The x of a pinch', event.x);
+    const current = reported.get() ?? viewport.get();
+    const zoom = limited(pinch.zoom * event.scale);
+    // A scale above 0 can still take the zoom to 0 or past the largest number.
+    checkPositive('The zoom after a pinch', zoom);
+    const start = bounded(pinch.time - event.x / zoom, zoom);
+    if (zoom !== current.zoom || start !== current.start) {
+      change({ start, zoom });
+    }
+    return true;
+  }
+
   function panBy(px: number): void {
     checkFinite('The px of a pan', px);
     const { start, zoom } = reported.get() ?? viewport.get();
@@ -720,6 +755,9 @@ export function createView(timeline: TimelineInstance, initialOptions: ViewOptio
       }
       if (event.type === 'dragStart' || event.type === 'dragMove' || event.type === 'dragEnd') {
         return dragInput(event);
+      }
+      if (event.type === 'pinchStart' || event.type === 'pinchMove' || event.type === 'pinchEnd') {
+        return pinchInput(event);
       }
       if (event.type === 'pan') {
         panBy(event.px);

@@ -31,5 +31,15 @@ export type ViewInput =
   | { type: 'pan'; px: number }
   /** Zooms around `x`. `delta` is in px of a wheel, and a negative value zooms in. */
   | { type: 'zoom'; delta: number; x: number }
+  /** The start of a pinch: two fingers went down. `x` is the point between them. */
+  | { type: 'pinchStart'; x: number }
+  /**
+   * A move of the fingers of the pinch that started last. `scale` is their distance divided by their distance at the
+   * start of the pinch, so a value above 1 zooms in, and `x` is the point between them now: the time that was between
+   * them at the start stays between them, which also pans. `input` returns false without a pinch.
+   */
+  | { type: 'pinchMove'; x: number; scale: number }
+  /** The end of the pinch that started last. */
+  | { type: 'pinchEnd' }
   /** A press of a key. It runs the Command of its Binding, and `input` returns false for a key without one. */
   | ({ type: 'key' } & KeyPress);
